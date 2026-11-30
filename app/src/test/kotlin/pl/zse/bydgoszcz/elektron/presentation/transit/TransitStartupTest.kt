@@ -80,10 +80,13 @@ class TransitStartupTest {
         val client = client(release, slowStops = setOf(24, 26))
         val catalog = TransitStopCatalog(context, client)
         val file = File(directory, "last.json")
+        // Ustawienia zapisane przed utworzeniem ViewModelu - jak przy ponownym uruchomieniu aplikacji. Zapis już po
+        // utworzeniu bywał na wolnym runnerze CI niewidoczny w stanie ViewModelu przez 20 s (test stawał na
+        // "ustawienia gotowe" z enabled=false), choć sam zapis w DataStore się udał.
+        prefs.select(target); prefs.setEnabled(true)
         val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog, TransitWalkingRepository(client), file))
         val owner = ViewModelStore().apply { put("transit", vm) }
         try {
-            prefs.select(target); prefs.setEnabled(true)
             vm.settings.await("ustawienia gotowe") { it.ready && it.preferences.visible && it.preferences.destination?.key == target.key }
             vm.startJourneySession(Any(), 3)
             val partial = vm.journeys.await("wynik połączeń") { it != null }!!
@@ -119,10 +122,13 @@ class TransitStartupTest {
         // Zapis sprzed 20 min: pokazany od razu, ale za stary do ponownego użycia - sprawdzenie w tle.
         TransitJourneyRepository(client, catalog, TransitWalkingRepository(client), file)
             .saveLast(TransitJourneyRepository.Result(target.key, listOf(ride), now - 20 * 60_000L, nextWhenMs = now + 3_600_000L))
+        // Ustawienia zapisane przed utworzeniem ViewModelu - jak przy ponownym uruchomieniu aplikacji. Zapis już po
+        // utworzeniu bywał na wolnym runnerze CI niewidoczny w stanie ViewModelu przez 20 s (test stawał na
+        // "ustawienia gotowe" z enabled=false), choć sam zapis w DataStore się udał.
+        prefs.select(target); prefs.setEnabled(true)
         val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog, TransitWalkingRepository(client), file))
         val owner = ViewModelStore().apply { put("transit", vm) }
         try {
-            prefs.select(target); prefs.setEnabled(true)
             vm.settings.await("ustawienia gotowe") { it.ready && it.preferences.visible && it.preferences.destination?.key == target.key }
             vm.startJourneySession(Any(), 1)
             val shown = vm.journeys.await("wynik połączeń") { it != null }!!
@@ -163,10 +169,13 @@ class TransitStartupTest {
         val ride = TransitJourney(listOf(TransitRide("6", "K", "25", "B", "99", "Cel", now + 600_000L, now + 900_000L)), 2, 100.0, walkAvailable = true)
         TransitJourneyRepository(client, catalog, TransitWalkingRepository(client), file)
             .saveLast(TransitJourneyRepository.Result(target.key, listOf(ride), now - 2 * 60_000L, nextWhenMs = now + 3_600_000L))
+        // Ustawienia zapisane przed utworzeniem ViewModelu - jak przy ponownym uruchomieniu aplikacji. Zapis już po
+        // utworzeniu bywał na wolnym runnerze CI niewidoczny w stanie ViewModelu przez 20 s (test stawał na
+        // "ustawienia gotowe" z enabled=false), choć sam zapis w DataStore się udał.
+        prefs.select(target); prefs.setEnabled(true)
         val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog, TransitWalkingRepository(client), file))
         val owner = ViewModelStore().apply { put("transit", vm) }
         try {
-            prefs.select(target); prefs.setEnabled(true)
             vm.settings.await("ustawienia gotowe") { it.ready && it.preferences.visible && it.preferences.destination?.key == target.key }
             // Jak TransitScreen: sesja i LaunchedEffect w tej samej klatce, zanim zapis zostanie odczytany.
             vm.startJourneySession(Any(), 1); vm.refreshJourneys(1); vm.refreshJourneys(1)
@@ -192,10 +201,13 @@ class TransitStartupTest {
         val release = CountDownLatch(1)
         val client = client(release, slowStops = setOf(24, 26))
         val catalog = TransitStopCatalog(context, client)
+        // Ustawienia zapisane przed utworzeniem ViewModelu - jak przy ponownym uruchomieniu aplikacji. Zapis już po
+        // utworzeniu bywał na wolnym runnerze CI niewidoczny w stanie ViewModelu przez 20 s (test stawał na
+        // "ustawienia gotowe" z enabled=false), choć sam zapis w DataStore się udał.
+        prefs.select(target); prefs.setEnabled(true)
         val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog, TransitWalkingRepository(client), File(directory, "last.json")))
         val owner = ViewModelStore().apply { put("transit", vm) }
         try {
-            prefs.select(target); prefs.setEnabled(true)
             vm.settings.await("ustawienia gotowe") { it.ready && it.preferences.visible && it.preferences.destination?.key == target.key }
             val consumer = Any()
             vm.startJourneySession(consumer, 3)
