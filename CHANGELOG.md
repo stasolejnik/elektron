@@ -6,6 +6,10 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 
 ## [Niewydane]
 
+- Informacja szkoły: godzina publikacji z przecinkiem po słowie kluczowym („Publikacja, pon. godz. 16:35”) nie była rozpoznawana i trafiała jako jedyna treść karty „Informacja szkoły · jutro” na stronie głównej i w Zastępstwach (a przy włączonych powiadomieniach - do powiadomienia). Wyrażenie dopuszcza teraz dwukropek albo przecinek; ta sama poprawka w watcherze pushy.
+- Przejazdy przy dużej czcionce (od 150%): karta kursu układa się w kolumnie - cel na całą szerokość, pod nim „za X min” z opóźnieniem i godziną, a przystanek odjazdu w osobnym wierszu (do 2 linii). Dawniej przy 200% z przystanku odjazdu zostawało „Odja…”, a cel łamał się w środku słowa.
+- Plan dnia przy dużej czcionce (od 150%): godziny pod przedmiotem zamiast w kolumnie po prawej, przedmiot oraz sala i nauczyciel do 2 linii na całą szerokość karty, inicjał imienia sklejony z nazwiskiem. Dawniej przy 200% z nauczyciela zostawało „M. K…”. Przy zwykłej czcionce bez zmian.
+
 ## [1.0.5] - 2026-11-26 (45)
 
 Zastępstwa bez przypisanej klasy, informacja szkoły zawsze w całości, kolor zastępstw do wyboru, działający widżet Plan dnia na Androidzie 17, czas w widżetach co do minuty oraz poprawki widżetów i Przejazdów. Szczegóły: [release-notes/1.0.5.md](release-notes/1.0.5.md). Zmiany od najważniejszych.

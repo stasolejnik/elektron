@@ -329,19 +329,34 @@ internal fun JourneyCard(trip: TransitJourney, nowMs: Long, onClick: (() -> Unit
     val departure = live?.expectedMs ?: trip.departureMs
     val shift = departure - trip.departureMs
     ElektronCard(onClick = onClick, onClickLabel = onClickLabel) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { RideTo(first.line, first.toName) }
-            Spacer(Modifier.width(12.dp))
-            Text(TransitTimes.until(departure, nowMs), style = MaterialTheme.typography.titleLarge,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = colors.primary, maxLines = 1)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // "Odjazd: Rycerska" zamiast "z Rycerska" (nazw przystanków się nie odmienia).
-            if (showDeparture) Text("Odjazd: ${first.fromName}", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            else Spacer(Modifier.weight(1f))
-            live?.let { LiveChip(it); Spacer(Modifier.width(6.dp)) }
-            Text(formatTransitTime(departure, nowMs), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
+        @Composable fun Until(modifier: Modifier = Modifier) = Text(TransitTimes.until(departure, nowMs), style = MaterialTheme.typography.titleLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = colors.primary, maxLines = 1, modifier = modifier)
+        // "Odjazd: Rycerska" zamiast "z Rycerska" (nazw przystanków się nie odmienia).
+        val departureText = "Odjazd: ${first.fromName}"
+        if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
+            // Duża czcionka: cel na całą szerokość, "za X min" z godziną pod nim, przystanek odjazdu w osobnym wierszu.
+            // Dawniej w jednym wierszu z godziną zostawało z niego "Odja…", a cel łamał się w środku słowa.
+            RideTo(first.line, first.toName)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Until(Modifier.weight(1f))
+                live?.let { LiveChip(it); Spacer(Modifier.width(6.dp)) }
+                Text(formatTransitTime(departure, nowMs), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
+            }
+            if (showDeparture) Text(departureText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { RideTo(first.line, first.toName) }
+                Spacer(Modifier.width(12.dp))
+                Until()
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (showDeparture) Text(departureText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                else Spacer(Modifier.weight(1f))
+                live?.let { LiveChip(it); Spacer(Modifier.width(6.dp)) }
+                Text(formatTransitTime(departure, nowMs), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
+            }
         }
         // Przesiadka pod odjazdem - godziny po kolei.
         if (trip.transfers > 0) {
@@ -393,6 +408,9 @@ private fun LiveChip(status: LiveStatus) {
         }
     }
 }
+
+/** Od tej skali czcionki (Ustawienia systemu) karta kursu układa się w kolumnie. */
+private const val LARGE_FONT_SCALE = 1.5f
 
 private val WORD_HYPHEN = Regex("(?<=\\p{L})-(?=\\p{L})")
 

@@ -72,6 +72,8 @@ class SchoolNoticesTest {
         // Pokazywany podpis z poprawionym słowem.
         assertEquals("Aktualizacja godz. 8:00", n.updated)
         assertTrue(ZastepstwaParser.isPublicationLine("Publikacja poniedziałek godz. 17:15"))
+        // Przecinek po słowie kluczowym i skrót dnia (strona szkoły 30.11.2026).
+        assertTrue(ZastepstwaParser.isPublicationLine("Publikacja, pon. godz. 16:35"))
         // Krótkie słowo albo treść z godziną - to nie znacznik.
         assertFalse(ZastepstwaParser.isPublicationLine("Lekcje skrócone do godz. 12:00"))
         assertFalse(ZastepstwaParser.isPublicationLine("Aktualizacja planu: od 14:00 lekcje skrócone"))

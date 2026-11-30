@@ -591,6 +591,8 @@ private fun MessageCard(loading: Boolean, text: String, hint: String? = null) {
     }
 }
 
+private val INITIAL_SPACE = Regex("^(\\p{Lu}\\.) ")
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modifier, userNote: LessonNote? = null, onLongClick: (() -> Unit)? = null, onClick: (() -> Unit)? = null) {
@@ -615,6 +617,24 @@ private fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modif
     val emphasis = if (sub != null) fg else accent
     // Trwającą lekcję widać po obramowaniu, pasku i "zostało X min" - bez powtórzonego "Trwa teraz".
     val shownBadge = badge?.takeUnless { ongoing }
+    // Duża czcionka systemowa (od 150%): godziny pod przedmiotem zamiast w kolumnie po prawej, a przedmiot oraz sala
+    // i nauczyciel do 2 linii na całą szerokość karty. Kolumna godzin zabierała wtedy ok. 40% szerokości i z nauczyciela
+    // zostawało "M. K…".
+    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    val lines = if (large) 2 else 1
+    val timeColor = if (sub != null) fg.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+    @Composable fun Times(alignment: Alignment.Horizontal, modifier: Modifier = Modifier) = Column(modifier, horizontalAlignment = alignment) {
+        // Obie godziny w jednej linii, np. "08:00–08:45".
+        Text("${lesson.timeFrom}–${lesson.timeTo}",
+            style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false,
+            color = timeColor)
+        if (ongoing && now != null) {
+            Text("zostało ${LessonClock.minutesCeil(now, lesson.timeTo)} min",
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, softWrap = false,
+                color = emphasis, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
 
     Card(modifier = modifier.fillMaxWidth().padding(vertical = 1.dp)
             .then(if (onClick != null) Modifier.clip(MaterialTheme.shapes.large).combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Dodaj lub edytuj notatkę") else Modifier)
@@ -666,7 +686,7 @@ private fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modif
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(personal.subjectName(g.subject) ?: "Lekcja",
                                 style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                maxLines = lines, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false))
                             parsed?.label?.let { GroupBadge(LessonGroups.displayLabel(it)) }
                         }
@@ -676,12 +696,13 @@ private fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modif
                             ?: JointGroups.describe(g.classRef, lesson.className)
                         val meta = listOfNotNull(
                             g.room?.takeIf { look.showRoom }?.let { Rooms.label(it) },
-                            teacherOrJoint?.takeIf { look.showTeacher }
+                            // Inicjał przyklejony do nazwiska: "J. Siepniewska-Stańczyk" nie łamie się po "J.".
+                            teacherOrJoint?.takeIf { look.showTeacher }?.replace(INITIAL_SPACE, "$1\u00A0")
                         ).joinToString(" · ")
                         if (meta.isNotBlank()) {
                             Text(meta, style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                maxLines = lines, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     // "Nauczyciel nieobecny" ze strony planu - jak informacje o zastępstwach, nie jak błąd.
@@ -701,25 +722,11 @@ private fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modif
                         color = emphasis,
                         modifier = Modifier.padding(top = 2.dp))
                 }
+                if (large) Times(Alignment.Start, Modifier.padding(top = 2.dp))
             }
             // Szerokość według treści (min. 52 dp). Dawniej sztywne 52 dp: przy większej czcionce
             // systemowej godziny były ucinane ("09:5…").
-            Column(
-                Modifier.widthIn(min = 52.dp).padding(start = 8.dp),
-                horizontalAlignment = Alignment.End
-            ) {
-                val timeColor = if (sub != null) fg.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                // Obie godziny w jednej linii, np. "08:00–08:45".
-                Text("${lesson.timeFrom}–${lesson.timeTo}",
-                    style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false,
-                    color = timeColor)
-                if (ongoing) {
-                    Text("zostało ${LessonClock.minutesCeil(now, lesson.timeTo)} min",
-                        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, softWrap = false,
-                        color = emphasis, modifier = Modifier.padding(top = 2.dp))
-                }
-            }
+            if (!large) Times(Alignment.End, Modifier.widthIn(min = 52.dp).padding(start = 8.dp))
         }
         if (ongoing) {
             LinearProgressIndicator(
