@@ -125,4 +125,31 @@ class TransitSmartQueriesTest {
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll(); directory.deleteRecursively()
         }
     }
+
+    @Test fun withoutNetworkTheRemainingPlatformsAreNotQueried() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val directory = File(app.cacheDir, "transit-offline-${System.nanoTime()}").apply { mkdirs() }
+        val context = object : ContextWrapper(app) { override fun getCacheDir() = directory }
+        val journeyRequests = java.util.concurrent.atomic.AtomicInteger()
+        // Sześć stanowisk przy szkole; planer nieosiągalny jak bez internetu (UnknownHostException).
+        val stops = (1..6).joinToString(",") { """{"id":${20 + it},"name":"S$it","lat":${53.1230 + it * 0.0001},"lon":18.02664}""" }
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+            val request = chain.request()
+            if (!request.url.encodedPath.endsWith("/stops")) {
+                journeyRequests.incrementAndGet()
+                throw java.net.UnknownHostException("Unable to resolve host \"api.busearch.pl\"")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("""{"stops":[$stops]}""".toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        try {
+            val repo = TransitJourneyRepository(client, TransitStopCatalog(context, client))
+            val failure = runCatching { repo.find(target) }.exceptionOrNull()
+            assertTrue("bez sieci - błąd, a nie pusty wynik: $failure", failure is java.io.IOException)
+            // Najwyżej pierwsza tura równoległych zapytań; pozostałe stanowiska bez zapytań (dawniej każde z 6).
+            assertTrue("zapytań: ${journeyRequests.get()}", journeyRequests.get() <= TransitJourneyRepository.PARALLEL_REQUESTS)
+        } finally {
+            client.dispatcher.executorService.shutdown(); directory.deleteRecursively()
+        }
+    }
 }

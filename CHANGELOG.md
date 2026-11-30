@@ -6,6 +6,7 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 
 ## [Niewydane]
 
+- Przejazdy bez internetu: komunikat „Nie udało się sprawdzić połączeń … Wyświetlam zapisane wyniki” po ok. 2 s zamiast ok. 20 s. W trybie „Szkoła” każde z kilkudziesięciu stanowisk czekało ok. 1,5 s na ten sam błąd (nazwa serwera nie do znalezienia), a dopiero po wszystkich pojawiał się komunikat. Po pierwszym `UnknownHostException` pozostałe stanowiska kończą się błędem bez zapytania; dotyczy też karty na stronie głównej i widżetu.
 - Informacja szkoły: godzina publikacji z przecinkiem po słowie kluczowym („Publikacja, pon. godz. 16:35”) nie była rozpoznawana i trafiała jako jedyna treść karty „Informacja szkoły · jutro” na stronie głównej i w Zastępstwach (a przy włączonych powiadomieniach - do powiadomienia). Wyrażenie dopuszcza teraz dwukropek albo przecinek; ta sama poprawka w watcherze pushy.
 - Przejazdy przy dużej czcionce (od 150%): karta kursu układa się w kolumnie - cel na całą szerokość, pod nim „za X min” z opóźnieniem i godziną, a przystanek odjazdu w osobnym wierszu (do 2 linii). Dawniej przy 200% z przystanku odjazdu zostawało „Odja…”, a cel łamał się w środku słowa.
 - Plan dnia przy dużej czcionce (od 150%): godziny pod przedmiotem zamiast w kolumnie po prawej, przedmiot oraz sala i nauczyciel do 2 linii na całą szerokość karty, inicjał imienia sklejony z nazwiskiem. Dawniej przy 200% z nauczyciela zostawało „M. K…”. Przy zwykłej czcionce bez zmian.

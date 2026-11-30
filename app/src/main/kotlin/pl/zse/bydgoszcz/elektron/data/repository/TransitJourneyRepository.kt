@@ -107,6 +107,9 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
         }
         val published = mutableListOf<Batch>()
         val publishLock = kotlinx.coroutines.sync.Mutex()
+        // Brak sieci (nazwa serwera nie do znalezienia): pozostałe stanowiska bez zapytań. Dawniej bez internetu
+        // każde z kilkudziesięciu stanowisk czekało ~1,5 s na ten sam błąd i komunikat pojawiał się po ok. 20 s.
+        val unreachable = java.util.concurrent.atomic.AtomicBoolean(false)
         val batches = kotlinx.coroutines.coroutineScope {
             val permits = kotlinx.coroutines.sync.Semaphore(PARALLEL_REQUESTS)
             // Each platform has its own search window. Finished platforms must not be
@@ -115,6 +118,7 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
                 val platform = from.optString("stopId")
                 val windows = if (known != null && platform in known.queried && platform !in known.useful) 1 else 2
                 val batch = permits.withPermit {
+                    if (unreachable.get()) return@withPermit Batch(platform, emptyList(), null, failed = true)
                     runCatchingCancellable {
                         var whenMs = if (afterMs != null) platformCursors?.get(platform) ?: afterMs else now
                         var cursor: Long? = null
@@ -135,7 +139,10 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
                             whenMs = cursor!!
                         }
                         Batch(platform, trips.toList(), cursor)
-                    }.getOrElse { Batch(platform, emptyList(), null, failed = true) }
+                    }.getOrElse { error ->
+                        if (error is java.net.UnknownHostException) unreachable.set(true)
+                        Batch(platform, emptyList(), null, failed = true)
+                    }
                 }
                 if (onPartial != null && batch.journeys.isNotEmpty()) publishLock.withLock {
                     published += batch
