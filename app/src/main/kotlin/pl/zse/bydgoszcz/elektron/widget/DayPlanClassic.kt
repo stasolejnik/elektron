@@ -46,7 +46,12 @@ internal object DayPlanClassic {
     fun widgetIds(context: Context): IntArray =
         AppWidgetManager.getInstance(context)?.getAppWidgetIds(ComponentName(context, DayPlanWidgetReceiver::class.java)) ?: IntArray(0)
 
-    /** Wszystkie widżety Plan dnia: dane z bazy, widok, wiersze dla usługi i alarm następnego odświeżenia. */
+    /**
+     * Wszystkie widżety Plan dnia: dane z bazy, widok, wiersze dla usługi i alarm następnego odświeżenia.
+     * notifyAppWidgetViewDataChanged jest przestarzałe od API 35 (zamiennik: RemoteCollectionItems), ale lista
+     * z RemoteViewsService nadal go potrzebuje; zmiana mechanizmu listy - dopiero po sprawdzeniu na telefonie z Androidem 17.
+     */
+    @Suppress("DEPRECATION")
     suspend fun updateAll(context: Context, ids: IntArray = widgetIds(context)) {
         if (ids.isEmpty()) return
         val state = WidgetDataLoader.load(context)

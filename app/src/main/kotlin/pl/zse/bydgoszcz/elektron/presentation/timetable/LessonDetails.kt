@@ -41,7 +41,7 @@ import java.util.Locale
 @Composable
 internal fun LessonDetailsSheet(lesson: Lesson, userNote: LessonNote? = null, onEditNote: (() -> Unit)? = null, onDismiss: () -> Unit) {
     val personal = LocalPersonalization.current
-    val pl = Locale("pl", "PL")
+    val pl = Locale.forLanguageTag("pl-PL")
     val sub = lesson.substitution
     val title = lesson.groups.mapNotNull { personal.subjectName(it.subject) }.distinct().joinToString(" / ")
         .ifBlank { lesson.note ?: "Lekcja" }

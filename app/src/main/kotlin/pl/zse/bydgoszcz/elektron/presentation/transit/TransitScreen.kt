@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.DirectionsTransit
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.semantics.heading
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
@@ -441,11 +442,11 @@ private fun TransitCredits(enabled: Boolean, modifier: Modifier = Modifier) {
         Text("Połączenia i opóźnienia na żywo: BUSearch (Szymon Czaja)", style = style, color = color,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.pressable(enabled = enabled, onClickLabel = "Otwórz stronę BUSearch") { SafeUrls.open(context, "https://busearch.pl/bydgoszcz") }
-                .padding(vertical = 4.dp, horizontal = 8.dp))
+                .minimumInteractiveComponentSize().padding(horizontal = 8.dp))
         Text("Mapa: © OpenStreetMap", style = style, color = color,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.pressable(enabled = enabled, onClickLabel = "Otwórz informacje o OpenStreetMap") { SafeUrls.open(context, "https://www.openstreetmap.org/copyright") }
-                .padding(vertical = 4.dp, horizontal = 8.dp))
+                .minimumInteractiveComponentSize().padding(horizontal = 8.dp))
     }
 }
 

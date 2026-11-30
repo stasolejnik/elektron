@@ -250,10 +250,11 @@ private fun SubstitutionRow(
     /** null - bez otwierania lekcji (zastępstwo bez klasy, nie ma go w planie). */
     onOpenLesson: ((LessonTarget) -> Unit)?,
     onShare: () -> Unit,
-    modifier: Modifier = Modifier.semantics(mergeDescendants = true) {}
+    modifier: Modifier = Modifier
 ) {
     ElektronCard(
-        modifier = modifier,
+        // Cały wiersz jako jeden element dla TalkBack (także gdy wołający podał własny modyfikator).
+        modifier = Modifier.semantics(mergeDescendants = true) {}.then(modifier),
         onClick = onOpenLesson?.let { open -> { open(LessonTarget(s.date, s.lessonNumber)) } },
         onClickLabel = if (onOpenLesson != null) "Otwórz szczegóły lekcji" else null,
         onLongClick = onShare, onLongClickLabel = "Udostępnij zastępstwo"

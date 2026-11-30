@@ -8,7 +8,7 @@ import java.util.Locale
 
 /** Jednolity zapis dat w interfejsie: "03.11", "03.11.2026", "dziś, 12:49", "jutro, 07:50". */
 object DateTexts {
-    private val PL = Locale("pl", "PL")
+    private val PL = Locale.forLanguageTag("pl-PL")
     val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM")
     val FULL: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     val FULL_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")

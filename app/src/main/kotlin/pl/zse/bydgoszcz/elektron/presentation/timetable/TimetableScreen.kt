@@ -127,7 +127,7 @@ fun TimetableScreen(
         viewModel.viewMode.onStart { viewModel.initSavedMode(savedWeekView) }
     }
     val mode by modeFlow.collectAsStateWithLifecycle(initialValue = viewModel.modeForOpening(savedWeekView))
-    val plLocale = Locale("pl", "PL")
+    val plLocale = Locale.forLanguageTag("pl-PL")
     val dateFmt = DateTimeFormatter.ofPattern("dd.MM", plLocale)
     val scope = rememberCoroutineScope()
     // Szczegóły lekcji po dotknięciu (widok tygodnia i dnia).
@@ -310,13 +310,12 @@ fun TimetableScreen(
                     val dayMode = mode == TimetableViewModel.ViewMode.DAY
                     IconButton(
                         onClick = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0)) } },
-                        enabled = pagerState.currentPage > 0,
-                        modifier = Modifier.size(40.dp)
+                        enabled = pagerState.currentPage > 0
                     ) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = if (dayMode) "Poprzedni dzień" else "Poprzedni tydzień") }
                     IconButton(
                         onClick = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(pagerState.pageCount - 1)) } },
-                        enabled = pagerState.currentPage < pagerState.pageCount - 1,
-                        modifier = Modifier.size(40.dp)
+                        // Standardowe 48 dp (dawniej 40 dp - poniżej minimalnego celu dotyku).
+                        enabled = pagerState.currentPage < pagerState.pageCount - 1
                     ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = if (dayMode) "Następny dzień" else "Następny tydzień") }
                     // Odświeżanie przyciskiem (zawsze skrajnie po prawej): przeciągnięcie w dół
                     // na górze listy przewija do poprzedniego dnia, więc pull-to-refresh tu nie pasuje.
@@ -628,8 +627,9 @@ private fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modif
         Text("${lesson.timeFrom}–${lesson.timeTo}",
             style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false,
             color = timeColor)
-        if (ongoing && now != null) {
-            Text("zostało ${LessonClock.minutesCeil(now, lesson.timeTo)} min",
+        val left = if (ongoing) now?.let { LessonClock.minutesCeil(it, lesson.timeTo) } else null
+        if (left != null) {
+            Text("zostało $left min",
                 style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, softWrap = false,
                 color = emphasis, modifier = Modifier.padding(top = 2.dp))

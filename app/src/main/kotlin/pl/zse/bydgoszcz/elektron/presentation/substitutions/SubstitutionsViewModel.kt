@@ -187,7 +187,7 @@ class SubstitutionsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 }
 
-private val PL = java.util.Locale("pl", "PL")
+private val PL = java.util.Locale.forLanguageTag("pl-PL")
 private val DAY_FMT = java.time.format.DateTimeFormatter.ofPattern("d MMMM", PL)
 
 internal fun dayLabel(date: LocalDate, today: LocalDate): String {

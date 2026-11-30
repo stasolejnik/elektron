@@ -92,7 +92,7 @@ fun ElektronCard(
 
 /** Nagłówek sekcji na ekranach list (ikona w kolorze akcentu + pogrubiony tytuł). */
 @Composable
-fun SectionTitle(title: String, icon: ImageVector? = null, modifier: Modifier = Modifier) {
+fun SectionTitle(title: String, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     Row(
         // Odstęp od karty pod spodem daje lista (spacedBy) - dawniej dodatkowe 8 dp robiło przerwę
         // między nagłówkiem a jego kartą większą niż między kartami.

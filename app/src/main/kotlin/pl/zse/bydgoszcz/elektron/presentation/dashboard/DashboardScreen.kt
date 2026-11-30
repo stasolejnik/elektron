@@ -153,7 +153,7 @@ fun DashboardScreen(
                                 state.nextLessonDayLabel?.let { "Następna lekcja · $it" } ?: "Następna lekcja"
                             DashboardViewModel.LessonStatus.None -> "Następna lekcja"
                         }
-                        item(key = "h_next") { SectionTitle(title, icon) }
+                        item(key = "h_next") { SectionTitle(title, icon = icon) }
                         item(key = "next") {
                             // Dziś święto, przerwa albo ferie: bez tego strona główna pokazywała tylko "Następna lekcja · Jutro".
                             // Po dzisiejszych lekcjach także jutrzejszy dzień wolny ("Jutro wolne · Święto Niepodległości").
@@ -193,7 +193,7 @@ fun DashboardScreen(
                         item(key = "h_subs") {
                             val t = if (state.upcomingSubstitutions.isEmpty()) "Zastępstwa"
                                 else "Zastępstwa (${state.upcomingSubstitutions.size})"
-                            SectionTitle(t, Icons.Filled.EventBusy)
+                            SectionTitle(t, icon = Icons.Filled.EventBusy)
                         }
                         when {
                             state.loadingSubs -> item(key = "subs_loading") { DelayedLoading { LoadingCard("Ładowanie zastępstw…") } }
@@ -212,7 +212,7 @@ fun DashboardScreen(
                 val annsLoading = state.showAnnouncements && anns.isEmpty() && state.loadingAnns
                 if (notice != null || anns.isNotEmpty() || annsLoading) {
                     item(key = "h_anns") {
-                        SectionTitle(if (state.showAnnouncements) "Najnowsze ogłoszenia" else "Informacje szkoły", Icons.Filled.Campaign)
+                        SectionTitle(if (state.showAnnouncements) "Najnowsze ogłoszenia" else "Informacje szkoły", icon = Icons.Filled.Campaign)
                     }
                     notice?.let { (day, n) ->
                         item(key = "school_notice") {
@@ -488,11 +488,12 @@ private fun LessonNumberBadge(number: Int, color: androidx.compose.ui.graphics.C
 @Composable
 private fun SubstitutionRow(
     s: Substitution,
-    modifier: Modifier = Modifier.semantics(mergeDescendants = true) {},
+    modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
     val fmt = DateTimeFormatter.ofPattern("dd.MM")
-    ElektronCard(modifier = modifier, onClick = onClick) {
+    // Cały wiersz jako jeden element dla TalkBack (także gdy wołający podał własny modyfikator).
+    ElektronCard(modifier = Modifier.semantics(mergeDescendants = true) {}.then(modifier), onClick = onClick) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -573,5 +574,5 @@ private fun AnnouncementRow(a: Announcement, modifier: Modifier = Modifier, onCl
 internal fun noticeDayLabel(day: java.time.LocalDate, today: java.time.LocalDate): String = when (day) {
     today -> "dziś"
     today.plusDays(1) -> "jutro"
-    else -> day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale("pl", "PL"))
+    else -> day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.forLanguageTag("pl-PL"))
 }

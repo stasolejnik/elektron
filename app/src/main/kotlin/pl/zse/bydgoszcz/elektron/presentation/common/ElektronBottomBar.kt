@@ -423,7 +423,9 @@ fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (Stri
     if (scrimAlpha > 0f) Box(Modifier.matchParentSize().graphicsLayer { alpha = scrimAlpha }
         .background(MaterialTheme.colorScheme.scrim)
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
-            onClickLabel = "Zwiń Więcej") { if (!dock.dragging) dock.open = false })
+            onClickLabel = "Zwiń Więcej") { if (!dock.dragging) dock.open = false }
+        // Nazwa dla TalkBack - dawniej przycisk bez nazwy (sam opis akcji).
+        .semantics { contentDescription = "Zamknij panel Więcej" })
     val density = LocalDensity.current
     val latestCommit by rememberUpdatedState(onCommit)
     val commit: (List<String>, List<String>) -> Unit = { bar, panel ->

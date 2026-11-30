@@ -35,7 +35,7 @@ internal fun DevTimeRows(offset: Long, onSimulate: (LocalDateTime) -> Unit, onRe
     val simulated = offset != 0L
     // Wiersze w sekcji "Tryb dewelopera" (bez osobnej sekcji).
     ValueRow(if (simulated) "Symulowany czas" else "Symulacja czasu",
-        now.format(DateTimeFormatter.ofPattern("EEE d.MM, HH:mm", Locale("pl", "PL"))),
+        now.format(DateTimeFormatter.ofPattern("EEE d.MM, HH:mm", Locale.forLanguageTag("pl-PL"))),
         supporting = if (simulated) "Plan, zastępstwa, Start, Przejazdy i widżety w tym czasie" else "Dotknij, aby wybrać dzień i godzinę",
         onClick = { pickingDate = true })
     if (simulated) {

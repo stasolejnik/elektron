@@ -122,7 +122,7 @@ private fun ArticleHeader(article: Announcement, offline: Boolean, onFavorite: (
     val colors = MaterialTheme.colorScheme
     val date = remember(article.publishedAt) {
         article.publishedAt.atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", Locale("pl", "PL")))
+            .format(DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", Locale.forLanguageTag("pl-PL")))
     }
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.Top) {

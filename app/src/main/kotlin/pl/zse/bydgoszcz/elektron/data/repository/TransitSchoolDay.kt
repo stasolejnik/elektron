@@ -34,6 +34,7 @@ class TransitSchoolDay @Inject constructor(
             kotlinx.coroutines.delay(java.time.Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMillis() + 1_000L)
         }
     }
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val lessons: Flow<List<Lesson>> = combine(settings.selectedClassId, AppClock.offsetMs, midnight) { classId, _, _ -> classId to AppClock.today() }
         .distinctUntilChanged().flatMapLatest { (classId, today) ->
         if (classId == null) flowOf(emptyList())

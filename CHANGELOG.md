@@ -10,6 +10,10 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - Przejazdy przy dużej czcionce (od 150%): karta kursu układa się w kolumnie - cel na całą szerokość, pod nim „za X min” z opóźnieniem i godziną, a przystanek odjazdu w osobnym wierszu (do 2 linii). Dawniej przy 200% z przystanku odjazdu zostawało „Odja…”, a cel łamał się w środku słowa.
 - Plan dnia przy dużej czcionce (od 150%): godziny pod przedmiotem zamiast w kolumnie po prawej, przedmiot oraz sala i nauczyciel do 2 linii na całą szerokość karty, inicjał imienia sklejony z nazwiskiem. Dawniej przy 200% z nauczyciela zostawało „M. K…”. Przy zwykłej czcionce bez zmian.
 
+- Dostępność (przegląd skanerem na wszystkich głównych ekranach): przyciemnione tło panelu „Więcej” ma nazwę dla TalkBack („Zamknij panel Więcej”; dawniej przycisk bez nazwy), strzałki poprzedni/następny dzień i tydzień w planie mają standardowe 48 dp (dawniej 40 dp), odnośniki do BUSearch i OpenStreetMap w Przejazdach - minimalny obszar dotyku 48 dp.
+- Porządki po ostrzeżeniach kompilatora i lintu: `Locale.forLanguageTag("pl-PL")` zamiast przestarzałego konstruktora `Locale`, brakujące `@OptIn` przy `flatMapLatest`, zbędny warunek w planie dnia, opisane wyciszenie `notifyAppWidgetViewDataChanged` na funkcji (lista widżetu na Androidzie 17; adnotacja na samym wyrażeniu wywracała analizę lintu), parametr `modifier` w Compose zgodnie z konwencją (domyślnie `Modifier`, pierwszy z opcjonalnych).
+- Testy Przejazdów: ustawienia zapisywane przed utworzeniem ViewModelu - na wolnym runnerze CI zapis po utworzeniu bywał niewidoczny w stanie przez 20 s i test kończył się błędem.
+
 ## [1.0.5] - 2026-11-26 (45)
 
 Zastępstwa bez przypisanej klasy, informacja szkoły zawsze w całości, kolor zastępstw do wyboru, działający widżet Plan dnia na Androidzie 17, czas w widżetach co do minuty oraz poprawki widżetów i Przejazdów. Szczegóły: [release-notes/1.0.5.md](release-notes/1.0.5.md). Zmiany od najważniejszych.

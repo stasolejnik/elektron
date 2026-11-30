@@ -41,7 +41,7 @@ internal fun DashboardDeparture(viewModel: TransitViewModel, direction: TransitD
         pl.zse.bydgoszcz.elektron.presentation.transit.TransitScreen(viewModel, onClose = { showDetails = false })
     }
     val toSchool = direction == TransitDirection.TO_SCHOOL
-    SectionTitle(if (toSchool) "Dojazd do szkoły" else "Powrót ze szkoły", Icons.Filled.DirectionsTransit, Modifier.padding(bottom = 10.dp))
+    SectionTitle(if (toSchool) "Dojazd do szkoły" else "Powrót ze szkoły", Modifier.padding(bottom = 10.dp), Icons.Filled.DirectionsTransit)
     val prefs = settings.preferences
     if (prefs.destination == null) {
         ElektronCard(onClick = openDetails) {

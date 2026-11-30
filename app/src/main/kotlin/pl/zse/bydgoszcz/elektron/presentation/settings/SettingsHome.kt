@@ -191,7 +191,7 @@ internal fun SettingsHome(
 
 @Composable
 internal fun CategoryRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, summary: String,
-    warning: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    modifier: Modifier = Modifier, warning: Boolean = false, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         modifier.fillMaxWidth().pressable(onClickLabel = "Otwórz: $title", onClick = onClick)

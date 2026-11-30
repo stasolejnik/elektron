@@ -14,7 +14,7 @@ import java.util.Locale
 object SubstitutionNotice {
     data class Content(val title: String, val text: String, val expanded: String)
 
-    private val PL = Locale("pl", "PL")
+    private val PL = Locale.forLanguageTag("pl-PL")
     private val DATE = DateTimeFormatter.ofPattern("dd.MM")
 
     fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
