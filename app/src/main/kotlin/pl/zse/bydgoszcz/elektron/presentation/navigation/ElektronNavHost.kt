@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.pager.PagerDefaults
@@ -242,13 +245,18 @@ fun ElektronNavHost(
     }
     androidx.compose.runtime.CompositionLocalProvider(pl.zse.bydgoszcz.elektron.presentation.common.LocalTour provides tour) {
     Box(Modifier.fillMaxSize()) {
+        // Szerokie okno (poziomo, tablet): pasek boczny zamiast dolnego, treść wyśrodkowana z ograniczoną szerokością.
+        val rail = pl.zse.bydgoszcz.elektron.presentation.common.useNavigationRail()
         Scaffold(
             snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
             bottomBar = {
-                ElektronBottomBar(currentRoute, goTo, dock, commitLayout)
+                if (!rail) ElektronBottomBar(currentRoute, goTo, dock, commitLayout)
             }
         ) { padding ->
-          Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+          androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+          if (rail) pl.zse.bydgoszcz.elektron.presentation.common.ElektronNavigationRail(
+              bottomDestinations.filter { shownOnBar(it.route) }, currentRoute, goTo)
+          Box(Modifier.weight(1f).fillMaxHeight().padding(padding).consumeWindowInsets(padding)) {
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
@@ -268,6 +276,9 @@ fun ElektronNavHost(
                     pl.zse.bydgoszcz.elektron.presentation.common.LocalScreenVisible provides
                         (pagerState.settledPage == page && !overlayOpen)
                 ) {
+                // Na szerokim ekranie treść nie rozciąga się na całą szerokość (karty po 2400 px były nieczytelne).
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = pl.zse.bydgoszcz.elektron.presentation.common.MAX_CONTENT_WIDTH).fillMaxSize()) {
                 when (currentDestinations.getOrNull(page)?.route) {
                     ElektronRoutes.DASHBOARD -> DashboardScreen(
                         onOpenTimetable = { day -> day?.let(timetableViewModel::openDay); goTo(ElektronRoutes.TIMETABLE) },
@@ -293,13 +304,16 @@ fun ElektronNavHost(
                     )
                 }
                 }
+                }
+                }
             }
             // Panel "Więcej" nad paskiem (w obszarze treści, więc jego dół to górna krawędź pasku).
-            MorePanel(currentRoute, dock, goTo, commitLayout)
+            if (!rail) MorePanel(currentRoute, dock, goTo, commitLayout)
+          }
           }
         }
         // Przeciągana ikona ponad paskiem i panelem.
-        DockDragLayer(dock, currentRoute)
+        if (!rail) DockDragLayer(dock, currentRoute)
 
         AnimatedVisibility(
             visible = showGroups,

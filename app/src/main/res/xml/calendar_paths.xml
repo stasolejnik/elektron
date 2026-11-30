@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider: tylko katalog z plikiem eksportu planu do kalendarza. -->
+<paths>
+    <cache-path name="calendar" path="calendar/" />
+</paths>

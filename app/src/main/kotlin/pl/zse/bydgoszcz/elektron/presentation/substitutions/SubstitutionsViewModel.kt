@@ -144,7 +144,10 @@ class SubstitutionsViewModel @Inject constructor(
             .sortedWith(compareBy({ it.date }, { it.lessonNumber }))
         val passedByDay = over.groupingBy { it.date }.eachCount()
         // Bez klasy: do końca swojej lekcji (dzwonki z planu klasy), jak zastępstwa klasy.
+        // Wpis, który klasa ucznia ma już jako kopię z uwag szkoły, nie powtarza się w części "Bez przypisanej klasy".
+        val fromNotes = relevant.filter { it.fromNotes }.mapTo(HashSet()) { Triple(it.date, it.lessonNumber, it.originalTeacher) }
         val unassignedByDay = subs.filter { it.classShortName.isBlank() && it.date >= today }
+            .filterNot { Triple(it.date, it.lessonNumber, it.originalTeacher) in fromNotes }
             .filterNot { SubstitutionRelevance.isOver(it, now, ends) }
             .groupBy { it.date }
         val othersByDay = others.groupingBy { it.date }.eachCount()

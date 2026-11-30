@@ -1,0 +1,210 @@
+package pl.zse.bydgoszcz.elektron.presentation.schoolplans
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import pl.zse.bydgoszcz.elektron.data.repository.SchoolSchedulesRepository
+import pl.zse.bydgoszcz.elektron.domain.model.FreeRooms
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolRoom
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolRoomNames
+import pl.zse.bydgoszcz.elektron.domain.model.SyncErrors
+import pl.zse.bydgoszcz.elektron.domain.model.Teacher
+import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
+import pl.zse.bydgoszcz.elektron.domain.repository.SubstitutionsRepository
+import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.text.Collator
+import java.util.Locale
+import javax.inject.Inject
+
+/**
+ * Plany nauczycieli i sal oraz wolne sale. Listy nauczycieli i sal pochodzą z listy planów zapisanej przy
+ * synchronizacji; same plany - z sieci na żądanie ([SchoolSchedulesRepository], zapis na dobę).
+ */
+@HiltViewModel
+class SchoolPlansViewModel @Inject constructor(
+    private val timetable: TimetableRepository,
+    private val schedules: SchoolSchedulesRepository,
+    private val substitutions: SubstitutionsRepository
+) : ViewModel() {
+
+    data class Person(val id: String, val name: String, val code: String, val sortKey: String)
+    data class Place(val id: String, val label: String, val description: String?, val guardians: String?)
+
+    private val collator: Collator = Collator.getInstance(Locale.forLanguageTag("pl-PL"))
+
+    val teachers: StateFlow<List<Person>?> = timetable.observeTeachers().map { list ->
+        list.mapNotNull(::person).sortedWith(compareBy(collator) { it.sortKey })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val rooms: StateFlow<List<Place>?> = timetable.observeRooms().map { list ->
+        list.mapNotNull(::place).sortedWith(compareBy<Place>({ it.label.toIntOrNull() == null }, { it.label.toIntOrNull() ?: 0 }, { it.label.lowercase() }))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private var roomList: List<SchoolRoom> = emptyList()
+
+    // --- Plan jednego nauczyciela / sali ---
+
+    sealed interface ScheduleState {
+        data object Loading : ScheduleState
+        data class Ready(val loaded: SchoolSchedulesRepository.Loaded, val refreshing: Boolean = false) : ScheduleState
+        data class Failed(val message: String) : ScheduleState
+    }
+
+    private val _schedule = MutableStateFlow<Pair<String, ScheduleState>?>(null)
+    val schedule: StateFlow<Pair<String, ScheduleState>?> = _schedule.asStateFlow()
+    private var scheduleJob: Job? = null
+
+    fun open(id: String, force: Boolean = false) {
+        val previous = _schedule.value?.takeIf { it.first == id }?.second as? ScheduleState.Ready
+        _schedule.value = id to (previous?.copy(refreshing = true) ?: ScheduleState.Loading)
+        scheduleJob?.cancel()
+        scheduleJob = viewModelScope.launch {
+            val state = runCatchingCancellable { schedules.get(id, force) }
+                .fold({ ScheduleState.Ready(it) }, { previous?.copy(refreshing = false) ?: ScheduleState.Failed(SyncErrors.userMessage(it)) })
+            if (_schedule.value?.first == id) _schedule.value = id to state
+        }
+    }
+
+    fun close() {
+        scheduleJob?.cancel()
+        _schedule.value = null
+    }
+
+    // --- Wolne sale ---
+
+    data class FreeState(
+        val days: List<LocalDate> = emptyList(),
+        val date: LocalDate? = null,
+        val number: Int? = null,
+        /** Numery lekcji z godzinami (ze wczytanych planów sal). */
+        val bells: Map<Int, Pair<LocalTime, LocalTime>> = emptyMap(),
+        val progress: Pair<Int, Int>? = null,
+        val result: FreeRooms.Result? = null,
+        val fetchedAt: Long? = null,
+        val offline: Boolean = false,
+        val error: String? = null,
+        val dayOff: String? = null
+    )
+
+    private val _free = MutableStateFlow(FreeState())
+    val free: StateFlow<FreeState> = _free.asStateFlow()
+    private var batch: SchoolSchedulesRepository.Batch? = null
+    private var freeJob: Job? = null
+
+    /** Wczytuje plany wszystkich sal (z zapisu albo z sieci) i liczy wolne sale na bieżącą/najbliższą lekcję. */
+    fun loadFree(force: Boolean = false) {
+        if (freeJob?.isActive == true) return
+        if (_free.value.days.isEmpty()) {
+            val days = nextSchoolDays(AppClock.today())
+            _free.value = _free.value.copy(days = days, date = days.first())
+        }
+        freeJob = viewModelScope.launch {
+            roomList = runCatchingCancellable { timetable.observeRooms().first() }.getOrDefault(emptyList())
+                .filter { ID.matches(it.id) }
+            val ids = roomList.map { it.id }
+            if (ids.isEmpty()) {
+                _free.value = _free.value.copy(error = "Brak listy sal. Odśwież plan lekcji i spróbuj ponownie.")
+                return@launch
+            }
+            _free.value = _free.value.copy(progress = 0 to ids.size, error = null)
+            val loaded = runCatchingCancellable {
+                schedules.getAll(ids, force) { done, total -> _free.value = _free.value.copy(progress = done to total) }
+            }.getOrElse { e ->
+                _free.value = _free.value.copy(progress = null, error = SyncErrors.userMessage(e))
+                return@launch
+            }
+            batch = loaded
+            if (loaded.schedules.isEmpty()) {
+                _free.value = _free.value.copy(progress = null, error = "Nie udało się pobrać planów sal. Sprawdź połączenie z internetem.")
+                return@launch
+            }
+            val bells = loaded.schedules.values.flatMap { it.schedule.bells.entries }
+                .groupBy({ it.key }, { it.value }).mapValues { (_, v) -> v.first() }.toSortedMap()
+            var state = _free.value
+            // Dziś po ostatniej lekcji - od razu następny dzień nauki.
+            val lastEnd = bells.values.maxOfOrNull { it.second }
+            if (state.number == null && state.date == AppClock.today() && lastEnd != null && AppClock.time() >= lastEnd)
+                state.days.getOrNull(1)?.let { state = state.copy(date = it) }
+            val number = state.number?.takeIf { it in bells } ?: defaultNumber(state.date ?: AppClock.today(), bells)
+            _free.value = state.copy(progress = null, bells = bells, number = number,
+                fetchedAt = loaded.oldest, offline = loaded.offline)
+            recompute()
+        }
+    }
+
+    fun selectDay(date: LocalDate) {
+        val state = _free.value
+        _free.value = state.copy(date = date, number = if (date == state.date) state.number else defaultNumber(date, state.bells))
+        viewModelScope.launch { recompute() }
+    }
+
+    fun selectNumber(number: Int) {
+        _free.value = _free.value.copy(number = number)
+        viewModelScope.launch { recompute() }
+    }
+
+    private suspend fun recompute() {
+        val state = _free.value
+        val date = state.date ?: return
+        val number = state.number ?: return
+        val loaded = batch ?: return
+        val dayOff = SchoolCalendar.dayOff(date)?.takeIf { SchoolCalendar.isDayOff(date) }
+        val subs = runCatchingCancellable { substitutions.observeForDay(date).first() }.getOrDefault(emptyList())
+            .filter { it.lessonNumber == number }.map { it.roomOrInfo }
+        val last = state.bells.keys.maxOrNull() ?: number
+        val result = FreeRooms.compute(roomList, loaded.schedules.mapValues { it.value.schedule }, date.dayOfWeek.value, number, last, subs)
+        if (_free.value.date == date && _free.value.number == number) _free.value = _free.value.copy(result = result, dayOff = dayOff)
+    }
+
+    companion object {
+        private val ID = Regex("^[ns]\\d{1,4}$")
+        private val URL_ID = Regex("([ns]\\d{1,4})\\.html")
+
+        /** Id planu z adresu ("…/plany/n12.html", "n12.html"). */
+        fun idOf(url: String?): String? = url?.let { URL_ID.find(it)?.groupValues?.get(1) }
+
+        internal fun person(t: Teacher): Person? {
+            val id = idOf(t.url) ?: return null
+            val name = TeacherNames.display(t.fullName).takeIf { it != "wakat" } ?: t.fullName.trim()
+            // Sortowanie po nazwisku: "M. Kowalska" -> "Kowalska M."
+            val surname = name.substringAfterLast(". ", name)
+            return Person(id, name, t.code, "$surname $name")
+        }
+
+        internal fun place(r: SchoolRoom): Place? {
+            val id = r.id.takeIf { ID.matches(it) } ?: idOf(r.url) ?: return null
+            val parts = SchoolRoomNames.parts(r.name)
+            return Place(id, parts.label, parts.description, parts.guardians)
+        }
+
+        /** Pięć najbliższych dni nauki od [today] (bez weekendów; dni wolne zostają - widać "dzień wolny"). */
+        fun nextSchoolDays(today: LocalDate): List<LocalDate> =
+            generateSequence(today) { it.plusDays(1) }
+                .filter { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY }.take(5).toList()
+
+        /** Dziś: trwająca albo najbliższa lekcja; inny dzień albo po lekcjach - pierwsza lekcja od 1. */
+        fun defaultNumber(date: LocalDate, bells: Map<Int, Pair<LocalTime, LocalTime>>): Int? {
+            if (bells.isEmpty()) return null
+            if (date == AppClock.today()) {
+                val now = AppClock.time()
+                bells.entries.firstOrNull { now < it.value.second }?.let { return it.key }
+            }
+            return bells.keys.firstOrNull { it >= 1 } ?: bells.keys.first()
+        }
+    }
+}

@@ -384,6 +384,12 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
                                     color = onContainer.copy(alpha = 0.8f))
                             }
                         }
+                        // Godziny dnia skróconego z informacji szkoły - z dopiskiem, skąd się wzięły.
+                        lesson.shortened?.let { s ->
+                            Text(pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons.label(s) +
+                                    (if (s.timesChanged) " · zwykle ${s.regularFrom}–${s.regularTo}" else ""),
+                                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = onContainer)
+                        }
                     }
                     LessonNumberBadge(lesson.number, onContainer)
                 }
@@ -520,6 +526,8 @@ private fun SubstitutionRow(
                     Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.tertiary)
                 }
+                if (s.fromNotes) Text(SubstitutionDisplay.FROM_NOTES_LABEL, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

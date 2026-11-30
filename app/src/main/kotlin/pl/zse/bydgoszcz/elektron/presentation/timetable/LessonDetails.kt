@@ -1,6 +1,11 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,10 +30,12 @@ import pl.zse.bydgoszcz.elektron.domain.model.JointGroups
 import pl.zse.bydgoszcz.elektron.domain.model.Lesson
 import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
 import pl.zse.bydgoszcz.elektron.domain.model.LessonGroups
+import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
 import pl.zse.bydgoszcz.elektron.domain.model.SubjectStyles
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
 import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
+import pl.zse.bydgoszcz.elektron.presentation.schoolplans.SchoolPlansViewModel
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -39,7 +46,12 @@ import java.util.Locale
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LessonDetailsSheet(lesson: Lesson, userNote: LessonNote? = null, onEditNote: (() -> Unit)? = null, onDismiss: () -> Unit) {
+internal fun LessonDetailsSheet(
+    lesson: Lesson, userNote: LessonNote? = null, onEditNote: (() -> Unit)? = null,
+    /** Plan sali / nauczyciela ze strony szkoły (id "s65", "n12"); null - pola bez linków. */
+    onOpenSchedule: ((String) -> Unit)? = null,
+    onDismiss: () -> Unit
+) {
     val personal = LocalPersonalization.current
     val pl = Locale.forLanguageTag("pl-PL")
     val sub = lesson.substitution
@@ -60,6 +72,10 @@ internal fun LessonDetailsSheet(lesson: Lesson, userNote: LessonNote? = null, on
             Spacer(Modifier.height(16.dp))
             Field("Dzień", "$dayName, ${lesson.date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}")
             Field("Lekcja", "${lesson.number}. lekcja · ${lesson.timeFrom}–${lesson.timeTo}")
+            lesson.shortened?.let { s ->
+                Field("Zmiana w szkole", ShortenedLessons.label(s) +
+                    (if (s.timesChanged) ". Zwykle ${s.regularFrom}–${s.regularTo}." else ""), MaterialTheme.colorScheme.tertiary)
+            }
 
             lesson.groups.forEachIndexed { i, g ->
                 if (lesson.groups.size > 1) {
@@ -77,8 +93,10 @@ internal fun LessonDetailsSheet(lesson: Lesson, userNote: LessonNote? = null, on
                 lessonGroupField(LessonGroups.parse(g.subject)?.label?.let { LessonGroups.displayLabel(it) },
                     if (teacher == null) JointGroups.describe(g.classRef, lesson.className) else null)
                     ?.let { Field("Grupa", it) }
-                g.room?.let { Field("Sala", it) }
-                teacher?.let { Field("Nauczyciel", it) }
+                val roomId = SchoolPlansViewModel.idOf(g.roomUrl)
+                val teacherId = SchoolPlansViewModel.idOf(g.teacherUrl)
+                g.room?.let { Field("Sala", it, link = onOpenSchedule?.takeIf { roomId != null }?.let { open -> { open(roomId!!) } }, linkLabel = "Pokaż plan sali") }
+                teacher?.let { Field("Nauczyciel", it, link = onOpenSchedule?.takeIf { teacherId != null }?.let { open -> { open(teacherId!!) } }, linkLabel = "Pokaż plan nauczyciela") }
             }
 
             if (sub != null) {
@@ -97,6 +115,7 @@ internal fun LessonDetailsSheet(lesson: Lesson, userNote: LessonNote? = null, on
                 } else SubstitutionDisplay.place(sub)?.let { Field("Gdzie", it) }
                 Field("Za nauczyciela", TeacherNames.display(sub.originalTeacher))
                 SubstitutionDisplay.notes(sub)?.let { Field("Uwagi", it) }
+                if (sub.fromNotes) Field("Klasa", SubstitutionDisplay.FROM_NOTES_LABEL)
             }
             userNote?.let {
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -113,11 +132,28 @@ internal fun LessonDetailsSheet(lesson: Lesson, userNote: LessonNote? = null, on
 }
 
 @Composable
-private fun Field(label: String, value: String, valueColor: Color = Color.Unspecified) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyLarge, color = valueColor)
+private fun Field(label: String, value: String, valueColor: Color = Color.Unspecified, link: (() -> Unit)? = null, linkLabel: String? = null) {
+    if (link == null) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+            Text(label.uppercase(), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyLarge, color = valueColor)
+        }
+        return
+    }
+    // Pole z planem (sala, nauczyciel): cały wiersz klikalny, strzałka po prawej.
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = linkLabel, onClick = link).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label.uppercase(), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

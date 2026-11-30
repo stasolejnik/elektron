@@ -170,6 +170,29 @@ class TimetableViewModel @Inject constructor(
 
     fun week(monday: LocalDate): Flow<List<DayColumn>?> = weekCache.get(monday)
 
+    /** Lekcje do eksportu w kalendarzu: zakres, nazwa klasy i lekcje już rozłożone na dni (bez zastępstw). */
+    data class CalendarLessons(val from: LocalDate, val to: LocalDate, val className: String?, val lessons: List<Lesson>)
+
+    /**
+     * Plan wybranej klasy z grupami użytkownika na zakres [range] (od dziś). Tygodnie zapisane w bazie - z bazy,
+     * dalsze - z ostatniego zapisanego tygodnia; bez dni wolnych. null - brak wybranej klasy albo zapisanego planu.
+     */
+    suspend fun calendarLessons(range: pl.zse.bydgoszcz.elektron.domain.model.CalendarExport.Range): CalendarLessons? =
+        kotlinx.coroutines.withContext(Dispatchers.Default) {
+            val export = pl.zse.bydgoszcz.elektron.domain.model.CalendarExport
+            val cid = settings.selectedClassId.first() ?: return@withContext null
+            val today = AppClock.today()
+            val from = export.startDate(today)
+            val monday = from.with(JavaDayOfWeek.MONDAY)
+            val raw = repo.getLessonsOnce(cid, monday, export.endDate(range, today, null))
+                .ifEmpty { repo.getLessonsOnce(cid, monday.minusWeeks(KEEP_TEMPLATE_WEEKS), monday.minusDays(1)) }
+            if (raw.isEmpty()) return@withContext null
+            val className = raw.first().className
+            val to = export.endDate(range, today, className)
+            val stored = LessonGroups.filter(raw, settings.activeGroupSelections.first())
+            CalendarLessons(from, to, className, export.project(stored, export.schoolDays(from, to, className)))
+        }
+
     fun setMode(m: ViewMode) {
         modeInitialized = true
         if (mode.value == m) return
@@ -355,6 +378,8 @@ class TimetableViewModel @Inject constructor(
         const val LESSON_WAIT_MS = 5_000L
         /** Ile tygodni planu trzymać w buforze [week]. */
         const val WEEK_CACHE_SIZE = 12
+        /** Eksport do kalendarza bez planu na ten tydzień: wzór z najwyżej tylu minionych tygodni. */
+        private const val KEEP_TEMPLATE_WEEKS = 8L
         /** Jak długo dzień otwartej lekcji ma pierwszeństwo przed dniem startowym. */
         private const val PIN_MS = 3_000L
 

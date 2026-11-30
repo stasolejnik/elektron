@@ -132,6 +132,17 @@
 
         <!-- Restart, aktualizacja aplikacji, zmiana czasu/strefy: przypomnienie i widżety od nowa.
              exported - te komunikaty wysyła tylko system (chronione akcje). -->
+        <!-- Plik .ics z eksportu planu do kalendarza (cache/calendar) - otwarcie i udostępnienie w innej aplikacji. -->
+        <provider
+            android:name=".presentation.timetable.CalendarFileProvider"
+            android:authorities="${applicationId}.calendar"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/calendar_paths" />
+        </provider>
+
         <!-- Wiersze listy widżetu Plan dnia na Androidzie 17+ (launcher pobiera je z tej usługi; patrz DayPlanClassic). -->
         <service
             android:name=".widget.DayPlanListService"

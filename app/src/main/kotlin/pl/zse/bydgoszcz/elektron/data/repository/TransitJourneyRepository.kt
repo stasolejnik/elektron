@@ -57,6 +57,8 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
     private data class Knowledge(val useful: Set<String>, val queried: Set<String>, val at: Long)
     private val knowledge = mutableMapOf<Triple<String, String?, Boolean>, Knowledge>()
     internal var knowledgeTtlMs = KNOWLEDGE_TTL_MS
+    /** Które stanowiska przy szkole pytać (tryb "Szkoła") - [TransitPlatformSelection], zapis obok ostatniego wyniku. */
+    private val platformMemory = TransitPlatformMemory(cacheFile?.resolveSibling("transit_platforms.json"))
 
     /**
      * [onPartial] - wynik cząstkowy po każdym stanowisku z kursami (pierwsze odjazdy widać, zanim
@@ -79,17 +81,20 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
         // Query each platform of the selected stop using the API's documented stopId.
         // Query boarding platforms, not a walking journey starting at school. Otherwise
         // the server itself hides rides that depart before the student can walk there.
-        val aroundSchool = platforms.values.filter {
-            SchoolTransit.distance(it.latitude, it.longitude) <= 1000
-        }.sortedBy { SchoolTransit.distance(it.latitude, it.longitude) }.map { it.stopIds.single() }
-        val nearby = when {
-            origin == null -> aroundSchool
-            includeNearby -> origin.stopIds + aroundSchool.filterNot { it in origin.stopIds }
-            else -> origin.stopIds
+        val aroundSchool = platforms.values.map { it.stopIds.single() to SchoolTransit.distance(it.latitude, it.longitude) }
+            .filter { it.second <= 1000 }.sortedBy { it.second }
+        val memoryKey = "${destination.key}|${originKey.orEmpty()}|$allowTransfers"
+        // Stanowiska przy szkole: najpierw te z kursem do celu i najbliższe; reszta tylko, gdy one nic nie znajdą.
+        val selection = TransitPlatformSelection.select(aroundSchool, platformMemory.get(memoryKey), now)
+        val (nearby, later) = when {
+            origin == null -> selection.first to selection.rest
+            includeNearby -> (origin.stopIds + selection.first.filterNot { it in origin.stopIds }) to selection.rest.filterNot { it in origin.stopIds }
+            else -> origin.stopIds to emptyList()
         }
         // Stabilne sortowanie: w obrębie grupy zostaje kolejność od najbliższego szkoły.
-        val originIds = if (known == null) nearby else nearby.sortedBy { if (it in known.useful) 0 else 1 }
-        val startingPoints = originIds.map { JSONObject().put("stopId", it) }
+        fun ordered(ids: List<String>) = if (known == null) ids else ids.sortedBy { if (it in known.useful) 0 else 1 }
+        // Dociąganie kolejnych kursów: stanowiska z obu tur (filtr niżej - tylko te z kursorem).
+        val startingPoints = ordered(if (afterMs != null) nearby + later else nearby).map { JSONObject().put("stopId", it) }
         suspend fun assemble(batches: List<Batch>, complete: Boolean): Result {
             val journeys = batches.flatMap { it.journeys }
             val nextCursors = batches.mapNotNull { batch -> batch.cursor?.let { batch.platform to it } }.toMap()
@@ -110,11 +115,11 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
         // Brak sieci (nazwa serwera nie do znalezienia): pozostałe stanowiska bez zapytań. Dawniej bez internetu
         // każde z kilkudziesięciu stanowisk czekało ~1,5 s na ten sam błąd i komunikat pojawiał się po ok. 20 s.
         val unreachable = java.util.concurrent.atomic.AtomicBoolean(false)
-        val batches = kotlinx.coroutines.coroutineScope {
+        suspend fun query(points: List<JSONObject>): List<Batch> = kotlinx.coroutines.coroutineScope {
             val permits = kotlinx.coroutines.sync.Semaphore(PARALLEL_REQUESTS)
             // Each platform has its own search window. Finished platforms must not be
             // fetched again, and later windows must not restart at another platform's cursor.
-            startingPoints.filter { afterMs == null || platformCursors == null || it.optString("stopId") in platformCursors }.map { from -> async {
+            points.filter { afterMs == null || platformCursors == null || it.optString("stopId") in platformCursors }.map { from -> async {
                 val platform = from.optString("stopId")
                 val windows = if (known != null && platform in known.queried && platform !in known.useful) 1 else 2
                 val batch = permits.withPermit {
@@ -151,10 +156,20 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
                 batch
             } }.map { it.await() }
         }
+        val firstRound = query(startingPoints)
+        // Skrócone sprawdzenie bez żadnego kursu (np. inna pora dnia niż ostatnio) - od razu pozostałe stanowiska.
+        val fallback = afterMs == null && later.isNotEmpty() && firstRound.none { it.journeys.isNotEmpty() } &&
+            firstRound.none { it.failed } && !unreachable.get()
+        val batches = if (fallback) firstRound + query(ordered(later).map { JSONObject().put("stopId", it) }) else firstRound
         if (batches.isNotEmpty() && batches.all { it.failed }) throw IOException("Nie udało się sprawdzić żadnego stanowiska")
         val result = assemble(batches, complete = true)
-        if (afterMs == null && !result.partialFailure) synchronized(knowledge) {
-            knowledge[knowledgeKey] = Knowledge(batches.filter { it.journeys.isNotEmpty() }.mapTo(HashSet()) { it.platform }, batches.mapTo(HashSet()) { it.platform }, now)
+        if (afterMs == null && !result.partialFailure) {
+            synchronized(knowledge) {
+                knowledge[knowledgeKey] = Knowledge(batches.filter { it.journeys.isNotEmpty() }.mapTo(HashSet()) { it.platform }, batches.mapTo(HashSet()) { it.platform }, now)
+            }
+            if (origin == null || includeNearby) platformMemory.record(memoryKey,
+                batches.filter { it.journeys.isNotEmpty() }.map { it.platform }, full = later.isEmpty() || fallback, nowMs = now,
+                linesNow = batches.filter { it.journeys.isNotEmpty() }.associate { b -> b.platform to b.journeys.mapTo(HashSet()) { it.rides.first().line } })
         }
         result
     }

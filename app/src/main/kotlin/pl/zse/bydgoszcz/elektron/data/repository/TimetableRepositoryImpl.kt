@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 import androidx.room.withTransaction
 import pl.zse.bydgoszcz.elektron.data.local.AppDatabase
@@ -213,26 +215,35 @@ class TimetableRepositoryImpl @Inject constructor(
         val toDay = to.toEpochDay()
         return combine(
             lessonDao.observeForRange(classId, fromDay, toDay),
-            substitutionDao.observeForRange(fromDay, toDay)
-        ) { lessonEntities, subEntities ->
-            assembleLessons(lessonEntities, subEntities)
+            substitutionDao.observeForRange(fromDay, toDay),
+            observeNoticeTexts(fromDay, toDay)
+        ) { lessonEntities, subEntities, notices ->
+            assembleLessons(lessonEntities, subEntities, notices)
         }.flowOn(Dispatchers.Default) // składanie lekcji poza wątkiem UI (płynność pagera)
     }
+
+    /** Treści informacji szkoły w zakresie (skrócone lekcje, zawieszone zajęcia - [ShortenedLessons]). */
+    private fun observeNoticeTexts(fromDay: Long, toDay: Long): Flow<Map<LocalDate, String>> =
+        db.schoolNoticeDao().observeFrom(fromDay).map { list ->
+            list.filter { it.dateEpochDay <= toDay && it.text.isNotBlank() }.associate { LocalDate.ofEpochDay(it.dateEpochDay) to it.text }
+        }.distinctUntilChanged()
 
     override fun observeAllLessons(from: LocalDate, to: LocalDate): Flow<List<Lesson>> {
         val fromDay = from.toEpochDay()
         val toDay = to.toEpochDay()
         return combine(
             lessonDao.observeAllForRange(fromDay, toDay),
-            substitutionDao.observeForRange(fromDay, toDay)
-        ) { lessonEntities, subEntities ->
-            assembleLessons(lessonEntities, subEntities)
+            substitutionDao.observeForRange(fromDay, toDay),
+            observeNoticeTexts(fromDay, toDay)
+        ) { lessonEntities, subEntities, notices ->
+            assembleLessons(lessonEntities, subEntities, notices)
         }.flowOn(Dispatchers.Default) // składanie lekcji poza wątkiem UI (płynność pagera)
     }
 
     private suspend fun assembleLessons(
         lessonEntities: List<pl.zse.bydgoszcz.elektron.data.local.LessonEntity>,
-        subEntities: List<pl.zse.bydgoszcz.elektron.data.local.SubstitutionEntity>
+        subEntities: List<pl.zse.bydgoszcz.elektron.data.local.SubstitutionEntity>,
+        notices: Map<LocalDate, String>
     ): List<Lesson> {
         if (lessonEntities.isEmpty()) return emptyList()
         val ids = lessonEntities.map { it.id }
@@ -242,7 +253,7 @@ class TimetableRepositoryImpl @Inject constructor(
         val raw = lessonEntities.mapNotNull { le ->
             TimetableMapper.toDomain(le, groupsByLesson[le.id].orEmpty(), subs)
         }
-        return enrichWithTeacherNames(raw)
+        return enrichWithTeacherNames(pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons.apply(raw, notices))
     }
 
     override suspend fun getLessonsOnce(classId: String, from: LocalDate, to: LocalDate): List<Lesson> =
@@ -251,7 +262,8 @@ class TimetableRepositoryImpl @Inject constructor(
             val toDay = to.toEpochDay()
             assembleLessons(
                 lessonDao.getForRange(classId, fromDay, toDay),
-                substitutionDao.getForRange(fromDay, toDay)
+                substitutionDao.getForRange(fromDay, toDay),
+                observeNoticeTexts(fromDay, toDay).first()
             )
         }
 

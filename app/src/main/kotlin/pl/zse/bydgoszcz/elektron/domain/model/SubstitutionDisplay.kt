@@ -10,6 +10,9 @@ package pl.zse.bydgoszcz.elektron.domain.model
  *  - uwagi ("za ostatnią lekcję") — zawsze widoczne, bez powtórzonej nazwy lekcji.
  */
 object SubstitutionDisplay {
+    /** Przy zastępstwie, którego klasę aplikacja wzięła z uwag szkoły ([Substitution.fromNotes]) - uczciwie, że to nie opis. */
+    const val FROM_NOTES_LABEL = "Klasa podana w uwagach szkoły"
+
 
     /** Krótki token bez spacji = numer/nazwa sali ("211", "pc2", "W-6", "S1"). */
     private val ROOM = Regex("^[\\p{L}\\d.\\-/]{1,6}$")
@@ -113,5 +116,6 @@ object SubstitutionDisplay {
      */
     fun takesPlace(lesson: Lesson): Boolean =
         !SchoolCalendar.isDayOff(lesson.date) && !SchoolCalendar.classFinished(lesson.className, lesson.date) &&
+            lesson.shortened?.suspended != true &&
             (lesson.substitution?.let { !freesLesson(it) } ?: true)
 }

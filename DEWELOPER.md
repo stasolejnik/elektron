@@ -240,6 +240,9 @@ najwyżej co godzinę. Poprawka wymaga nowej wersji aplikacji.
    - lista klas - `OptivumListaParser` (lista musi mieć klasy, nauczycieli i sale; inaczej jest
      traktowana jako ucięta i nie usuwa klas);
    - plan - `OptivumTimetableParser`;
+   - plany nauczycieli i sal (podgląd, wolne sale) - `OptivumScheduleParser` (inna kolejność pól w komórce niż w planie
+     oddziału: oddział z grupą „5D-1/2”, kilka oddziałów po przecinku); pobierane na żądanie przez
+     `SchoolSchedulesRepository` (pamięć podręczna `cache/schedules`, doba);
    - zastępstwa i informacje szkoły - `ZastepstwaParser` (rozpoznaje wiersze po budowie tabeli, nie po
      klasach CSS, które Optivum zmienia przy każdym eksporcie; `hasFooter` wykrywa ucięte strony).
 4. **Watcher liczy te same identyfikatory zastępstw** (`watch.py`). Zmiana zasad odczytu zastępstw
@@ -275,6 +278,11 @@ Uwagi:
   działać, mapa łączy przystanki prostymi odcinkami (nic się nie psuje).
 - Dojście ze szkoły do przystanku jest szacowane lokalnie (`TransitWalkingRepository`: odległość × 1,3 /
   75 m/min), bez zewnętrznego planera tras pieszych.
+- **Tryb „Szkoła” (ok. 50 stanowisk do 1 km):** `TransitPlatformSelection` wybiera stanowiska do zapytania, a
+  `TransitPlatformMemory` (`cache/transit_platforms.json`) pamięta dla celu stanowiska z kursem (z liniami) i pełne
+  sprawdzenia. Pełne sprawdzenie raz na 7 dni dla danej pory dnia (±3 h); poza tym stanowiska do 500 m i te z kursem
+  w ostatnich 14 dniach, bez dalszych z samymi liniami bliższych. Gdy skrócone sprawdzenie nic nie znajdzie, od razu
+  dochodzą pozostałe (`TransitSmartQueriesTest`).
 - Widżet Przejazdy pyta planer sam w ciągu dnia (`TransitWidgetRefresher`, limity 5/15 min) - przy
   zmianie tych zasad zaktualizuj [PRYWATNOSC.md](PRYWATNOSC.md).
 - **Gdy API się zmieni:** zapisz nowe odpowiedzi jako dane testowe (`app/src/test/resources/transit/`),
@@ -284,6 +292,10 @@ Uwagi:
   o planowane zmiany. Dawne API v1 działało do końca 2026 r. - aplikacja korzysta już tylko z v2.
 
 ## Do zrobienia co roku
+
+- **Rozkład zajęć skróconych:** `ShortenedLessons.SCHOOL_TIMES` to obrazek „rozkład zajęć skróconych” ze strony
+  zastępstw (`plan_skrocone.jpg`). Gdy szkoła go zmieni, popraw tabelę (godziny skróconych lekcji w planie,
+  widżetach i przypomnieniach biorą się z niej).
 
 - **Ferie zimowe:** MEN ogłasza je z wyprzedzeniem dla województw. Dopisz kujawsko-pomorskie do
   `SchoolCalendar.WINTER_BREAKS` (test `winterBreakIsKnownForTheCurrentSchoolYear` zaczyna padać,

@@ -42,7 +42,9 @@ class SubstitutionsRepositoryImpl @Inject constructor(
             val joined = if (page.classless.isEmpty()) emptyList() else runCatchingCancellable {
                 val (resolved, noPlan) = resolveClassless(page.classless)
                 classlessNoPlan = noPlan
-                resolved + ClasslessSubstitutions.unassigned(page.classless, resolved)
+                val unassigned = ClasslessSubstitutions.unassigned(page.classless, resolved)
+                // Klasa wymieniona w uwagach ("4A- uczniowie przychodzą…") - wpis także dla tej klasy, oznaczony.
+                resolved + unassigned + notesAssignments(unassigned)
             }.onFailure { classlessFailed = true; Log.w(TAG, "Nie udało się przypisać zastępstw bez klasy", it) }.getOrDefault(emptyList())
             val entities = (page.items + joined).mapNotNull(SubstitutionMapper::toEntity)
             // Dni pokazane na stronie (z nagłówków "Zastępstwa w dniu" - także dni bez wpisów).
@@ -100,7 +102,9 @@ class SubstitutionsRepositoryImpl @Inject constructor(
                             (it.classShortName.isEmpty() && (it.lessonNumber to it.originalTeacher) in freshLessons)) }
                         if (replaced.isNotEmpty()) dao.deleteByIds(replaced.map { it.id })
                         // Bez planu wpis bez klasy nie dostał klasy, ale wcześniej przypisany zostaje - bez drugiej kopii bez klasy.
-                        val oldAssigned = old.filter { it.classShortName.isNotEmpty() }.mapTo(HashSet()) { it.lessonNumber to it.originalTeacher }
+                        // Kopie z klasą z uwag szkoły się nie liczą - wpis bez klasy zostaje dla uczniów innych klas.
+                        val oldAssigned = old.filter { it.classShortName.isNotEmpty() && !it.id.endsWith(Substitution.FROM_NOTES_ID_SUFFIX) }
+                            .mapTo(HashSet()) { it.lessonNumber to it.originalTeacher }
                         dao.upsertAll(fresh.filter { oldById[it.id] != it &&
                             !(it.classShortName.isEmpty() && (it.lessonNumber to it.originalTeacher) in oldAssigned) })
                     } else if (old.toSet() != fresh.toSet()) {
@@ -145,6 +149,28 @@ class SubstitutionsRepositoryImpl @Inject constructor(
             .also { Log.i(TAG, "Zastępstwa bez klasy: ${entries.size}, przypisane: ${it.size}") }
         val assigned = resolved.mapTo(HashSet()) { Triple(it.dateRaw, it.lessonNumber, it.originalTeacher) }
         return resolved to noPlan(entries.filter { Triple(it.dateRaw, it.lessonNumber, it.originalTeacher) !in assigned })
+    }
+
+    /**
+     * Wpisy bez klasy z klasą w uwagach szkoły (ClasslessSubstitutions.fromNotes). Klasy - z listy szkoły; dla klasy
+     * z zapisanym planem tylko wtedy, gdy ma tego dnia lekcję o tym numerze (inaczej uwagi mogły dotyczyć innej klasy).
+     */
+    private suspend fun notesAssignments(unassigned: List<pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto>):
+        List<pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto> {
+        if (unassigned.all { it.notes.isNullOrBlank() }) return emptyList()
+        val classes = db.schoolClassDao().getAll()
+        val idByShort = classes.associate { it.shortName.uppercase() to it.id }
+        val days = unassigned.mapNotNull { runCatching { LocalDate.parse(it.dateRaw, PL_DATE) }.getOrNull()?.toEpochDay() }
+        if (days.isEmpty()) return emptyList()
+        val lessonDao = db.lessonDao()
+        val lessonsByClass = lessonDao.classIds().associateWith { id ->
+            lessonDao.getForRange(id, days.min(), days.max()).mapTo(HashSet()) { it.dateEpochDay to it.number }
+        }
+        return ClasslessSubstitutions.fromNotes(unassigned, classes.mapTo(HashSet()) { it.shortName }) { dateRaw, number, short ->
+            val lessons = idByShort[short.uppercase()]?.let { lessonsByClass[it] }
+            val day = runCatching { LocalDate.parse(dateRaw, PL_DATE) }.getOrNull()?.toEpochDay()
+            if (lessons == null || day == null) null else (day to number) in lessons
+        }
     }
 
     /** Ta sama lekcja tego samego nieobecnego nauczyciela - jeden wpis na stronie szkoły. */

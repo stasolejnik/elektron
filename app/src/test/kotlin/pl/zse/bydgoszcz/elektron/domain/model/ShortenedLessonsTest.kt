@@ -1,0 +1,110 @@
+package pl.zse.bydgoszcz.elektron.domain.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
+
+class ShortenedLessonsTest {
+
+    private val school = ShortenedLessons.SCHOOL_TIMES
+
+    @Test fun realNoticeUsesTheSchoolShortenedScheduleAndSuspendsLaterLessons() {
+        val text = "We wtorek obchodzimy Dzień Edukacji Narodowej.\nW związku z tym zajęcia będą odbywały się według " +
+            "skróconego rozkładu oraz zostaną zawieszone od 9h lekcyjnej (czyli od 12:20).\nSkrócony plan zajęć:"
+        val day = ShortenedLessons.detect(text)!!
+        assertSame(school, day.times)
+        assertEquals(9, day.suspendedFrom)
+        assertTrue(day.shortened)
+        assertEquals(LocalTime.of(8, 15) to LocalTime.of(8, 45), school[2])
+        assertEquals(13, school.size)
+    }
+
+    @Test fun thirtyMinutesMatchesTheSchoolScheduleOtherLengthsOnlyMarkTheDay() {
+        assertSame(school, ShortenedLessons.detect("Jutro lekcje skrócone do 30 minut.")!!.times)
+        assertSame(school, ShortenedLessons.detect("Lekcje będą skrócone (30 min).")!!.times)
+        val twenty = ShortenedLessons.detect("W piątek lekcje skrócone do 20 minut.")!!
+        assertNull(twenty.times)
+        assertTrue(twenty.shortened)
+    }
+
+    @Test fun onlySomeClassesOnlyMarkTheDay() {
+        assertNull(ShortenedLessons.detect("Lekcje skrócone dla klas pierwszych.")!!.times)
+        assertNull(ShortenedLessons.detect("Klasy 1A i 2B - lekcje skrócone.")!!.times)
+    }
+
+    @Test fun negationsAndUnrelatedNoticesAreIgnored() {
+        assertNull(ShortenedLessons.detect("Lekcje nie będą skrócone, zajęcia według zwykłego planu."))
+        assertNull(ShortenedLessons.detect("Zbiórka krwi w auli od 9:00. Zapraszamy!"))
+        assertNull(ShortenedLessons.detect(""))
+        assertNull(ShortenedLessons.detect(null))
+    }
+
+    @Test fun sentencesAboutAnotherDayDoNotChangeThisDay() {
+        val thursday = LocalDate.of(2026, 12, 17)
+        assertNull(ShortenedLessons.detect("W piątek lekcje skrócone do 30 minut.", thursday))
+        assertNull(ShortenedLessons.detect("18.12.2026 lekcje skrócone.", thursday))
+        assertNull(ShortenedLessons.detect("Lekcje skrócone 23.12.", thursday))
+        assertSame(school, ShortenedLessons.detect("W czwartek lekcje skrócone.", thursday)!!.times)
+        assertSame(school, ShortenedLessons.detect("17.12.2026 lekcje skrócone, koniec o 12.20.", thursday)!!.times)
+        // Prawdziwa informacja pod wtorkiem 13.10.2026 ("We wtorek ...", "od 12:20").
+        val tuesday = LocalDate.of(2026, 10, 13)
+        val real = "We wtorek obchodzimy Dzień Edukacji Narodowej. W związku z tym zajęcia będą odbywały się według " +
+            "skróconego rozkładu oraz zostaną zawieszone od 9h lekcyjnej (czyli od 12:20)."
+        assertEquals(9, ShortenedLessons.detect(real, tuesday)!!.suspendedFrom)
+        assertSame(school, ShortenedLessons.detect(real, tuesday)!!.times)
+    }
+
+    @Test fun timesWrittenInTheNoticeWin() {
+        val text = "Lekcje skrócone:\n1. 8:00-8:25\n2. 8:30-8:55\n3. 9:00-9:25\n4. 9:30-9:55"
+        val times = ShortenedLessons.detect(text)!!.times!!
+        assertEquals(LocalTime.of(8, 30) to LocalTime.of(8, 55), times[2])
+        assertEquals(4, times.size)
+        // Pomieszana kolejność godzin - niepewne, zostaje rozkład szkoły.
+        assertSame(school, ShortenedLessons.detect("Lekcje skrócone:\n1. 9:00-9:25\n2. 8:30-8:55\n3. 8:00-8:25")!!.times)
+    }
+
+    @Test fun suspensionWithoutShortening() {
+        val day = ShortenedLessons.detect("Z powodu awarii zajęcia odwołane od 7 lekcji.")!!
+        assertFalse(day.shortened)
+        assertNull(day.times)
+        assertEquals(7, day.suspendedFrom)
+        assertEquals(6, ShortenedLessons.detect("Zajęcia do 5 lekcji, potem apel.")!!.suspendedFrom)
+        assertNull("tylko część klas", ShortenedLessons.detect("Klasy 3A i 3B zwolnione od 5 lekcji."))
+    }
+
+    @Test fun applyChangesTimesKeepsRegularOnesAndMarksSuspendedLessons() {
+        val date = LocalDate.of(2026, 10, 13)
+        fun lesson(n: Int, from: String, to: String) = Lesson("o3|$n", "o3", "1D", date, DayOfWeek.WTOREK, n,
+            LocalTime.parse(from), LocalTime.parse(to), emptyList(), null, null)
+        val other = lesson(2, "08:55", "09:40").copy(date = date.plusDays(1))
+        val lessons = listOf(lesson(2, "08:55", "09:40"), lesson(9, "15:40", "16:25"), other)
+        val notice = "Zajęcia będą odbywały się według skróconego rozkładu oraz zostaną zawieszone od 9h lekcyjnej."
+        val (second, ninth, untouched) = ShortenedLessons.apply(lessons, mapOf(date to notice))
+
+        assertEquals(LocalTime.of(8, 15) to LocalTime.of(8, 45), second.timeFrom to second.timeTo)
+        assertEquals(LocalTime.of(8, 55), second.shortened!!.regularFrom)
+        assertTrue(second.shortened!!.timesChanged && !second.shortened!!.suspended)
+        assertTrue(SubstitutionDisplay.takesPlace(second))
+        assertTrue(ninth.shortened!!.suspended)
+        assertFalse(SubstitutionDisplay.takesPlace(ninth))
+        assertSame("inny dzień bez zmian", other, untouched)
+        assertEquals(LocalTime.of(8, 55), second.regular().timeFrom)
+        assertNull(second.regular().shortened)
+        assertEquals("Lekcja skrócona (informacja szkoły)", ShortenedLessons.label(second.shortened!!))
+        assertEquals("Zajęcia zawieszone (informacja szkoły)", ShortenedLessons.label(ninth.shortened!!))
+    }
+
+    @Test fun uncertainDayKeepsTimesButIsMarked() {
+        val date = LocalDate.of(2026, 12, 18)
+        val lesson = Lesson("o3|1", "o3", "1D", date, DayOfWeek.PIATEK, 1, LocalTime.of(8, 0), LocalTime.of(8, 45), emptyList(), null, null)
+        val marked = ShortenedLessons.apply(listOf(lesson), mapOf(date to "Lekcje skrócone do 25 minut.")).single()
+        assertEquals(LocalTime.of(8, 0), marked.timeFrom)
+        assertTrue(marked.shortened!!.uncertain)
+        assertEquals("Lekcje skrócone - godziny w informacji szkoły", ShortenedLessons.label(marked.shortened!!))
+    }
+}

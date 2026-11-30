@@ -219,3 +219,6 @@ fun Modifier.isolatedVerticalScroll(state: LazyListState): Modifier = composed {
         )
     }
 }
+
+/** Największa szerokość treści ekranu na tablecie i w poziomie - dłuższe linie i karty są nieczytelne. */
+val MAX_CONTENT_WIDTH = 840.dp

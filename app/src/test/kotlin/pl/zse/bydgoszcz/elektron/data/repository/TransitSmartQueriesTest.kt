@@ -91,6 +91,55 @@ class TransitSmartQueriesTest {
         }
     }
 
+    @Test fun farPlatformsAreSkippedAfterAFullCheckUnlessNearOnesFindNothing() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val directory = File(app.cacheDir, "transit-select-${System.nanoTime()}").apply { mkdirs() }
+        val context = object : ContextWrapper(app) { override fun getCacheDir() = directory }
+        val requests = Collections.synchronizedList(mutableListOf<Int>())
+        var farHasRide = false
+        // 24 - przy szkole, 27 - ok. 700 m od szkoły (poza najbliższymi 500 m).
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+            val request = chain.request()
+            val json = when {
+                request.url.encodedPath.endsWith("/stops") ->
+                    """{"stops":[{"id":24,"name":"A","lat":53.12340,"lon":18.02664},{"id":27,"name":"D","lat":53.12970,"lon":18.02664}]}"""
+                request.url.host == "routing.openstreetmap.de" -> """{"code":"Ok","sources":[{"distance":0}],"destinations":[{"distance":0}],"durations":[[120]],"distances":[[100]]}"""
+                else -> {
+                    val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                    val body = JSONObject(buffer.readUtf8())
+                    val stop = body.getJSONObject("from").getInt("stopId")
+                    val whenMs = body.getLong("whenMs")
+                    requests += stop
+                    if (stop == 27 && farHasRide) """{"nextWhenMs":${whenMs + 600_000L},"journeys":[{"legs":[{"mode":"transit","line":"6","destination":"Kierunek",
+                        "fromStop":{"id":27,"name":"D"},"toStop":{"id":99,"name":"Cel"},"departureMs":$depart,"arrivalMs":${depart + 300_000L}}]}]}"""
+                    else """{"nextWhenMs":${whenMs + 600_000L},"journeys":[]}"""
+                }
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        try {
+            val repo = TransitJourneyRepository(client, TransitStopCatalog(context, client), TransitWalkingRepository(client), File(directory, "last.json"))
+            // Pełne sprawdzenie: oba stanowiska, bez kursów.
+            assertTrue(repo.find(target).journeys.isEmpty())
+            assertEquals(setOf(24, 27), requests.toSet())
+            // Teraz kurs jest tylko z dalszego stanowiska: najbliższe nic nie znajduje, więc od razu dochodzi dalsze.
+            farHasRide = true
+            requests.clear()
+            val second = repo.find(target)
+            assertEquals(listOf(27), second.journeys.map { it.rides.first().fromId.toInt() })
+            assertEquals("najpierw najbliższe, dalsze dopiero w drugiej turze", 24, requests.first())
+            // Dalsze stanowisko ma już kurs - pytane od razu (w pierwszej turze), po ponownym uruchomieniu też (pamięć w pliku).
+            farHasRide = true
+            requests.clear()
+            val third = TransitJourneyRepository(client, TransitStopCatalog(context, client), TransitWalkingRepository(client), File(directory, "last.json")).find(target)
+            assertEquals(listOf(27), third.journeys.map { it.rides.first().fromId.toInt() })
+            assertEquals(setOf(24, 27), requests.toSet())
+        } finally {
+            client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll(); directory.deleteRecursively()
+        }
+    }
+
     @Test fun lastCompleteResultIsRestoredWithUpcomingDeparturesOnly() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val directory = File(app.cacheDir, "transit-cache-${System.nanoTime()}").apply { mkdirs() }

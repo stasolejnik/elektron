@@ -48,10 +48,12 @@ Kod tworzą Claude (Anthropic) i ChatGPT (OpenAI); ja wybieram funkcje i testuj�
 
 ## Funkcje
 
-- **Plan lekcji:** dzień i tydzień z zastępstwami, Twoje grupy zajęciowe, notatki do lekcji z przypomnieniem.
+- **Plan lekcji:** dzień i tydzień z zastępstwami, Twoje grupy zajęciowe, notatki do lekcji z przypomnieniem,
+  skrócone lekcje z informacji szkoły i eksport lekcji do kalendarza (.ics).
+- **Plany szkoły:** plany nauczycieli i sal oraz wolne sale na wybraną lekcję.
 - **Zastępstwa:** zmiany dla Twojej klasy i grup, informacje szkoły (np. skrócone lekcje) i zastępstwa
   zajęć łączonych, przy których szkoła nie podała klasy.
-- **Ogłoszenia:** wyszukiwanie, czytanie w aplikacji i ulubione do odczytu bez internetu.
+- **Ogłoszenia:** wyszukiwanie, czytanie w aplikacji i lista zapisanych ogłoszeń bez internetu.
 - **Przejazdy:** autobusy i tramwaje rano do szkoły (ile zapasu do lekcji) i po lekcjach ze szkoły,
   opóźnienia na żywo i pozycja pojazdu na mapie. Bez GPS.
 - **Strona główna:** trwająca lub najbliższa lekcja, kolejna lekcja, zastępstwa, dojazd i ogłoszenia.
@@ -127,7 +129,7 @@ Budowanie, wydania, powiadomienia push, zmiany stron szkoły i API BUSearch, roz
 
 | Dane | Źródło |
 |---|---|
-| Plan lekcji i lista klas | [plan.zse.bydgoszcz.pl](https://plan.zse.bydgoszcz.pl) |
+| Plan lekcji, lista klas, plany nauczycieli i sal | [plan.zse.bydgoszcz.pl](https://plan.zse.bydgoszcz.pl) |
 | Zastępstwa | [zastepstwa.zse.bydgoszcz.pl](https://zastepstwa.zse.bydgoszcz.pl) |
 | Ogłoszenia | [zse.bydgoszcz.pl](https://zse.bydgoszcz.pl) |
 | Przystanki, połączenia i pojazdy na żywo | [BUSearch Bydgoszcz](https://busearch.pl/bydgoszcz) (Szymon Czaja) |

@@ -17,7 +17,8 @@ object SubstitutionMapper {
             return null
         }
         val roomHash = (dto.roomOrInfo + "|" + (dto.substituteTeacher ?: "")).hashCode().toUInt().toString(16)
-        val id = "${date.toEpochDay()}|${dto.originalTeacher}|${dto.lessonNumber}|${dto.classShortName}|${dto.groupNumber ?: 0}|$roomHash"
+        val id = "${date.toEpochDay()}|${dto.originalTeacher}|${dto.lessonNumber}|${dto.classShortName}|${dto.groupNumber ?: 0}|$roomHash" +
+            if (dto.fromNotes) Substitution.FROM_NOTES_ID_SUFFIX else ""
         return SubstitutionEntity(
             id = id,
             dateEpochDay = date.toEpochDay(),
@@ -29,7 +30,7 @@ object SubstitutionMapper {
             notes = dto.notes,
             originalTeacher = dto.originalTeacher,
             // Wpis bez przypisanej klasy: przedmiot ze strony ("Wychowanie fizyczne") - nie ma planu, z którego by go wziąć.
-            originalSubject = dto.subject?.takeIf { dto.classShortName.isBlank() }
+            originalSubject = dto.subject?.takeIf { dto.classShortName.isBlank() || dto.fromNotes }
         )
     }
 

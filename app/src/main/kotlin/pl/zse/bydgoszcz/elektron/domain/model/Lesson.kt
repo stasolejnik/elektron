@@ -22,5 +22,22 @@ data class Lesson(
     val groups: List<LessonGroup>,
     val note: String?,
     val substitution: Substitution?,
-    val substitutions: List<Substitution> = listOfNotNull(substitution)
-)
+    val substitutions: List<Substitution> = listOfNotNull(substitution),
+    /** Zmiana z informacji szkoły (skrócone lekcje, zawieszone zajęcia) - [ShortenedLessons]; null - zwykły dzień. */
+    val shortened: Shortened? = null
+) {
+    /**
+     * [regularFrom]/[regularTo] - godziny z planu (lekcja ma już godziny dnia skróconego), [timesChanged] - godziny
+     * zmienione, [uncertain] - skrócone, ale godzin nie dało się pewnie ustalić, [suspended] - zajęcia zawieszone.
+     */
+    data class Shortened(
+        val regularFrom: LocalTime,
+        val regularTo: LocalTime,
+        val timesChanged: Boolean,
+        val uncertain: Boolean,
+        val suspended: Boolean
+    )
+
+    /** Lekcja z godzinami z planu (bez zmian z informacji szkoły) - np. do eksportu planu. */
+    fun regular(): Lesson = shortened?.let { copy(timeFrom = it.regularFrom, timeTo = it.regularTo, shortened = null) } ?: this
+}

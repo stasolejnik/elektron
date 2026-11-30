@@ -12,21 +12,28 @@ Jak korzystać z aplikacji i co zrobić, gdy coś nie działa. Instalacja i pobi
 
 ## Zakładki
 
-Zakładki przełączasz dolnym paskiem albo przesuwając ekran palcem w bok.
+Zakładki przełączasz dolnym paskiem albo przesuwając ekran palcem w bok. Na tablecie i na telefonie
+obróconym poziomo pasek jest z boku ekranu i ma wszystkie zakładki (także te z „Więcej”).
 
 - **Start:** trwająca albo najbliższa lekcja (z odliczaniem w przerwie), opcjonalnie kolejna lekcja,
   czas do końca lekcji, dojazd lub powrót, zastępstwa i najnowsze ogłoszenia. W dzień wolny widać
   „Dziś wolne”, a dzień wcześniej „Jutro wolne”. Przeciągnięcie w dół odświeża dane.
 - **Plan:** widok **Dzień** albo **Tydzień**. Dotknięcie lekcji pokazuje szczegóły (sala, nauczyciel, grupy,
-  zastępstwo, notatka). Przy zajęciach łączonych z inną klasą zamiast nauczyciela widać, z którą klasą są. Przycisk udostępniania wysyła dzień albo tydzień jako tekst.
+  zastępstwo, notatka). Przy zajęciach łączonych z inną klasą zamiast nauczyciela widać, z którą klasą są. Przycisk udostępniania wysyła dzień albo tydzień jako tekst
+  albo eksportuje lekcje do kalendarza - patrz [Eksport do kalendarza](#eksport-do-kalendarza). Ikona budynku otwiera
+  [plany nauczycieli i sal](#plany-nauczycieli-i-sal-wolne-sale). Gdy informacja szkoły zapowiada **skrócone lekcje**,
+  plan pokazuje godziny ze szkolnego rozkładu zajęć skróconych z dopiskiem „skrócona · zwykle …”, a lekcje zawieszone
+  są przygaszone. Gdy z informacji nie da się pewnie ustalić godzin, dzień jest tylko oznaczony - sprawdź wtedy informację szkoły.
 - **Zastępstwa:** zmiany dla Twojej klasy i grup na kolejne dni oraz informacje szkoły dopisane
   pod datą (zawsze w całości, z obrazkami). Dotknięcie zastępstwa otwiera tę lekcję w planie. Zastępstwo znika z zakładki po swojej
   lekcji, ale zostaje w planie. Nieobsadzony etat (w systemie szkoły „Vacat”) widać jako „wakat”.
   Pod spodem, w części **Bez przypisanej klasy**, są zastępstwa zajęć łączonych (np. WF), przy których
-  szkoła nie podała klasy - sprawdź, czy nie dotyczą Ciebie. Nie ma ich w planie ani w widżetach.
+  szkoła nie podała klasy - sprawdź, czy nie dotyczą Ciebie. Nie ma ich w planie ani w widżetach. Gdy w uwagach
+  takiego zastępstwa szkoła wymienia Twoją klasę (np. „1A - lekcja w s. 218”), trafia ono do Twojego planu z dopiskiem
+  **„Klasa podana w uwagach szkoły”**.
 - **Przejazdy:** autobusy i tramwaje - patrz [Przejazdy](#przejazdy).
-- **Ogłoszenia:** wpisy ze strony szkoły, wyszukiwanie i **ulubione** (ikona zakładki), które działają
-  bez internetu. Na górze listy są informacje szkoły na dziś i kolejne dni.
+- **Ogłoszenia:** wpisy ze strony szkoły, wyszukiwanie i **ulubione** (ikona zakładki). Bez internetu widać
+  wszystkie zapisane ogłoszenia; pełną treść mają te otwierane wcześniej i ulubione („Dostępne offline”). Na górze listy są informacje szkoły na dziś i kolejne dni.
 - **Ustawienia:** patrz [Ustawienia](#ustawienia).
 
 ### Pasek i przycisk „Więcej”
@@ -44,6 +51,27 @@ w **Ustawieniach → Pasek nawigacji**. Działa jak folder na ekranie głównym:
 - sam przycisk „Więcej” też możesz przesuwać po pasku.
 
 Przycisk wyłączysz w **Ustawieniach → Pasek nawigacji** - wszystkie ikony wrócą wtedy na pasek.
+
+## Eksport do kalendarza
+
+W planie dotknij **Udostępnij → Eksport do kalendarza (.ics)**. Plik zawiera same lekcje z planu Twojej klasy
+z Twoimi grupami - bez zastępstw i notatek. Wybierz zakres (do końca tygodnia, 4 tygodnie albo do końca roku szkolnego)
+i, jeśli chcesz, przypomnienie przed każdą lekcją. Pomijane są weekendy, święta, przerwy świąteczne, ferie i wakacje;
+dni wolnych ustalanych przez dyrektora aplikacja nie zna. Plik otworzysz w aplikacji kalendarza, udostępnisz albo
+zapiszesz (na komputerze zaimportujesz go np. w Kalendarzu Google: Ustawienia → Importuj i eksportuj). Najwygodniej
+wczytać go do osobnego kalendarza i po zmianie planu w szkole zastąpić nowym eksportem.
+
+## Plany nauczycieli i sal, wolne sale
+
+Ikona budynku nad planem otwiera **Plany szkoły**:
+
+- **Nauczyciele** i **Sale** - lista z wyszukiwaniem; dotknięcie pokazuje plan na każdy dzień tygodnia. W planie
+  nauczyciela dotknięcie lekcji otwiera plan jej sali, a w planie sali - plan nauczyciela.
+- **Wolne sale** - wybierz dzień i lekcję; przy każdej sali widać, do której lekcji jest wolna. Sala, do której
+  zastępstwo przenosi zajęcia, liczy się jako zajęta; lekcje odwołane w zastępstwach nie zwalniają sali.
+
+W szczegółach lekcji dotknięcie sali albo nauczyciela otwiera od razu jego plan. Plany pobierane są ze strony
+szkoły i zapisywane na dobę, więc otwarte wcześniej działają też bez internetu.
 
 ## Notatki do lekcji
 
@@ -65,7 +93,8 @@ wyłączysz zakładkę i kartę na stronie głównej (każdą osobno).
   (z dojściem). Lista zaczyna się od najbliższego kursu; z opcją **Kursy na czas przed lekcją** - od
   kursu, który jest na miejscu wybrany czas przed lekcją.
 - **Przystanek przy szkole:** jeden konkretny przystanek albo **„Szkoła”** - wszystkie przystanki najbliżej
-  szkoły (ze szkoły pokazywane są wtedy tylko kursy, do których zdążysz dojść).
+  szkoły (ze szkoły pokazywane są wtedy tylko kursy, do których zdążysz dojść). Przy „Szkoła” aplikacja zapamiętuje,
+  z których przystanków są kursy do Twojego celu, i potem sprawdza głównie je oraz najbliższe - wyniki są szybciej.
 - **Opóźnienia na żywo:** znaczek przy godzinie („+2 min”, „na czas”), gdy BUSearch śledzi pojazd.
   Spóźniony kurs zostaje na liście do faktycznego odjazdu, a nie do godziny z rozkładu.
 - **Gdzie jest pojazd:** **dotknij kursu**, aby zobaczyć autobus albo tramwaj na mapie, jego trasę

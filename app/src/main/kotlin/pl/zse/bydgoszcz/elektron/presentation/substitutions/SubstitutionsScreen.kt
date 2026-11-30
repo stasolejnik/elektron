@@ -287,6 +287,8 @@ private fun SubstitutionRow(
                     Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.tertiary)
                 }
+                if (s.fromNotes) Text(SubstitutionDisplay.FROM_NOTES_LABEL, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

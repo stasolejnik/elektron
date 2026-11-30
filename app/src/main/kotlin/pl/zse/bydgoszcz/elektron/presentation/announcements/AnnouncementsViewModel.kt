@@ -65,7 +65,7 @@ class AnnouncementsViewModel @Inject constructor(
         val favoriteCount: Int = 0,
         /** Pierwsze dane już są (do tego czasu ekran jest niewidoczny, bez mignięć). */
         val ready: Boolean = false,
-        /** Brak internetu: lista ogranicza się do ogłoszeń z zapisaną treścią (do czytania offline). */
+        /** Brak internetu: lista z pamięci telefonu, bez dociągania archiwum; ogłoszenie bez pobranej treści pokazuje zapowiedź. */
         val offline: Boolean = false
     ) {
         val isSearching: Boolean get() = query.isNotBlank()
@@ -162,9 +162,10 @@ class AnnouncementsViewModel @Inject constructor(
     val state: StateFlow<State> = combine(
         combine(indexed, query, favoritesOnly, network.online) { all, q, favorites, online ->
             val saved = all.filter { it.ann.isFavorite }
-            // Offline tylko wpisy z pobraną treścią - inne i tak nie dadzą się otworzyć.
-            val base = if (favorites) saved else all
-            Selection(if (online) base else base.filter { !it.ann.fullHtml.isNullOrBlank() }, q, favorites, saved.size, !online)
+            // Offline cała zapisana lista (jak na stronie głównej): tytuł, data i zapowiedź są w pamięci telefonu, a okno
+            // ogłoszenia bez pobranej treści pokazuje zapowiedź i "Spróbuj ponownie". Dawniej tylko wpisy z pobraną treścią -
+            // zwykle pusta lista "Brak zapisanych ogłoszeń", choć strona główna w tym samym czasie pokazywała ogłoszenia.
+            Selection(if (favorites) saved else all, q, favorites, saved.size, !online)
         },
         visibleCount,
         refreshing,

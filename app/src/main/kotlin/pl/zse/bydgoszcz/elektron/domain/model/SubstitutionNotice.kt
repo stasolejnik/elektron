@@ -39,7 +39,8 @@ object SubstitutionNotice {
         val forWhom = listOfNotNull(subject?.takeIf { it.isNotBlank() }, TeacherNames.display(sub.originalTeacher).takeIf { it.isNotEmpty() })
             .takeIf { it.isNotEmpty() }?.joinToString(" · ", prefix = "Za: ")
         val notes = SubstitutionDisplay.notes(sub)
-        val lines = listOfNotNull(place, forWhom, notes?.let { "Uwagi: $it" })
+        val lines = listOfNotNull(place, forWhom, notes?.let { "Uwagi: $it" },
+            SubstitutionDisplay.FROM_NOTES_LABEL.takeIf { sub.fromNotes })
         return Content(
             title = "$day, ${sub.lessonNumber}. lekcja$group: ${SubstitutionDisplay.headline(sub)}",
             text = lines.firstOrNull() ?: "",

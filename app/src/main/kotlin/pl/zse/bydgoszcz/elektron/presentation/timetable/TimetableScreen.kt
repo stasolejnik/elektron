@@ -14,6 +14,8 @@ import androidx.compose.foundation.combinedClickable
 import pl.zse.bydgoszcz.elektron.presentation.common.tourTarget
 import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
 import java.time.LocalDateTime
@@ -83,6 +85,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Apartment
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -146,6 +151,13 @@ fun TimetableScreen(
     val notesState by notesViewModel.state.collectAsStateWithLifecycle()
     var showNotes by rememberSaveable { mutableStateOf(false) }
     if (showNotes) LessonNotesLibrary(notesState.notes.filter { it.classId == state.selectedClassId }, notesViewModel) { showNotes = false }
+    var showCalendarExport by rememberSaveable { mutableStateOf(false) }
+    if (showCalendarExport) CalendarExportSheet(viewModel::calendarLessons, shareStyles) { showCalendarExport = false }
+    // Plany nauczycieli i sal, wolne sale: z ikony nad planem (lista) albo ze szczegółów lekcji (od razu plan sali / nauczyciela).
+    var schoolPlans by rememberSaveable { mutableStateOf<String?>(null) }
+    schoolPlans?.let { target ->
+        pl.zse.bydgoszcz.elektron.presentation.schoolplans.SchoolPlansDialog(initialId = target.takeIf { it != SCHOOL_PLANS_LIST }) { schoolPlans = null }
+    }
     val noteIndex = remember(notesState.notes) { notesState.notes.associateBy { it.key } }
     val editingLesson by notesViewModel.editorLesson.collectAsStateWithLifecycle()
     LaunchedEffect(state.selectedClassId) {
@@ -166,6 +178,7 @@ fun TimetableScreen(
             .collectAsStateWithLifecycle(initialValue = null)
         val lesson = detailWeek?.flatMap { it.lessons }?.firstOrNull { it.id == targetId }
         if (lesson != null) LessonDetailsSheet(lesson,
+            onOpenSchedule = { id -> schoolPlans = id },
             userNote = notesState.notes.firstOrNull { it.key == LessonNote.key(lesson) },
             onEditNote = if (notesState.ready && !notesState.error &&
                 (LessonNote.canEdit(lesson, AppClock.now()) || noteIndex.containsKey(LessonNote.key(lesson)))) ({ editNote(lesson) }) else null
@@ -361,25 +374,45 @@ fun TimetableScreen(
                         modifier = Modifier.tourTarget("plan:notes")) {
                         Icon(Icons.Filled.EditNote, contentDescription = "Moje notatki")
                     }
+                    IconButton(onClick = { schoolPlans = SCHOOL_PLANS_LIST }) {
+                        Icon(Icons.Outlined.Apartment, contentDescription = "Plany nauczycieli i sal")
+                    }
                     val plan = visiblePlan?.takeIf {
                         it.page == pagerState.currentPage && it.page == pagerState.targetPage && it.weekMode == (mode == TimetableViewModel.ViewMode.WEEK) &&
                             it.lessons.isNotEmpty() && it.lessons.all { lesson -> lesson.classId == state.selectedClassId }
                     }
-                    IconButton(enabled = plan != null, colors = IconButtonDefaults.iconButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant), onClick = {
-                        plan?.let {
-                            val text = if (it.weekMode) TimetableShare.weekText(it.date, it.lessons, shareStyles)
-                                else TimetableShare.text(it.date, it.lessons, shareStyles)
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, text)
-                            }
-                            shareContext.startActivity(Intent.createChooser(intent,
-                                if (it.weekMode) "Udostępnij plan tygodnia" else "Udostępnij plan dnia"))
+                    // Udostępnianie: tekst oglądanego dnia/tygodnia albo plik kalendarza (.ics) z lekcjami na dłuższy okres.
+                    var shareMenu by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { shareMenu = true }, colors = IconButtonDefaults.iconButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                            Icon(Icons.Filled.Share, contentDescription = "Udostępnij plan")
                         }
-                    }) {
-                        Icon(Icons.Filled.Share, contentDescription =
-                            if (mode == TimetableViewModel.ViewMode.WEEK) "Udostępnij tydzień" else "Udostępnij dzień")
+                        DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (mode == TimetableViewModel.ViewMode.WEEK) "Tekst planu tygodnia" else "Tekst planu dnia") },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Notes, contentDescription = null) },
+                                enabled = plan != null,
+                                onClick = {
+                                    shareMenu = false
+                                    plan?.let {
+                                        val text = if (it.weekMode) TimetableShare.weekText(it.date, it.lessons, shareStyles)
+                                            else TimetableShare.text(it.date, it.lessons, shareStyles)
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, text)
+                                        }
+                                        shareContext.startActivity(Intent.createChooser(intent,
+                                            if (it.weekMode) "Udostępnij plan tygodnia" else "Udostępnij plan dnia"))
+                                    }
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Eksport do kalendarza (.ics)") },
+                                leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
+                                onClick = { shareMenu = false; showCalendarExport = true }
+                            )
+                        }
                     }
                 }
 
@@ -460,6 +493,10 @@ private fun DayPage(
                 item(key = "day_off") { DayOffCard(dayOff, showPlan) { showPlan = !showPlan } }
                 if (!showPlan) return@LazyColumn
             }
+            // Skrócone lekcje / zawieszone zajęcia z informacji szkoły: jedno wyjaśnienie nad lekcjami.
+            if (dayOff == null) pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons.dayHeader(lessons)?.let { (title, text) ->
+                item(key = "shortened") { ShortenedDayCard(title, text) }
+            }
             val isToday = date == AppClock.today() && dayOff == null
             // Ta sama reguła co strona główna i widżety (LessonClock): "Za X min" tylko przy
             // następnej lekcji w przerwie albo w ostatnich 30 min przed nią. Dawniej każda
@@ -474,7 +511,7 @@ private fun DayPage(
                     else -> null
                 }
                 LessonRow(lesson, badge, userNote = notes[LessonNote.key(lesson)],
-                    modifier = (if (dayOff != null) Modifier.graphicsLayer { alpha = 0.5f } else Modifier)
+                    modifier = (if (dayOff != null || lesson.shortened?.suspended == true) Modifier.graphicsLayer { alpha = 0.5f } else Modifier)
                         .then(if (lesson == lessons.first()) Modifier.tourTarget("plan:lesson") else Modifier),
                     onLongClick = if (LessonNote.canEdit(lesson, AppClock.now()) || notes.containsKey(LessonNote.key(lesson))) ({ onNote(lesson) }) else null,
                     onClick = { onLessonClick(lesson) })
@@ -537,6 +574,19 @@ private fun DayOffCard(reason: String, showPlan: Boolean, onTogglePlan: () -> Un
             TextButton(onClick = onTogglePlan, modifier = Modifier.padding(top = 8.dp)) {
                 Text(if (showPlan) "Ukryj zwykły plan" else "Pokaż zwykły plan")
             }
+        }
+    }
+}
+
+/** Dzień ze zmianą z informacji szkoły (skrócone lekcje, zawieszone zajęcia) - nad lekcjami, w kolorze zmian. */
+@Composable
+private fun ShortenedDayCard(title: String, text: String) {
+    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.semantics { heading() })
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
         }
     }
 }
@@ -677,6 +727,8 @@ private fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modif
                         Text(it, style = MaterialTheme.typography.bodySmall, color = fg,
                             fontWeight = FontWeight.Medium)
                     }
+                    if (sub.fromNotes) Text(SubstitutionDisplay.FROM_NOTES_LABEL, style = MaterialTheme.typography.bodySmall,
+                        color = fg.copy(alpha = 0.8f))
                 } else {
                     // Każda grupa: pogrubiona nazwa przedmiotu (bez sufiksu grupy z Optivum)
                     // + plakietka grupy, pod spodem sala i nauczyciel szarą czcionką.
@@ -711,6 +763,11 @@ private fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modif
                             color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Medium)
                     }
                 }
+                // Skrócone lekcje / zawieszone zajęcia z informacji szkoły: krótki dopisek, wyjaśnienie w nagłówku dnia.
+                lesson.shortened?.let(pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons::rowLabel)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
+                        color = if (sub != null) fg.copy(alpha = 0.8f) else MaterialTheme.colorScheme.tertiary)
+                }
                 userNote?.let {
                     Text("Notatka: ${it.text}", style = MaterialTheme.typography.bodySmall,
                         color = emphasis, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -741,3 +798,6 @@ private fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modif
       }
     }
 }
+
+/** Znacznik: okno planów szkoły z listą (bez otwartego planu). */
+private const val SCHOOL_PLANS_LIST = "lista"

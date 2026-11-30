@@ -151,7 +151,7 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
                 }
                 if (state.offline) {
                     item(key = "offline") {
-                        Text("Brak internetu - pokazuję tylko ogłoszenia zapisane do czytania offline.",
+                        Text("Brak internetu - pokazuję ogłoszenia zapisane na telefonie. Pełną treść mają tylko te, które były już otwierane, i ulubione.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth().animateItem())
@@ -192,7 +192,7 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
                     }
                 }
                 items(state.items, key = { it.id }) { a ->
-                    AnnouncementCard(a, fmt, Modifier.animateItem(),
+                    AnnouncementCard(a, fmt, Modifier.animateItem(), offline = state.offline,
                         onFavorite = { viewModel.toggleFavorite(a.id) }) { viewModel.openArticle(a.id) }
                 }
                 if (state.hasMore && (state.items.isNotEmpty() || state.isSearching)) {
@@ -235,6 +235,8 @@ private fun AnnouncementCard(
     a: Announcement,
     fmt: DateTimeFormatter,
     modifier: Modifier = Modifier,
+    /** Brak internetu: przy ogłoszeniach z zapisaną treścią dopisek "Dostępne offline". */
+    offline: Boolean = false,
     onFavorite: () -> Unit,
     onClick: () -> Unit
 ) {
@@ -261,8 +263,10 @@ private fun AnnouncementCard(
                 }
             }
             Spacer(Modifier.height(2.dp))
-            Text(a.publishedAt.atZone(ZoneId.systemDefault()).format(fmt), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val date = a.publishedAt.atZone(ZoneId.systemDefault()).format(fmt)
+            // Bez internetu: które ogłoszenia da się przeczytać w całości (reszta - zapowiedź i "Spróbuj ponownie").
+            Text(if (offline && !a.fullHtml.isNullOrBlank()) "$date · Dostępne offline" else date,
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             a.excerpt?.let {
                 Spacer(Modifier.height(4.dp))
                 Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 3,

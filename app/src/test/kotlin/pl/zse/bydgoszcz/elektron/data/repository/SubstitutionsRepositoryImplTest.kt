@@ -3,6 +3,8 @@ package pl.zse.bydgoszcz.elektron.data.repository
 import pl.zse.bydgoszcz.elektron.data.remote.sources.SubstitutionsPage
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -241,6 +243,32 @@ class SubstitutionsRepositoryImplTest {
         val stored = repo.getAllFrom(d).single()
         assertEquals("", stored.classShortName)
         assertEquals("Wychowanie fizyczne", stored.originalSubject)
+    }
+
+    @Test
+    fun classNamedInTheNotesGetsItsOwnMarkedCopy() = runTest {
+        // "4A- uczniowe przychodzą do szkoły na 10.45" (strona szkoły, 9.10.2026): wpis bez klasy, klasa w uwagach.
+        val d = today.plusDays(1)
+        db.schoolClassDao().upsertAll(listOf(
+            pl.zse.bydgoszcz.elektron.data.local.SchoolClassEntity("o17", "4A 4A Ivy", "4A", "https://plan.zse.bydgoszcz.pl/plany/o17.html"),
+            pl.zse.bydgoszcz.elektron.data.local.SchoolClassEntity("o3", "1D 1D PBŚ", "1D", "https://plan.zse.bydgoszcz.pl/plany/o3.html")))
+        // Zapisany plan 1D nie ma tego dnia lekcji 2 - uwagi o 1D nie mogą jej dotyczyć; planu 4A na telefonie nie ma.
+        db.lessonDao().upsertAll(listOf(pl.zse.bydgoszcz.elektron.data.local.LessonEntity(
+            "o3|${d.toEpochDay()}|5", "o3", "1D 1D PBŚ", d.toEpochDay(), d.dayOfWeek.value, 5, "11:40", "12:25", null)))
+        val joined = SubstitutionDto(d.format(fmt), "Anna Nowak", 2, "", null, "Zajęcia Świetlicowe", null,
+            "4A- uczniowie przychodzą do szkoły na 10.45; 1D bez zmian", subject = "Wychowanie fizyczne")
+        val pageSource = object : SubstitutionsSource {
+            override suspend fun fetchSubstitutions() = emptyList<SubstitutionDto>()
+            override suspend fun fetchPage() = SubstitutionsPage(setOf(d.format(fmt)), emptyList(), classless = listOf(joined))
+        }
+        assertTrue(SubstitutionsRepositoryImpl(pageSource, db.substitutionDao(), db).syncAll().isSuccess)
+        val stored = repo.getAllFrom(d)
+        assertEquals(setOf("", "4A"), stored.map { it.classShortName }.toSet())
+        val copy = stored.single { it.classShortName == "4A" }
+        assertTrue(copy.fromNotes)
+        assertNull(copy.groupNumber)
+        assertEquals("Wychowanie fizyczne", copy.originalSubject)
+        assertFalse(stored.single { it.classShortName == "" }.fromNotes)
     }
 
     private fun watchWrites(table: String) {

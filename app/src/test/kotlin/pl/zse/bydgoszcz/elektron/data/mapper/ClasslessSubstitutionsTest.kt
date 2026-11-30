@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.mapper
 
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -94,5 +95,29 @@ class ClasslessSubstitutionsTest {
         org.junit.Assert.assertEquals("Wychowanie fizyczne", stored.originalSubject)
         // Wpis z klasą nie bierze przedmiotu ze strony.
         org.junit.Assert.assertNull(SubstitutionMapper.toEntity(resolved.single())!!.originalSubject)
+    }
+
+    @Test fun classesNamedInRealNotes() {
+        val known = setOf("1A", "1D", "1H", "2D", "2I", "4A", "4F", "4H", "4J")
+        // Uwagi ze strony zastępstw (archiwum watchera, październik-listopad 2026).
+        assertEquals(listOf("4A"), ClasslessSubstitutions.classesInNotes("4A- uczniowe przychodzą do szkoły na 10.45", known))
+        assertEquals(listOf("2D", "2I"), ClasslessSubstitutions.classesInNotes("2D - j. angielski z p. Leszczyńską; 2i historia z p. Zelek", known))
+        assertEquals(listOf("4J"), ClasslessSubstitutions.classesInNotes("IVJ - fizyka za 1 godz. lekcyjną, cała klasa IVJ przychodzi na godz. 9:50", known))
+        // "na 4 h lek." to godziny, a nie klasa 4H.
+        assertEquals(listOf("4F", "4A"), ClasslessSubstitutions.classesInNotes("Osoby z 4F świetlica, osoby z 4A przychodzą na 4 h lek.", known))
+        assertEquals(emptyList<String>(), ClasslessSubstitutions.classesInNotes("matematyka z 1 h lek. (osoby uczęszczające na religie na 1 h lek - świetlica)", known))
+        assertEquals(emptyList<String>(), ClasslessSubstitutions.classesInNotes("1h lekcji", known))
+        assertEquals(emptyList<String>(), ClasslessSubstitutions.classesInNotes("matura próbna", known))
+        assertEquals(emptyList<String>(), ClasslessSubstitutions.classesInNotes("IV etap, V liceum", known))
+        // Klasy spoza listy szkoły się nie liczą.
+        assertEquals(emptyList<String>(), ClasslessSubstitutions.classesInNotes("5Z przychodzi później", known))
+    }
+
+    @Test fun notesCopyNeedsTheLessonWhenThePlanIsStored() {
+        val e = entry.copy(notes = "Osoby z 4F świetlica, osoby z 4A przychodzą później")
+        val copies = ClasslessSubstitutions.fromNotes(listOf(e), setOf("4A", "4F")) { _, _, cls -> if (cls == "4F") false else null }
+        assertEquals(listOf("4A"), copies.map { it.classShortName })
+        assertTrue(copies.single().fromNotes)
+        assertNull(copies.single().groupNumber)
     }
 }

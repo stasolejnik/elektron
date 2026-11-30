@@ -144,7 +144,9 @@ class TransitDirectionTest {
             assertEquals(2, morning.target!!.lesson.number)
             // Połowa dnia: 8:55-13:30 -> 11:12:30.
             AppClock.simulate(day.atTime(11, 20))
-            assertEquals(TransitDirection.FROM_SCHOOL, vm.commute.value.direction)
+            // Kierunek przelicza się w tle; czekamy na nowy stan zamiast czytać go od razu (na wolnym CI bywał stary).
+            val noon = withContext(Dispatchers.IO) { withTimeout(10_000) { vm.commute.first { it.direction == TransitDirection.FROM_SCHOOL } } }
+            assertEquals(TransitDirection.FROM_SCHOOL, noon.direction)
         } finally {
             AppClock.reset()
             owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()

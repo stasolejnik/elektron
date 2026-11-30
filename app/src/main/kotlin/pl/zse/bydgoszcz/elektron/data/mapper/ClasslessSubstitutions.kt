@@ -108,4 +108,35 @@ internal object ClasslessSubstitutions {
         return entries.filter { Triple(it.dateRaw, it.lessonNumber, it.originalTeacher) !in assigned }
             .map { it.copy(classShortName = "", groupNumber = null) }
     }
+
+    private val ARABIC_CLASS = Regex("(?<![\\p{L}\\d.])([1-5])(\\p{L})(?![\\p{L}\\d])")
+    private val ROMAN_CLASS = Regex("(?<![\\p{L}\\d])(IV|V|I{1,3}) ?(\\p{Lu})(?![\\p{L}\\d])")
+    private val ROMAN = mapOf("I" to 1, "II" to 2, "III" to 3, "IV" to 4, "V" to 5)
+
+    /**
+     * Klasy wymienione w uwagach szkoły: "4A-", "2D", "2i", rzymskie "IVJ" - tylko te z listy klas [known].
+     * Bez spacji między cyfrą a literą ("na 4 h lek." to godziny), a mała "h" nigdy nie jest klasą ("1h lekcji").
+     */
+    fun classesInNotes(notes: String?, known: Set<String>): List<String> {
+        if (notes.isNullOrBlank()) return emptyList()
+        val found = ARABIC_CLASS.findAll(notes).mapNotNull { m ->
+            val letter = m.groupValues[2]
+            if (letter == "h") null else m.groupValues[1] + letter.uppercase(Locale.ROOT)
+        } + ROMAN_CLASS.findAll(notes).map { m -> "${ROMAN.getValue(m.groupValues[1])}${m.groupValues[2]}" }
+        val upperKnown = known.associateBy { it.uppercase(Locale.ROOT) }
+        return found.mapNotNull { upperKnown[it] }.distinct().toList()
+    }
+
+    /**
+     * Wpisy bez klasy, których uwagi wymieniają klasę ("Osoby z 4F świetlica, osoby z 4A przychodzą na 4 h lek."):
+     * kopia dla każdej wymienionej klasy, cała klasa (bez grupy), z oznaczeniem [SubstitutionDto.fromNotes].
+     * [hasLesson] - czy zapisany plan klasy ma tego dnia lekcję o tym numerze; null - planu tej klasy nie ma na
+     * telefonie (wtedy wierzymy uwagom). Klasa bez takiej lekcji w planie jest pomijana - uwagi mogły dotyczyć innej.
+     */
+    fun fromNotes(unassigned: List<SubstitutionDto>, known: Set<String>, hasLesson: (dateRaw: String, lesson: Int, classShortName: String) -> Boolean?): List<SubstitutionDto> =
+        unassigned.flatMap { entry ->
+            classesInNotes(entry.notes, known)
+                .filter { hasLesson(entry.dateRaw, entry.lessonNumber, it) != false }
+                .map { entry.copy(classShortName = it, groupNumber = null, fromNotes = true) }
+        }
 }

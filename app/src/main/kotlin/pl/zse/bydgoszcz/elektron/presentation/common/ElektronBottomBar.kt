@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -549,4 +550,39 @@ fun BoxScope.DockDragLayer(dock: DockState, currentRoute: String?) {
                 labelStyle = labelStyle, interaction = null, dropping = dock.hoverMore)
         }
     }
+}
+
+/**
+ * Szerokie okno (telefon w poziomie, tablet): pasek boczny zamiast dolnego. Dolny pasek zabierał w poziomie ok. 1/4
+ * wysokości ekranu. Wszystkie zakładki (także te z panelu "Więcej") wprost w pasku, w kolejności stron; zmiana
+ * kolejności przeciąganiem zostaje w pionie, na dolnym pasku. Przy niskim oknie lista ikon się przewija.
+ */
+@Composable
+fun ElektronNavigationRail(destinations: List<BottomDestination>, currentRoute: String?, onNavigate: (String) -> Unit) {
+    androidx.compose.material3.NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(
+            Modifier.fillMaxHeight().then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            destinations.forEach { dest ->
+                val selected = dest.route == currentRoute
+                androidx.compose.material3.NavigationRailItem(
+                    selected = selected,
+                    onClick = { onNavigate(dest.route) },
+                    icon = { Icon(if (selected) dest.selectedIcon else dest.icon, contentDescription = null,
+                        modifier = Modifier.tourTarget("nav:${dest.route}")) },
+                    label = { Text(caption(dest.route, dest.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.semantics { contentDescription = dest.label }
+                )
+            }
+        }
+    }
+}
+
+/** Pasek boczny zamiast dolnego: okno od 600 dp szerokości w poziomie albo od 840 dp (tablet). */
+@Composable
+fun useNavigationRail(): Boolean {
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    return config.screenWidthDp >= 600 && (config.screenWidthDp > config.screenHeightDp || config.screenWidthDp >= 840)
 }
