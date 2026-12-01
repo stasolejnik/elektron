@@ -8,4 +8,7 @@ package pl.zse.bydgoszcz.elektron.work
  */
 interface PushTopics {
     fun start()
+
+    /** Usunięcie wszystkich danych: zapomnij token pushy (nowy powstanie przy następnym starcie). */
+    suspend fun forget() {}
 }

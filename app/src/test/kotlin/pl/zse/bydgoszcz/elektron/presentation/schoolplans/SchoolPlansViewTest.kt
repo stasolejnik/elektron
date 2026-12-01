@@ -18,7 +18,8 @@ class SchoolPlansViewTest {
     @Test fun dayRowsShowGapsBetweenLessonsOnly() {
         val rows = schedule.rows(1)
         assertEquals(listOf("L2", "L3", "G4-5", "L6", "L7"), rows.map {
-            when (it) { is SchoolSchedule.Row.Lessons -> "L${it.number}"; is SchoolSchedule.Row.Gap -> "G${it.from}-${it.to}" } })
+            when (it) { is SchoolSchedule.Row.Lessons -> "L${it.number}"; is SchoolSchedule.Row.Gap -> "G${it.from}-${it.to}"
+                is SchoolSchedule.Row.Moved -> "M${it.number}" } })
         assertEquals("dwie grupy w jednym wierszu", 2, (rows[3] as SchoolSchedule.Row.Lessons).lessons.size)
         assertEquals(emptyList<SchoolSchedule.Row>(), schedule.rows(3))
     }

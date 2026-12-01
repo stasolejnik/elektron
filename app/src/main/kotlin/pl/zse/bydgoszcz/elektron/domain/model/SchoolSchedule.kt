@@ -28,17 +28,20 @@ data class SchoolSchedule(
      * Dzień jako kolejne wiersze: lekcje (kilka naraz - w jednym wierszu) i okienka między nimi ("2.-4." bez lekcji).
      * Przed pierwszą i po ostatniej lekcji okienek nie ma.
      */
-    fun rows(day: Int): List<Row> {
+    fun rows(day: Int, movedIn: Set<Int> = emptySet()): List<Row> {
         val byNumber = day(day).groupBy { it.number }
-        if (byNumber.isEmpty()) return emptyList()
+        // [movedIn] - lekcje, na które zastępstwo przenosi zajęcia do tej sali (tylko tam, gdzie planu nie ma).
+        val moved = movedIn - byNumber.keys
+        val used = byNumber.keys + moved
+        if (used.isEmpty()) return emptyList()
         val out = mutableListOf<Row>()
         var gapFrom: Int? = null
-        for (n in byNumber.keys.min()..byNumber.keys.max()) {
+        for (n in used.min()..used.max()) {
             val here = byNumber[n]
-            if (here == null) { if (gapFrom == null) gapFrom = n; continue }
+            if (here == null && n !in moved) { if (gapFrom == null) gapFrom = n; continue }
             gapFrom?.let { out += Row.Gap(it, n - 1) }
             gapFrom = null
-            out += Row.Lessons(n, here)
+            out += if (here != null) Row.Lessons(n, here) else Row.Moved(n)
         }
         return out
     }
@@ -46,6 +49,8 @@ data class SchoolSchedule(
     sealed interface Row {
         data class Lessons(val number: Int, val lessons: List<ScheduleLesson>) : Row
         data class Gap(val from: Int, val to: Int) : Row
+        /** Bez lekcji w planie sali, ale zastępstwo przenosi tu zajęcia. */
+        data class Moved(val number: Int) : Row
     }
 
     companion object {
@@ -69,6 +74,34 @@ data class ScheduleLesson(
     val room: String?,
     val roomId: String?
 )
+
+/**
+ * Zastępstwa dotyczące lekcji z planu nauczyciela / sali: ten sam numer lekcji i oddział z planu ("3D gr. 2" -> 3D).
+ * Zastępstwo dla innej grupy oddziału jest pomijane; dla całego oddziału (bez grupy) - zawsze pasuje.
+ * [subs] - zastępstwa z dnia lekcji (wszystkich klas).
+ */
+object ScheduleSubstitutions {
+    private val GROUP = Regex("gr\\.\\s*(\\d+)")
+
+    /** Zastępstwa przenoszące zajęcia do sali [roomLabel] ("204", "s. 204") - jak przy wolnych salach. */
+    fun movedTo(roomLabel: String?, subs: List<Substitution>): List<Substitution> {
+        val key = FreeRooms.roomKey(roomLabel) ?: return emptyList()
+        return subs.filter { FreeRooms.roomKey(it.roomOrInfo) == key }
+    }
+
+    fun forLesson(lesson: ScheduleLesson, subs: List<Substitution>): List<Substitution> {
+        val classes = lesson.classes.map { label ->
+            label.substringBefore(' ').uppercase() to GROUP.find(label)?.groupValues?.get(1)?.toIntOrNull()
+        }
+        if (classes.isEmpty()) return emptyList()
+        return subs.filter { sub ->
+            sub.lessonNumber == lesson.number && sub.classShortName.isNotBlank() && classes.any { (short, group) ->
+                sub.classShortName.equals(short, ignoreCase = true) &&
+                    (sub.groupNumber == null || group == null || sub.groupNumber == group)
+            }
+        }.distinctBy { it.id }
+    }
+}
 
 /** Pozycja listy sal: numer (albo krótka nazwa) i reszta nazwy ze strony planu. */
 object SchoolRoomNames {

@@ -80,6 +80,10 @@ class SchoolPlansViewModel @Inject constructor(
         }
     }
 
+    /** Zastępstwa wszystkich klas z dnia [date] - do planu nauczyciela / sali. */
+    fun substitutions(date: LocalDate): kotlinx.coroutines.flow.Flow<List<pl.zse.bydgoszcz.elektron.domain.model.Substitution>> =
+        substitutions.observeForDay(date)
+
     fun close() {
         scheduleJob?.cancel()
         _schedule.value = null

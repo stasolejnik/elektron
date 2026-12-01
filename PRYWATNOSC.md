@@ -27,11 +27,14 @@ Zespołu Szkół Elektronicznych w Bydgoszczy. Poniżej opisujemy, jakie dane pr
   Aplikacja nigdy nie wysyła go sama. Taki sam raport (bez awarii) tworzy przycisk
   **Zgłoś problem** w Ustawieniach.
 
-Aplikacja nie wysyła tych danych automatycznie. Przyciski **Udostępnij dzień** i **Udostępnij tydzień** pozwalają przekazać plan wybranego dnia lub tygodnia (klasę, godziny, przedmioty, sale, nauczycieli i zastępstwa) do aplikacji, którą sam wybierzesz w systemowym oknie udostępniania.
+Aplikacja nie wysyła tych danych automatycznie. Przycisk udostępniania w planie pozwala przekazać plan dnia lub tygodnia
+(klasę, godziny, przedmioty, sale, nauczycieli i zastępstwa) albo plik kalendarza z lekcjami do aplikacji, którą sam
+wybierzesz w systemowym oknie udostępniania.
 
 Ustawienia oraz wybrane ulubione ogłoszenia wraz z pobraną treścią mogą trafić do kopii zapasowej Androida
 (Google), jeśli masz ją włączoną w telefonie - zwykła baza podręczna danych ze strony szkoły jest z niej
-wykluczona. Odinstalowanie aplikacji usuwa wszystkie te dane.
+wykluczona. Wszystkie te dane usuniesz w aplikacji: **Ustawienia → Dane → Usuń wszystkie dane** (aplikacja wraca
+do stanu jak po instalacji). Usuwa je też odinstalowanie aplikacji.
 
 ## Połączenia z internetem
 

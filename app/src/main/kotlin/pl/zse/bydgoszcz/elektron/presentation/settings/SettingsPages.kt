@@ -95,9 +95,15 @@ internal fun UpdatesSection(state: SettingsViewModel.State, viewModel: SettingsV
 @Composable
 internal fun DataSection(viewModel: SettingsViewModel) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
-    GroupedSection("Dane", icon = Icons.Outlined.Storage,
-        footer = "Pobiera plan, zastępstwa i ogłoszenia od nowa. Klasa, grupy, notatki i ustawienia zostają.") {
-        ActionRow("Wyczyść dane podręczne", destructive = true) { confirmReset = true }
+    var confirmErase by rememberSaveable { mutableStateOf(false) }
+    val erase by viewModel.erase.collectAsStateWithLifecycle()
+    GroupedSection("Dane", icon = Icons.Outlined.Storage) {
+        ActionRow("Wyczyść dane podręczne", destructive = true,
+            supporting = "Plan, zastępstwa i ogłoszenia pobrane od nowa. Klasa, grupy, notatki i ustawienia zostają.") { confirmReset = true }
+        RowDivider()
+        ActionRow("Usuń wszystkie dane", destructive = true, enabled = erase != SettingsViewModel.Erase.Running,
+            supporting = if (erase == SettingsViewModel.Erase.Running) "Usuwam…"
+                else "Aplikacja jak po instalacji: znikną też klasa, grupy, notatki, ulubione i ustawienia.") { confirmErase = true }
     }
     if (confirmReset) {
         AlertDialog(
@@ -110,6 +116,33 @@ internal fun DataSection(viewModel: SettingsViewModel) {
                 }
             },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Anuluj") } }
+        )
+    }
+    if (confirmErase) {
+        AlertDialog(
+            onDismissRequest = { confirmErase = false },
+            title = { Text("Usunąć wszystkie dane?") },
+            text = {
+                Text("eLektron wróci do stanu jak po instalacji. Znikną: klasa i grupy, notatki do lekcji, ulubione ogłoszenia, " +
+                    "przystanki w Przejazdach, wygląd i wszystkie ustawienia oraz zapisany plan, zastępstwa i ogłoszenia. " +
+                    "Tego nie da się cofnąć.\n\nAplikacja się zamknie - po ponownym otwarciu zaczniesz od wyboru klasy, a zgody " +
+                    "(np. na powiadomienia) trzeba będzie dać od nowa. Widżety na ekranie głównym zostaną i pokażą dane po wyborze klasy.")
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmErase = false; viewModel.eraseAllData() }) {
+                    Text("Usuń wszystko", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmErase = false }) { Text("Anuluj") } }
+        )
+    }
+    if (erase == SettingsViewModel.Erase.Failed) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissEraseError,
+            title = { Text("Nie udało się usunąć danych") },
+            text = { Text("System nie pozwolił usunąć danych aplikacji. Usuń je w ustawieniach telefonu: " +
+                "Aplikacje → eLektron → Pamięć → Wyczyść dane.") },
+            confirmButton = { TextButton(onClick = viewModel::dismissEraseError) { Text("OK") } }
         )
     }
 }

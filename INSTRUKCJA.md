@@ -124,13 +124,15 @@ Przejazdy wymagają internetu i nie korzystają z lokalizacji telefonu.
 Ikona budynku nad planem otwiera **Plany szkoły**:
 
 - **Nauczyciele** i **Sale** - lista z wyszukiwaniem (także bez polskich znaków); dotknięcie pokazuje plan dnia
-  z okienkami albo cały tydzień (przełącznik **Dzień / Tydzień**). W planie nauczyciela dotknięcie lekcji otwiera plan
-  jej sali, a w planie sali - plan nauczyciela.
+  z okienkami albo cały tydzień (przełącznik **Dzień / Tydzień**). Dni przewijasz jak w swoim planie. Zastępstwa
+  oddziałów z planu widać przy lekcjach (karta w kolorze zastępstw), a w planie sali także zajęcia, które zastępstwo
+  przenosi do tej sali. Dotknięcie lekcji pokazuje szczegóły: dzień, godziny, oddziały, salę, nauczyciela i zastępstwo;
+  stamtąd przejdziesz do planu sali albo nauczyciela.
 - **Wolne sale** - wybierz dzień i lekcję; przy każdej sali widać, do której lekcji jest wolna, a dotknięcie
   otwiera plan sali na ten dzień z wyróżnioną lekcją. Sala, do której
   zastępstwo przenosi zajęcia, liczy się jako zajęta; lekcje odwołane w zastępstwach nie zwalniają sali.
 
-W szczegółach lekcji dotknięcie sali albo nauczyciela otwiera od razu jego plan. Plany pobierane są ze strony
+W szczegółach lekcji w swoim planie dotknięcie sali albo nauczyciela otwiera od razu jego plan. Plany pobierane są ze strony
 szkoły i zapisywane na dobę, więc otwarte wcześniej działają też bez internetu.
 
 ## Eksport do kalendarza
@@ -156,7 +158,7 @@ wczytać go do osobnego kalendarza i po zmianie planu w szkole zastąpić nowym 
 | **Widżety** | Przezroczystość, sala i nauczyciel, dodawanie widżetów na ekran główny. |
 | **Praca w tle** | Stan oszczędzania baterii i poradnik dla Twojego telefonu. |
 | **Aktualizacje** (wersja z GitHuba) | Kanał „Stabilne” albo „Beta” i ręczne sprawdzenie aktualizacji. |
-| **Dane** | Wyczyszczenie danych podręcznych - plan, zastępstwa i ogłoszenia pobiorą się od nowa; ustawienia, notatki i ulubione zostają. |
+| **Dane** | **Wyczyść dane podręczne** - plan, zastępstwa i ogłoszenia pobiorą się od nowa; ustawienia, notatki i ulubione zostają. **Usuń wszystkie dane** - aplikacja jak po instalacji: znikają też klasa, grupy, notatki, ulubione, przystanki i ustawienia, a zgody (np. na powiadomienia) trzeba dać od nowa. Tego nie da się cofnąć. |
 | **O aplikacji** | Wersja, „Poleć aplikację”, przewodnik po aplikacji, „Zgłoś problem”, kontakt, kod źródłowy, polityka prywatności, licencja. |
 
 Po wyjściu z Ustawień do innej zakładki wracają one do głównej listy.

@@ -6,6 +6,9 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 
 ## [Niewydane]
 
+- Plany szkoły: dotknięcie lekcji w planie nauczyciela albo sali (w dniu i w tygodniu) pokazuje szczegóły jak w zakładce Plan - dzień, numer i godziny lekcji, oddziały, salę, nauczyciela i zastępstwo; sala i nauczyciel prowadzą stamtąd do swojego planu. Dawniej dotknięcie od razu przełączało na plan sali albo nauczyciela (a w tygodniu przy lekcji bez sali nic się nie działo). Zastępstwa oddziałów z planu (ten sam dzień, numer lekcji i oddział z grupą) widać przy lekcjach - karta w kolorze zastępstw, jak w zakładce Plan, z dopiskiem „Zmiana: …” - a w planie sali także zajęcia, które zastępstwo przenosi do tej sali („Zastępstwo w tej sali”). Druga linia lekcji (oddziały, sala, nauczyciel) w zwykłym kolorze, jak w Planie.
+- Usuń wszystkie dane (Ustawienia → Dane): aplikacja jak po instalacji - znikają klasa i grupy, notatki, ulubione, przystanki, wygląd, wszystkie ustawienia i zapisane dane szkolne. Przed tym aplikacja usuwa token pushy (wersja z GitHuba), anuluje zadania w tle i zdejmuje powiadomienia, potem system czyści dane i zamyka aplikację; po ponownym otwarciu zaczyna się od wyboru klasy, a zgody (np. na powiadomienia) trzeba dać od nowa. Potwierdzenie z listą tego, co zniknie; gdy system odmówi - wskazówka, jak wyczyścić dane w ustawieniach telefonu. Kafelek „Dane” w Ustawieniach opisuje obie opcje.
+
 ## [1.1.0-beta1] - 2026-12-01 (46)
 
 Wersja testowa: plany nauczycieli i sal z wolnymi salami, eksport lekcji do kalendarza, skrócone lekcje z informacji szkoły, zastępstwa z klasą w uwagach, ogłoszenia bez internetu, układ na tablety i w poziomie oraz szybsze Przejazdy ze „Szkoły”. Szczegóły: [release-notes/1.1.0-beta1.md](release-notes/1.1.0-beta1.md). Zmiany od najważniejszych.

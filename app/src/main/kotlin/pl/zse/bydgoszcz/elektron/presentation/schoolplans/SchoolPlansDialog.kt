@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -50,6 +51,8 @@ import pl.zse.bydgoszcz.elektron.data.remote.sources.zse.SchoolEndpoints
 import pl.zse.bydgoszcz.elektron.domain.model.FreeRooms
 import pl.zse.bydgoszcz.elektron.domain.model.LessonClock
 import pl.zse.bydgoszcz.elektron.domain.model.Rooms
+import pl.zse.bydgoszcz.elektron.domain.model.ScheduleSubstitutions
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolSchedule
 import pl.zse.bydgoszcz.elektron.domain.model.ScheduleLesson
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
@@ -324,6 +327,15 @@ private fun ScheduleScreen(
             }
             // Ostatnio oglądany dzień - przełączenie Dzień/Tydzień zostaje przy nim.
             var anchor by rememberSaveable(target.encoded) { mutableLongStateOf(base.toEpochDay()) }
+            // Szczegóły lekcji (dotknięcie w dniu albo tygodniu): "dzień epoki|numer lekcji".
+            var details by rememberSaveable(target.encoded) { mutableStateOf<String?>(null) }
+            details?.let { d ->
+                val date = LocalDate.ofEpochDay(d.substringBefore('|').toLong())
+                val number = d.substringAfter('|').toInt()
+                ScheduleLessonSheet(schedule, date, number, owner = place?.label?.let(::roomShort) ?: person?.name ?: title, teacherName = teacherName,
+                    substitutions = vm::substitutions,
+                    onOpen = { other -> details = null; onOpen(ScheduleTarget(other)) }, onDismiss = { details = null })
+            }
             key(weekMode) {
                 val initial = if (weekMode) pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.pageForWeek(base, LocalDate.ofEpochDay(anchor))
                     else pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.pageForDay(base, LocalDate.ofEpochDay(anchor))
@@ -358,11 +370,12 @@ private fun ScheduleScreen(
                     if (weekMode) {
                         val monday = pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.mondayForPage(base, page)
                         ScheduleWeek(schedule, monday, focusDate = target.date, modifier = pageModifier, onHeading = home,
-                            onLesson = { number, d -> linkOf(schedule, d, number)?.let { onOpen(ScheduleTarget(it)) } })
+                            onLesson = { number, d -> details = "${monday.plusDays(d - 1L).toEpochDay()}|$number" })
                     } else {
                         val date = pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.dayForPage(base, page)
                         ScheduleDay(loaded, date, focus = target.number?.takeIf { date == target.date }, teacherName = teacherName,
-                            onOpen = onOpen, onHeading = home, modifier = pageModifier)
+                            substitutions = vm::substitutions, roomLabel = place?.label,
+                            onLesson = { number -> details = "${date.toEpochDay()}|$number" }, onHeading = home, modifier = pageModifier)
                     }
                 }
             }
@@ -373,11 +386,20 @@ private fun ScheduleScreen(
 @Composable
 private fun ScheduleDay(
     loaded: pl.zse.bydgoszcz.elektron.data.repository.SchoolSchedulesRepository.Loaded, date: LocalDate, focus: Int?,
-    teacherName: (String) -> String?, onOpen: (ScheduleTarget) -> Unit, onHeading: () -> Unit, modifier: Modifier
+    teacherName: (String) -> String?,
+    substitutions: (LocalDate) -> kotlinx.coroutines.flow.Flow<List<pl.zse.bydgoszcz.elektron.domain.model.Substitution>>,
+    roomLabel: String?,
+    onLesson: (number: Int) -> Unit, onHeading: () -> Unit, modifier: Modifier
 ) {
     val schedule = loaded.schedule
     val day = date.dayOfWeek.value
-    val rows = remember(schedule, day) { schedule.rows(day) }
+    // Zastępstwa z tego dnia (wszystkie klasy) - przy lekcjach oddziałów z planu.
+    val subs by remember(date) { substitutions(date) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    // Plan sali: zastępstwa przeniesione do niej (np. "s. 204") na lekcjach bez planu - jak przy wolnych salach.
+    val moved = remember(subs, roomLabel) {
+        if (schedule.kind == SchoolSchedule.Kind.ROOM) ScheduleSubstitutions.movedTo(roomLabel, subs).groupBy { it.lessonNumber } else emptyMap()
+    }
+    val rows = remember(schedule, day, moved) { schedule.rows(day, moved.keys) }
     val now by rememberNow()
     // Święto, przerwa, ferie: strona szkoły ma zwykły plan tygodnia - przygaszony, z powodem w nagłówku.
     val dayOff = pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar.dayOff(date)
@@ -395,6 +417,7 @@ private fun ScheduleDay(
     LaunchedEffect(focus, rows) {
         val index = rows.indexOfFirst { row -> focus != null && when (row) {
             is SchoolSchedule.Row.Lessons -> row.number == focus
+            is SchoolSchedule.Row.Moved -> row.number == focus
             is SchoolSchedule.Row.Gap -> focus in row.from..row.to
         } }
         if (index >= 0) listState.scrollToItem(index + 1, scrollOffset = -40)
@@ -416,11 +439,13 @@ private fun ScheduleDay(
         }
         items(rows, key = { row -> when (row) {
             is SchoolSchedule.Row.Lessons -> "l${row.number}"
+            is SchoolSchedule.Row.Moved -> "m${row.number}"
             is SchoolSchedule.Row.Gap -> "g${row.from}"
         } }) { row ->
           Box(if (dayOff != null) Modifier.graphicsLayer { alpha = 0.5f } else Modifier) {
             when (row) {
                 is SchoolSchedule.Row.Gap -> GapRow(row, schedule, focused = focus != null && focus in row.from..row.to)
+                is SchoolSchedule.Row.Moved -> MovedRow(row.number, schedule.bells[row.number], moved[row.number].orEmpty())
                 is SchoolSchedule.Row.Lessons -> {
                     val bell = schedule.bells[row.number]
                     val time = now.toLocalTime()
@@ -432,7 +457,8 @@ private fun ScheduleDay(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.lessons.forEach { lesson ->
                             LessonRow(lesson, bell, if (ongoing) time else null, badge, focused = focus == row.number, kind = schedule.kind,
-                                teacherName = teacherName, onOpen = { onOpen(ScheduleTarget(it)) })
+                                changes = ScheduleSubstitutions.forLesson(lesson, subs),
+                                teacherName = teacherName, onClick = { onLesson(row.number) })
                         }
                     }
                 }
@@ -440,6 +466,28 @@ private fun ScheduleDay(
           }
         }
         item(key = "footer") { ScheduleFooter(loaded) }
+    }
+}
+
+/** Lekcja bez planu sali, na którą zastępstwo przenosi zajęcia (karta w kolorze zastępstw, jak w zakładce Plan). */
+@Composable
+private fun MovedRow(number: Int, bell: Pair<LocalTime, LocalTime>?, subs: List<pl.zse.bydgoszcz.elektron.domain.model.Substitution>) {
+    val colors = MaterialTheme.colorScheme
+    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("$number", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.widthIn(min = 28.dp))
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                Text("Zastępstwo w tej sali", style = MaterialTheme.typography.titleMedium)
+                subs.forEach { sub ->
+                    Text(listOfNotNull(classOf(sub), SubstitutionDisplay.headline(sub, infoFirst = true)).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium, color = colors.onTertiaryContainer.copy(alpha = 0.8f))
+                }
+            }
+            bell?.let { Text(bellText(it), style = MaterialTheme.typography.bodyMedium, color = colors.onTertiaryContainer.copy(alpha = 0.8f),
+                modifier = Modifier.padding(start = 8.dp)) }
+        }
     }
 }
 
@@ -522,12 +570,6 @@ internal fun weekColumns(schedule: SchoolSchedule, monday: LocalDate): List<pl.z
         pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.DayColumn(date, date.dayOfWeek, lessons)
     }
 
-/** Plan, który otwiera dotknięcie lekcji: sala (w planie nauczyciela) albo nauczyciel (w planie sali). */
-private fun linkOf(schedule: SchoolSchedule, day: Int, number: Int): String? =
-    schedule.day(day).filter { it.number == number }.firstNotNullOfOrNull {
-        if (schedule.kind == SchoolSchedule.Kind.TEACHER) it.roomId else it.teacherId
-    }
-
 /**
  * Lekcja w planie nauczyciela / sali - wygląd jak w zakładce Plan: karta, numer w kolorze akcentu, trwająca lekcja
  * z obramowaniem, "zostało X min" i paskiem postępu ([now] - bieżąca godzina, gdy lekcja trwa), [badge] - "Za X min".
@@ -535,26 +577,32 @@ private fun linkOf(schedule: SchoolSchedule, day: Int, number: Int): String? =
 @Composable
 private fun LessonRow(
     lesson: ScheduleLesson, bell: Pair<LocalTime, LocalTime>?, now: LocalTime?, badge: String?, focused: Boolean,
-    kind: SchoolSchedule.Kind, teacherName: (String) -> String?, onOpen: (String) -> Unit
+    kind: SchoolSchedule.Kind, changes: List<pl.zse.bydgoszcz.elektron.domain.model.Substitution> = emptyList(),
+    teacherName: (String) -> String?, onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val large = LocalDensity.current.fontScale >= 1.5f
     val ongoing = now != null && bell != null
-    // Druga linia: oddziały i sala (plan nauczyciela) albo oddziały i nauczyciel (plan sali). Sala / nauczyciel z planem
-    // w kolorze akcentu - dotknięcie karty otwiera ten plan. Nauczyciel jak w Planie: inicjał sklejony z nazwiskiem.
-    val linkId = if (kind == SchoolSchedule.Kind.TEACHER) lesson.roomId else lesson.teacherId
+    // Druga linia: oddziały i sala (plan nauczyciela) albo oddziały i nauczyciel (plan sali), jak sala i nauczyciel
+    // w zakładce Plan. Dotknięcie karty - szczegóły lekcji. Nauczyciel jak w Planie: inicjał sklejony z nazwiskiem.
     val linkText = if (kind == SchoolSchedule.Kind.TEACHER) lesson.room?.let(::roomShort)
         else lesson.teacher?.let { code -> lesson.teacherId?.let(teacherName)?.replace(INITIAL_SPACE, "$1\u00A0") ?: code }
-    val open = linkId?.let { id -> Modifier.clickable(onClickLabel = if (kind == SchoolSchedule.Kind.TEACHER) "Pokaż plan sali" else "Pokaż plan nauczyciela") { onOpen(id) } } ?: Modifier
+    val open = Modifier.clickable(onClickLabel = "Szczegóły lekcji", onClick = onClick)
+    // Zastępstwo: karta w kolorze zastępstw (jak w zakładce Plan); wyróżnienia w kolorze tekstu karty.
+    val changed = changes.isNotEmpty()
+    val bg = when { changed -> colors.tertiaryContainer; focused -> colors.secondaryContainer; else -> colors.surfaceContainerHighest }
+    val fg = if (changed) colors.onTertiaryContainer else colors.onSurface
+    val subtle = if (changed) colors.onTertiaryContainer.copy(alpha = 0.8f) else colors.onSurfaceVariant
+    val emphasis = if (changed) colors.onTertiaryContainer else colors.primary
     Card(
         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).then(open).semantics(mergeDescendants = true) {},
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = if (focused) colors.secondaryContainer else colors.surfaceContainerHighest),
-        border = if (ongoing) BorderStroke(2.dp, colors.primary) else null
+        colors = CardDefaults.cardColors(containerColor = bg, contentColor = fg),
+        border = if (ongoing) BorderStroke(2.dp, emphasis) else null
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${lesson.number}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                color = colors.primary, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.widthIn(min = 28.dp))
+                color = emphasis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.widthIn(min = 28.dp))
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(lesson.subject ?: "Lekcja", style = MaterialTheme.typography.titleMedium, maxLines = if (large) 2 else 1,
                     overflow = TextOverflow.Ellipsis)
@@ -563,23 +611,30 @@ private fun LessonRow(
                     if (classes.isNotEmpty()) append(classes)
                     if (linkText != null) {
                         if (classes.isNotEmpty()) append(" · ")
-                        withStyle(androidx.compose.ui.text.SpanStyle(color = if (linkId != null) colors.primary else colors.onSurfaceVariant)) { append(linkText) }
+                        append(linkText)
                     }
                 }
-                if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodyMedium, color = subtle,
                     maxLines = if (large) 3 else 2, overflow = TextOverflow.Ellipsis)
-                badge?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = colors.primary,
+                // Zastępstwo w tym oddziale na tej lekcji - karta w kolorze zastępstw, jak w zakładce Plan.
+                changes.forEach { sub ->
+                    Text("Zmiana: " + listOfNotNull(classOf(sub).takeIf { lesson.classes.size > 1 }, SubstitutionDisplay.headline(sub, infoFirst = true),
+                        SubstitutionDisplay.place(sub, infoFirst = true)).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = fg,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                badge?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = emphasis,
                     modifier = Modifier.padding(top = 2.dp)) }
                 // Duża czcionka: godziny pod treścią zamiast w kolumnie obok (jak w zakładce Plan).
-                if (large) bell?.let { Times(it, now, Alignment.Start, Modifier.padding(top = 2.dp)) }
+                if (large) bell?.let { Times(it, now, Alignment.Start, Modifier.padding(top = 2.dp), subtle, emphasis) }
             }
-            if (!large) bell?.let { Times(it, now, Alignment.End, Modifier.widthIn(min = 52.dp).padding(start = 8.dp)) }
+            if (!large) bell?.let { Times(it, now, Alignment.End, Modifier.widthIn(min = 52.dp).padding(start = 8.dp), subtle, emphasis) }
         }
         if (now != null && bell != null) {
             LinearProgressIndicator(
                 progress = { LessonClock.progress(bell.first, bell.second, now) },
                 modifier = Modifier.fillMaxWidth().height(4.dp),
-                color = colors.primary, trackColor = colors.primary.copy(alpha = 0.15f),
+                color = emphasis, trackColor = emphasis.copy(alpha = 0.15f),
                 drawStopIndicator = {}, gapSize = 0.dp
             )
         }
@@ -588,18 +643,22 @@ private fun LessonRow(
 
 /** Godziny lekcji i - gdy trwa - "zostało X min" (jak w zakładce Plan). */
 @Composable
-private fun Times(bell: Pair<LocalTime, LocalTime>, now: LocalTime?, alignment: Alignment.Horizontal, modifier: Modifier) {
+private fun Times(bell: Pair<LocalTime, LocalTime>, now: LocalTime?, alignment: Alignment.Horizontal, modifier: Modifier,
+    timeColor: Color, emphasis: Color) {
     Column(modifier, horizontalAlignment = alignment) {
-        Text(bellText(bell), style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(bellText(bell), style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false, color = timeColor)
         if (now != null) Text("zostało ${LessonClock.minutesCeil(now, bell.second)} min", style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, color = emphasis,
             modifier = Modifier.padding(top = 2.dp))
     }
 }
 
 /** Inicjał imienia sklejony z nazwiskiem ("J.\u00A0Kowalska") - jak w zakładce Plan. */
 private val INITIAL_SPACE = Regex("^(\\p{Lu}\\.) ")
+
+/** Oddział z grupą w zastępstwie ("3D gr. 2"), gdy lekcja ma kilka oddziałów albo zastępstwo jest dla grupy. */
+private fun classOf(sub: pl.zse.bydgoszcz.elektron.domain.model.Substitution): String =
+    sub.classShortName + (sub.groupNumber?.let { " gr. $it" } ?: "")
 
 /** Sala w planie nauczyciela: numer jako "s. 110", nazwy własne ("Hala2") bez dopisku. */
 private fun roomShort(room: String): String = if (room.firstOrNull()?.isDigit() == true) Rooms.label(room) else room
@@ -609,6 +668,81 @@ internal fun lessonsCount(n: Int): String = "$n " + when {
     n == 1 -> "lekcja"
     n % 10 in 2..4 && n % 100 !in 12..14 -> "lekcje"
     else -> "lekcji"
+}
+
+/**
+ * Szczegóły lekcji z planu nauczyciela / sali (jak w zakładce Plan): dzień, numer i godziny, oddziały, sala i nauczyciel.
+ * Sala albo nauczyciel z własnym planem prowadzą do niego. Kilka grup w tym samym czasie - każda osobno.
+ * [owner] - nauczyciel albo sala, której plan jest otwarty (w jej planie lekcja nie ma tego pola).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScheduleLessonSheet(
+    schedule: SchoolSchedule, date: LocalDate, number: Int, owner: String,
+    teacherName: (String) -> String?,
+    substitutions: (LocalDate) -> kotlinx.coroutines.flow.Flow<List<pl.zse.bydgoszcz.elektron.domain.model.Substitution>>,
+    onOpen: (String) -> Unit, onDismiss: () -> Unit
+) {
+    val lessons = remember(schedule, date, number) { schedule.day(date.dayOfWeek.value).filter { it.number == number } }
+    val subs by remember(date) { substitutions(date) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val bell = schedule.bells[number]
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp).navigationBarsPadding()) {
+            Text(lessons.mapNotNull { it.subject }.distinct().joinToString(" / ").ifEmpty { "Lekcja" },
+                style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(16.dp))
+            DetailField("Dzień", date.dayOfWeek.getDisplayName(TextStyle.FULL, PL) + ", " + date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")))
+            DetailField("Lekcja", "$number. lekcja" + (bell?.let { " · ${bellText(it)}" } ?: ""))
+            if (lessons.isEmpty()) DetailField("Plan", "Tej lekcji nie ma już w planie.")
+            lessons.forEachIndexed { i, lesson ->
+                if (lessons.size > 1) {
+                    if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    Text(listOfNotNull(lesson.subject, lesson.classes.firstOrNull()).joinToString(" · "), style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
+                }
+                if (lesson.classes.isNotEmpty()) DetailField(if (lesson.classes.size > 1) "Oddziały" else "Oddział", lesson.classes.joinToString(", "))
+                if (schedule.kind == SchoolSchedule.Kind.ROOM) DetailField("Sala", owner)
+                else lesson.room?.let { room ->
+                    DetailField("Sala", roomShort(room), link = lesson.roomId?.let { id -> { onOpen(id) } }, linkLabel = "Pokaż plan sali")
+                }
+                if (schedule.kind == SchoolSchedule.Kind.TEACHER) DetailField("Nauczyciel", owner)
+                else lesson.teacher?.let { code ->
+                    val name = lesson.teacherId?.let(teacherName)?.let { "$it ($code)" } ?: code
+                    DetailField("Nauczyciel", name, link = lesson.teacherId?.let { id -> { onOpen(id) } }, linkLabel = "Pokaż plan nauczyciela")
+                }
+                ScheduleSubstitutions.forLesson(lesson, subs).forEach { sub ->
+                    DetailField(if (SubstitutionDisplay.freesLesson(sub)) "Zmiana - lekcja się nie odbywa" else "Zastępstwo",
+                        listOfNotNull(classOf(sub).takeIf { lesson.classes.size > 1 }, SubstitutionDisplay.headline(sub), SubstitutionDisplay.place(sub),
+                            SubstitutionDisplay.notes(sub)).joinToString(" · "), valueColor = MaterialTheme.colorScheme.tertiary)
+                }
+            }
+            Text("Plan ze strony szkoły, zastępstwa ze strony zastępstw (zapisane w aplikacji).", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+/** Pole szczegółów jak w zakładce Plan; z [link] - cały wiersz prowadzi do planu (strzałka po prawej). */
+@Composable
+private fun DetailField(label: String, value: String, link: (() -> Unit)? = null, linkLabel: String? = null,
+    valueColor: Color = Color.Unspecified) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = if (link == null) 12.dp else 4.dp)
+            .then(if (link != null) Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = linkLabel, onClick = link).padding(vertical = 4.dp) else Modifier),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label.uppercase(), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyLarge, color = when {
+                link != null -> colors.primary
+                valueColor != Color.Unspecified -> valueColor
+                else -> colors.onSurface
+            })
+        }
+        if (link != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.onSurfaceVariant)
+    }
 }
 
 @Composable

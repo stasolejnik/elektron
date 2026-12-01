@@ -25,6 +25,18 @@ class FcmTopicManager @Inject constructor() : PushTopics {
         }
     }
 
+    /** Usunięcie wszystkich danych: token FCM przestaje działać, więc telefon wypada z tematów do następnego startu. */
+    override suspend fun forget() {
+        try {
+            val task = FirebaseMessaging.getInstance().deleteToken()
+            kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
+                task.addOnCompleteListener { if (cont.isActive) cont.resumeWith(Result.success(Unit)) }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Nie udało się usunąć tokenu push", e)
+        }
+    }
+
     companion object {
         private const val TAG = "FcmTopicManager"
         const val SUBS_TOPIC = "elektron-subs-zse-bydgoszcz"

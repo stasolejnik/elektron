@@ -48,6 +48,7 @@ class SettingsViewModel @Inject constructor(
     private val notificationsRepo: NotificationsRepository,
     private val developerTools: DeveloperTools,
     private val liveLessons: pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler,
+    private val dataReset: pl.zse.bydgoszcz.elektron.work.AppDataReset,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
@@ -327,6 +328,21 @@ class SettingsViewModel @Inject constructor(
     fun resetCache() {
         state.value.selectedClassId?.let { classSelection.resetCacheAndResync(it) }
     }
+
+    /** Usuwanie wszystkich danych: [Erase.Running] - w toku (przy powodzeniu system zamyka aplikację), [Erase.Failed] - system odmówił. */
+    enum class Erase { Idle, Running, Failed }
+    val erase = MutableStateFlow(Erase.Idle)
+
+    fun eraseAllData() {
+        if (erase.value == Erase.Running) return
+        erase.value = Erase.Running
+        viewModelScope.launch {
+            val ok = runCatchingCancellable { dataReset.eraseEverything() }.getOrDefault(false)
+            if (!ok) erase.value = Erase.Failed
+        }
+    }
+
+    fun dismissEraseError() { erase.value = Erase.Idle }
 
     /** Powiadomienie na żywo: włączenie pokazuje je od razu (w oknie lekcji), wyłączenie usuwa. */
     fun setLiveNotifications(b: Boolean) = writeSetting {

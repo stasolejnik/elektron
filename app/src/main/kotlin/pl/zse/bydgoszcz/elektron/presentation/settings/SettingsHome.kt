@@ -176,7 +176,7 @@ internal fun SettingsHome(
                             state.updateChannel.label) { onOpen(SettingsPage.UPDATES) }
                     }
                     CategoryDivider()
-                    CategoryRow(Icons.Outlined.Storage, "Dane", "Wyczyść dane podręczne") { onOpen(SettingsPage.DATA) }
+                    CategoryRow(Icons.Outlined.Storage, "Dane", "Dane podręczne, usunięcie wszystkich danych") { onOpen(SettingsPage.DATA) }
                     CategoryDivider()
                     CategoryRow(Icons.Outlined.Info, "O aplikacji", modifier = Modifier.tourTarget("settings:about"), summary = "Wersja ${BuildConfig.VERSION_NAME} · zgłoś problem") { onOpen(SettingsPage.ABOUT) }
                     if (devMode) {
