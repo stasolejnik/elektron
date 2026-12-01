@@ -1,0 +1,7 @@
+Plany nauczycieli i sal oraz wolne sale (ikona budynku nad planem).
+Eksport lekcji do kalendarza (.ics).
+Skrócone lekcje z informacji szkoły: godziny z rozkładu zajęć skróconych.
+Zastępstwo bez klasy z Twoją klasą w uwagach trafia do planu.
+Ogłoszenia bez internetu: cała zapisana lista.
+Tablet i poziomo: pasek nawigacji z boku.
+Przejazdy: szybsze sprawdzanie ze „Szkoły”.

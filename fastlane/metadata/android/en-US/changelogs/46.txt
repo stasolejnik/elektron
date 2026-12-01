@@ -1,0 +1,7 @@
+Teacher and room timetables and free rooms (building icon above the timetable).
+Export lessons to a calendar (.ics).
+Shortened lessons from school notices: times from the shortened bell schedule.
+A substitution without a class that names your class in its notes appears in your timetable.
+Announcements offline: the whole saved list.
+Tablet and landscape: side navigation bar.
+Commute: faster checks from "School".

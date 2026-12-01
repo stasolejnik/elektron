@@ -24,6 +24,30 @@ data class SchoolSchedule(
 
     fun busy(day: Int, number: Int): Boolean = lessons.any { it.day == day && it.number == number }
 
+    /**
+     * Dzień jako kolejne wiersze: lekcje (kilka naraz - w jednym wierszu) i okienka między nimi ("2.-4." bez lekcji).
+     * Przed pierwszą i po ostatniej lekcji okienek nie ma.
+     */
+    fun rows(day: Int): List<Row> {
+        val byNumber = day(day).groupBy { it.number }
+        if (byNumber.isEmpty()) return emptyList()
+        val out = mutableListOf<Row>()
+        var gapFrom: Int? = null
+        for (n in byNumber.keys.min()..byNumber.keys.max()) {
+            val here = byNumber[n]
+            if (here == null) { if (gapFrom == null) gapFrom = n; continue }
+            gapFrom?.let { out += Row.Gap(it, n - 1) }
+            gapFrom = null
+            out += Row.Lessons(n, here)
+        }
+        return out
+    }
+
+    sealed interface Row {
+        data class Lessons(val number: Int, val lessons: List<ScheduleLesson>) : Row
+        data class Gap(val from: Int, val to: Int) : Row
+    }
+
     companion object {
         fun kindOf(id: String): Kind? = when (id.firstOrNull()) {
             'n' -> Kind.TEACHER

@@ -109,7 +109,14 @@ class SchoolPlansViewModel @Inject constructor(
     /** Wczytuje plany wszystkich sal (z zapisu albo z sieci) i liczy wolne sale na bieżącą/najbliższą lekcję. */
     fun loadFree(force: Boolean = false) {
         if (freeJob?.isActive == true) return
-        if (_free.value.days.isEmpty()) {
+        // Powrót do zakładki: plany sal już wczytane (świeże) - bez ponownego ładowania i migającego postępu.
+        val loaded = batch
+        if (!force && loaded != null && loaded.schedules.isNotEmpty() &&
+            System.currentTimeMillis() - (loaded.oldest ?: 0L) < SchoolSchedulesRepository.MAX_AGE_MS && _free.value.date in _free.value.days) {
+            viewModelScope.launch { recompute() }
+            return
+        }
+        if (_free.value.days.isEmpty() || _free.value.days.first() != nextSchoolDays(AppClock.today()).first()) {
             val days = nextSchoolDays(AppClock.today())
             _free.value = _free.value.copy(days = days, date = days.first())
         }

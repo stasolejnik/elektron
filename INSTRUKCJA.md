@@ -10,6 +10,26 @@ Jak korzystać z aplikacji i co zrobić, gdy coś nie działa. Instalacja i pobi
 3. Krótki **przewodnik** pokaże na ekranach aplikacji, gdzie co jest. Możesz go pominąć i włączyć później w **Ustawieniach → O aplikacji**.
 4. Zezwól na **powiadomienia**, jeśli chcesz wiedzieć o nowych zastępstwach.
 
+## Powiadomienia
+
+Najważniejsze są **powiadomienia o nowych zastępstwach** Twojej klasy i grup (domyślnie włączone): dzień,
+lekcja, przedmiot i nauczyciel. Dotknięcie otwiera zakładkę Zastępstwa, a przycisk **Pokaż w planie** - tę lekcję
+w planie. W wersji z GitHuba zastępstwa przychodzą zwykle w ciągu kilku minut (powiadomienia push). Wersja
+z F-Droid sprawdza stronę szkoły co około 15 minut, w nocy i w dni wolne rzadziej.
+
+W **Ustawieniach → Powiadomienia** włączysz też:
+
+- **Nowe ogłoszenia**;
+- **Zastępstwa bez przypisanej klasy** (domyślnie wyłączone) - zajęcia łączone, przy których szkoła nie podała klasy;
+- **Informacje szkoły** dopisane na stronie zastępstw, np. skrócone lekcje;
+- **Powiadomienia na żywo** - w dni lekcyjne od kwadransa przed pierwszą lekcją do końca ostatniej:
+  co trwa, ile zostało i co dalej. Na Androidzie 16 odliczanie widać też na pasku stanu (trzeba na to
+  zezwolić w ustawieniach systemu - aplikacja pokaże, gdzie). Na telefonach Xiaomi, Redmi, POCO, realme,
+  OPPO i OnePlus czas na wyspie albo w kapsule jest pokazywany w minutach. Powiadomienie można ukryć do końca dnia;
+- **Ciche godziny** - powiadomienia w wybranych godzinach bez dźwięku i wibracji;
+- **Przypomnienia o lekcjach** - kilka minut przed lekcją, z salą i informacją o zastępstwie.
+
+
 ## Zakładki
 
 Zakładki przełączasz dolnym paskiem albo przesuwając ekran palcem w bok. Na tablecie i na telefonie
@@ -18,12 +38,13 @@ obróconym poziomo pasek jest z boku ekranu i ma wszystkie zakładki (także te 
 - **Start:** trwająca albo najbliższa lekcja (z odliczaniem w przerwie), opcjonalnie kolejna lekcja,
   czas do końca lekcji, dojazd lub powrót, zastępstwa i najnowsze ogłoszenia. W dzień wolny widać
   „Dziś wolne”, a dzień wcześniej „Jutro wolne”. Przeciągnięcie w dół odświeża dane.
-- **Plan:** widok **Dzień** albo **Tydzień**. Dotknięcie lekcji pokazuje szczegóły (sala, nauczyciel, grupy,
-  zastępstwo, notatka). Przy zajęciach łączonych z inną klasą zamiast nauczyciela widać, z którą klasą są. Przycisk udostępniania wysyła dzień albo tydzień jako tekst
-  albo eksportuje lekcje do kalendarza - patrz [Eksport do kalendarza](#eksport-do-kalendarza). Ikona budynku otwiera
-  [plany nauczycieli i sal](#plany-nauczycieli-i-sal-wolne-sale). Gdy informacja szkoły zapowiada **skrócone lekcje**,
-  plan pokazuje godziny ze szkolnego rozkładu zajęć skróconych z dopiskiem „skrócona · zwykle …”, a lekcje zawieszone
-  są przygaszone. Gdy z informacji nie da się pewnie ustalić godzin, dzień jest tylko oznaczony - sprawdź wtedy informację szkoły.
+- **Plan:** widok **Dzień** albo **Tydzień** z naniesionymi zastępstwami. Dotknięcie lekcji pokazuje szczegóły
+  (sala, nauczyciel, grupy, zastępstwo, notatka). Przy zajęciach łączonych z inną klasą zamiast nauczyciela widać,
+  z którą klasą są. Gdy informacja szkoły zapowiada **skrócone lekcje**, plan pokazuje godziny ze szkolnego rozkładu
+  zajęć skróconych z dopiskiem „skrócona · zwykle …”, a lekcje zawieszone są przygaszone; gdy godzin nie da się pewnie
+  ustalić, dzień jest tylko oznaczony - sprawdź wtedy informację szkoły. Przycisk udostępniania wysyła dzień albo
+  tydzień jako tekst albo [eksportuje lekcje do kalendarza](#eksport-do-kalendarza), a ikona budynku otwiera
+  [plany nauczycieli i sal](#plany-nauczycieli-i-sal-wolne-sale).
 - **Zastępstwa:** zmiany dla Twojej klasy i grup na kolejne dni oraz informacje szkoły dopisane
   pod datą (zawsze w całości, z obrazkami). Dotknięcie zastępstwa otwiera tę lekcję w planie. Zastępstwo znika z zakładki po swojej
   lekcji, ale zostaje w planie. Nieobsadzony etat (w systemie szkoły „Vacat”) widać jako „wakat”.
@@ -52,26 +73,19 @@ w **Ustawieniach → Pasek nawigacji**. Działa jak folder na ekranie głównym:
 
 Przycisk wyłączysz w **Ustawieniach → Pasek nawigacji** - wszystkie ikony wrócą wtedy na pasek.
 
-## Eksport do kalendarza
+## Widżety
 
-W planie dotknij **Udostępnij → Eksport do kalendarza (.ics)**. Plik zawiera same lekcje z planu Twojej klasy
-z Twoimi grupami - bez zastępstw i notatek. Wybierz zakres (do końca tygodnia, 4 tygodnie albo do końca roku szkolnego)
-i, jeśli chcesz, przypomnienie przed każdą lekcją. Pomijane są weekendy, święta, przerwy świąteczne, ferie i wakacje;
-dni wolnych ustalanych przez dyrektora aplikacja nie zna. Plik otworzysz w aplikacji kalendarza, udostępnisz albo
-zapiszesz (na komputerze zaimportujesz go np. w Kalendarzu Google: Ustawienia → Importuj i eksportuj). Najwygodniej
-wczytać go do osobnego kalendarza i po zmianie planu w szkole zastąpić nowym eksportem.
+Cztery widżety: **Plan dnia**, **Następna lekcja** (trwająca albo najbliższa lekcja), **Zastępstwa** i **Przejazdy**.
+Najprościej dodasz je w **Ustawieniach → Widżety → Dodaj na ekran główny**; potem możesz je przesunąć
+i zmienić rozmiar. Gdy tej sekcji nie ma (niektóre ekrany główne nie pozwalają aplikacjom dodawać
+widżetów), przytrzymaj puste miejsce na ekranie głównym, wybierz **Widżety** i znajdź eLektron.
+W **Ustawieniach → Widżety** ustawisz też przezroczystość tła i to, czy pokazywać salę i nauczyciela.
 
-## Plany nauczycieli i sal, wolne sale
+Dotknięcie lekcji w widżecie otwiera jej szczegóły w planie. Gdy lekcje nie mieszczą się w widżecie
+**Plan dnia**, przewiń listę palcem.
 
-Ikona budynku nad planem otwiera **Plany szkoły**:
-
-- **Nauczyciele** i **Sale** - lista z wyszukiwaniem; dotknięcie pokazuje plan na każdy dzień tygodnia. W planie
-  nauczyciela dotknięcie lekcji otwiera plan jej sali, a w planie sali - plan nauczyciela.
-- **Wolne sale** - wybierz dzień i lekcję; przy każdej sali widać, do której lekcji jest wolna. Sala, do której
-  zastępstwo przenosi zajęcia, liczy się jako zajęta; lekcje odwołane w zastępstwach nie zwalniają sali.
-
-W szczegółach lekcji dotknięcie sali albo nauczyciela otwiera od razu jego plan. Plany pobierane są ze strony
-szkoły i zapisywane na dobę, więc otwarte wcześniej działają też bez internetu.
+Widżet **Przejazdy** pokazuje najbliższe kursy - rano do szkoły, po lekcjach ze szkoły. Sam sprawdza
+połączenia w ciągu dnia (od 6:00 do 21:00); ikona odświeżania sprawdza od razu. Im wyższy widżet, tym więcej kursów.
 
 ## Notatki do lekcji
 
@@ -105,36 +119,28 @@ wyłączysz zakładkę i kartę na stronie głównej (każdą osobno).
 
 Przejazdy wymagają internetu i nie korzystają z lokalizacji telefonu.
 
-## Powiadomienia
+## Plany nauczycieli i sal, wolne sale
 
-W **Ustawieniach → Powiadomienia** włączysz:
+Ikona budynku nad planem otwiera **Plany szkoły**:
 
-- **Nowe zastępstwa** (domyślnie włączone) i **nowe ogłoszenia**;
-- **Zastępstwa bez przypisanej klasy** (domyślnie wyłączone) - zajęcia łączone, przy których szkoła nie podała klasy;
-- **Informacje szkoły** dopisane na stronie zastępstw, np. skrócone lekcje;
-- **Powiadomienia na żywo** - w dni lekcyjne od kwadransa przed pierwszą lekcją do końca ostatniej:
-  co trwa, ile zostało i co dalej. Na Androidzie 16 odliczanie widać też na pasku stanu (trzeba na to
-  zezwolić w ustawieniach systemu - aplikacja pokaże, gdzie). Na telefonach Xiaomi, Redmi, POCO, realme,
-  OPPO i OnePlus czas na wyspie albo w kapsule jest pokazywany w minutach. Powiadomienie można ukryć do końca dnia;
-- **Ciche godziny** - powiadomienia w wybranych godzinach bez dźwięku i wibracji;
-- **Przypomnienia o lekcjach** - kilka minut przed lekcją, z salą i informacją o zastępstwie.
+- **Nauczyciele** i **Sale** - lista z wyszukiwaniem (także bez polskich znaków); dotknięcie pokazuje plan dnia
+  z okienkami albo cały tydzień (przełącznik **Dzień / Tydzień**). W planie nauczyciela dotknięcie lekcji otwiera plan
+  jej sali, a w planie sali - plan nauczyciela.
+- **Wolne sale** - wybierz dzień i lekcję; przy każdej sali widać, do której lekcji jest wolna, a dotknięcie
+  otwiera plan sali na ten dzień z wyróżnioną lekcją. Sala, do której
+  zastępstwo przenosi zajęcia, liczy się jako zajęta; lekcje odwołane w zastępstwach nie zwalniają sali.
 
-W wersji z GitHuba zastępstwa przychodzą zwykle w ciągu kilku minut (powiadomienia push). Wersja
-z F-Droid sprawdza stronę szkoły co około 15 minut, w nocy i w dni wolne rzadziej.
+W szczegółach lekcji dotknięcie sali albo nauczyciela otwiera od razu jego plan. Plany pobierane są ze strony
+szkoły i zapisywane na dobę, więc otwarte wcześniej działają też bez internetu.
 
-## Widżety
+## Eksport do kalendarza
 
-Cztery widżety: **Plan dnia**, **Następna lekcja** (trwająca albo najbliższa lekcja), **Zastępstwa** i **Przejazdy**.
-Najprościej dodasz je w **Ustawieniach → Widżety → Dodaj na ekran główny**; potem możesz je przesunąć
-i zmienić rozmiar. Gdy tej sekcji nie ma (niektóre ekrany główne nie pozwalają aplikacjom dodawać
-widżetów), przytrzymaj puste miejsce na ekranie głównym, wybierz **Widżety** i znajdź eLektron.
-W **Ustawieniach → Widżety** ustawisz też przezroczystość tła i to, czy pokazywać salę i nauczyciela.
-
-Dotknięcie lekcji w widżecie otwiera jej szczegóły w planie. Gdy lekcje nie mieszczą się w widżecie
-**Plan dnia**, przewiń listę palcem.
-
-Widżet **Przejazdy** pokazuje najbliższe kursy - rano do szkoły, po lekcjach ze szkoły. Sam sprawdza
-połączenia w ciągu dnia (od 6:00 do 21:00); ikona odświeżania sprawdza od razu. Im wyższy widżet, tym więcej kursów.
+W planie dotknij **Udostępnij → Eksport do kalendarza (.ics)**. Plik zawiera same lekcje z planu Twojej klasy
+z Twoimi grupami - bez zastępstw i notatek. Wybierz zakres (do końca tygodnia, 4 tygodnie albo do końca roku szkolnego)
+i, jeśli chcesz, przypomnienie przed każdą lekcją. Pomijane są weekendy, święta, przerwy świąteczne, ferie i wakacje;
+dni wolnych ustalanych przez dyrektora aplikacja nie zna. Plik otworzysz w aplikacji kalendarza, udostępnisz albo
+zapiszesz (na komputerze zaimportujesz go np. w Kalendarzu Google: Ustawienia → Importuj i eksportuj). Najwygodniej
+wczytać go do osobnego kalendarza i po zmianie planu w szkole zastąpić nowym eksportem.
 
 ## Ustawienia
 

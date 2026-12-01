@@ -22,9 +22,9 @@ Zalecane, z powiadomieniami push.
 
 ## O aplikacji
 
-eLektron zbiera informacje potrzebne w szkolnym dniu: plan Twojej klasy i grup, zastępstwa,
-ogłoszenia oraz połączenia komunikacji miejskiej między Twoim przystankiem a szkołą. Nie wymaga
-konta, a pobrane dane szkolne i ulubione ogłoszenia działają bez internetu.
+eLektron powiadamia o nowych zastępstwach Twojej klasy i grup, gdy tylko pojawią się na stronie szkoły,
+i nanosi je na plan lekcji. Do tego strona główna z trwającą lekcją, widżety, połączenia komunikacji miejskiej
+między Twoim przystankiem a szkołą i ogłoszenia. Nie wymaga konta, a pobrane dane szkolne działają bez internetu.
 
 To nieoficjalny projekt ucznia, niezwiązany ze szkołą ani z firmą VULCAN. Aplikacja jest
 inspirowana [Atomem](https://github.com/kacpergorka/atom) [Kacpra Górki](https://github.com/kacpergorka)
@@ -48,20 +48,25 @@ Kod tworzą Claude (Anthropic) i ChatGPT (OpenAI); ja wybieram funkcje i testuj�
 
 ## Funkcje
 
-- **Plan lekcji:** dzień i tydzień z zastępstwami, Twoje grupy zajęciowe, notatki do lekcji z przypomnieniem,
-  skrócone lekcje z informacji szkoły i eksport lekcji do kalendarza (.ics).
-- **Plany szkoły:** plany nauczycieli i sal oraz wolne sale na wybraną lekcję.
-- **Zastępstwa:** zmiany dla Twojej klasy i grup, informacje szkoły (np. skrócone lekcje) i zastępstwa
-  zajęć łączonych, przy których szkoła nie podała klasy.
-- **Ogłoszenia:** wyszukiwanie, czytanie w aplikacji i lista zapisanych ogłoszeń bez internetu.
+- **Powiadomienia o zastępstwach:** nowe zastępstwo dla Twojej klasy i grup z dniem, lekcją, przedmiotem
+  i nauczycielem - w wersji z GitHuba zwykle w ciągu kilku minut. Także ogłoszenia, informacje szkoły,
+  przypomnienia o lekcjach i notatkach, ciche godziny.
+- **Plan lekcji z zastępstwami:** dzień i tydzień, tylko Twoje grupy zajęciowe, zastępstwa naniesione na lekcje,
+  skrócone lekcje z informacji szkoły i dni wolne (święta, przerwy, ferie).
+- **Powiadomienie na żywo:** w dni lekcyjne co trwa, ile zostało do dzwonka i co dalej (także na pasku stanu
+  w Androidzie 16).
+- **Strona główna i widżety:** trwająca lub najbliższa lekcja, czas do końca lekcji, zastępstwa i dojazd; widżety
+  Plan dnia, Następna lekcja, Zastępstwa i Przejazdy oraz kafelek szybkich ustawień.
+- **Zastępstwa:** zmiany dla Twojej klasy i grup na kolejne dni, informacje szkoły w całości i zastępstwa zajęć
+  łączonych, przy których szkoła nie podała klasy.
 - **Przejazdy:** autobusy i tramwaje rano do szkoły (ile zapasu do lekcji) i po lekcjach ze szkoły,
   opóźnienia na żywo i pozycja pojazdu na mapie. Bez GPS.
-- **Strona główna:** trwająca lub najbliższa lekcja, kolejna lekcja, zastępstwa, dojazd i ogłoszenia.
-- **Powiadomienia:** zastępstwa, ogłoszenia, przypomnienia o lekcjach i notatkach oraz powiadomienie
-  na żywo z odliczaniem do końca lekcji (także na pasku stanu w Androidzie 16).
-- **Szybki dostęp:** widżety Plan dnia, Następna lekcja, Zastępstwa i Przejazdy, kafelek szybkich ustawień,
-  skróty ikony i przycisk „Więcej” na dolnym pasku.
-- **Wygląd:** motyw, kolor akcentu, tła i zastępstw, kolory z tapety, własne nazwy i kolory przedmiotów, dwie ikony aplikacji.
+- **Notatki do lekcji:** np. „kartkówka”, z przypomnieniem dzień wcześniej albo przed lekcją.
+- **Ogłoszenia:** wyszukiwanie, czytanie w aplikacji, ulubione i zapisana lista bez internetu.
+- **Plany szkoły:** plany nauczycieli i sal oraz wolne sale na wybraną lekcję.
+- **Kalendarz:** eksport lekcji do pliku .ics.
+- **Wygląd:** motyw, kolor akcentu, tła i zastępstw, kolory z tapety, własne nazwy i kolory przedmiotów, dwie ikony
+  aplikacji; układ na tablety i ekran w poziomie.
 - **Na start:** wybór klasy i grup oraz krótki przewodnik po aplikacji (można go pominąć). Aplikację
   polecisz kodem QR z Ustawień.
 

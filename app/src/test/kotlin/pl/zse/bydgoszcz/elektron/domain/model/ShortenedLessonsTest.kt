@@ -39,6 +39,9 @@ class ShortenedLessonsTest {
 
     @Test fun negationsAndUnrelatedNoticesAreIgnored() {
         assertNull(ShortenedLessons.detect("Lekcje nie będą skrócone, zajęcia według zwykłego planu."))
+        val friday = LocalDate.of(2026, 12, 18)
+        assertNull(ShortenedLessons.detect("Przypominamy, że w piątek nie będzie skróconych lekcji.", friday))
+        assertNull(ShortenedLessons.detect("Lekcje nie będą jednak skrócone.", friday))
         assertNull(ShortenedLessons.detect("Zbiórka krwi w auli od 9:00. Zapraszamy!"))
         assertNull(ShortenedLessons.detect(""))
         assertNull(ShortenedLessons.detect(null))

@@ -84,7 +84,9 @@ internal fun WeekGrid(
     onNote: (Lesson) -> Unit,
     onLessonClick: (Lesson) -> Unit,
     focusedDay: LocalDate? = null,
-    openingId: Int? = null
+    openingId: Int? = null,
+    /** false - siatka cudzego planu (nauczyciel, sala): bez notatek i bez celu przewodnika. */
+    ownPlan: Boolean = true
 ) {
     val days = remember(week) { week.filter { it.dayOfWeek in DAY_SHORT.keys }.sortedBy { it.date } }
     val now = rememberNow().value
@@ -119,7 +121,7 @@ internal fun WeekGrid(
                     nowMinute = if (day.date == today) now.toLocalTime().toSecondOfDay() / 60 else null,
                     nowTime = now.toLocalTime(),
                     onLessonClick = onLessonClick,
-                    notes = notes, onNote = onNote,
+                    notes = notes, onNote = onNote, ownPlan = ownPlan,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -192,6 +194,7 @@ private fun DayGridColumn(
     nowTime: LocalTime,
     onLessonClick: (Lesson) -> Unit,
     notes: Map<String, LessonNote>, onNote: (Lesson) -> Unit,
+    ownPlan: Boolean = true,
     modifier: Modifier
 ) {
     val lineColor = MaterialTheme.colorScheme.outlineVariant
@@ -223,9 +226,9 @@ private fun DayGridColumn(
                 ongoing = !off && nowMinute != null && pl.zse.bydgoszcz.elektron.domain.model.LessonClock.isOngoing(lesson, nowTime),
                 modifier = Modifier.offset(y = from * PER_MINUTE).height(length * PER_MINUTE).fillMaxWidth()
                     .then(if (off) Modifier.graphicsLayer { alpha = 0.4f } else Modifier)
-                    .then(if (!off && lesson == day.lessons.first()) Modifier.tourTarget("plan:lesson") else Modifier),
+                    .then(if (ownPlan && !off && lesson == day.lessons.first()) Modifier.tourTarget("plan:lesson") else Modifier),
                 hasNote = notes.containsKey(LessonNote.key(lesson)),
-                onLongClick = if (LessonNote.canEdit(lesson, AppClock.now()) || notes.containsKey(LessonNote.key(lesson))) ({ onNote(lesson) }) else null,
+                onLongClick = if (ownPlan && (LessonNote.canEdit(lesson, AppClock.now()) || notes.containsKey(LessonNote.key(lesson)))) ({ onNote(lesson) }) else null,
                 onClick = { onLessonClick(lesson) }
             )
         }

@@ -5,6 +5,16 @@ object Changelog {
     data class Entry(val versionCode: Int, val versionName: String, val items: List<String>)
 
     val entries: List<Entry> = listOf(
+        Entry(46, "1.1.0-beta1", listOf(
+            "Plany nauczycieli i sal oraz wolne sale - ikona budynku nad planem",
+            "Eksport lekcji do kalendarza (Plan → Udostępnij)",
+            "Skrócone lekcje z informacji szkoły: godziny z rozkładu zajęć skróconych",
+            "Zastępstwo bez klasy, w którego uwagach jest Twoja klasa, trafia do Twojego planu",
+            "Ogłoszenia bez internetu: cała zapisana lista",
+            "Tablet i telefon w poziomie: pasek nawigacji z boku ekranu",
+            "Przejazdy: szybsze sprawdzanie kursów ze „Szkoły”, bez internetu komunikat po ok. 2 s",
+            "Plan i Przejazdy czytelniejsze przy dużej czcionce"
+        )),
         Entry(45, "1.0.5", listOf(
             "Zastępstwa bez przypisanej klasy (np. WF łączony) w zakładce Zastępstwa; powiadomienia o nich włączysz w Ustawieniach",
             "Informacja szkoły zawsze w całości, razem z obrazkami",

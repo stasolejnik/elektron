@@ -119,9 +119,15 @@ class TimetableViewModelTest {
         groups = subjects.map(::group), note = null, substitution = null
     )
 
+    /**
+     * Utworzone ViewModele - czyszczone po teście. Bez tego ich korutyny (flowOn(Default)) wracały na Main w trakcie
+     * następnego testu, który właśnie ustawiał Main ("Dispatchers.Main is used concurrently with setting it").
+     */
+    private val store = androidx.lifecycle.ViewModelStore()
+
     private fun viewModel(): TimetableViewModel {
         val coordinator = TestCoordinator(context, db, settings, Offline, Offline, Offline, Offline).coordinator
-        return TimetableViewModel(settings, repo, coordinator)
+        return TimetableViewModel(settings, repo, coordinator).also { store.put("vm${System.identityHashCode(it)}", it) }
     }
 
     @Before fun setUp() {
@@ -130,6 +136,7 @@ class TimetableViewModelTest {
     }
 
     @After fun tearDown() {
+        store.clear()
         Dispatchers.resetMain()
         db.close()
     }
@@ -255,7 +262,7 @@ class TimetableViewModelTest {
             override suspend fun setTimetableLook(value: pl.zse.bydgoszcz.elektron.domain.model.TimetableLook) { throw IOException("Brak miejsca") }
         }
         val coordinator = TestCoordinator(context, db, settings, Offline, Offline, Offline, Offline).coordinator
-        val vm = TimetableViewModel(broken, repo, coordinator)
+        val vm = TimetableViewModel(broken, repo, coordinator).also { store.put("broken", it) }
         advanceUntilIdle()
         vm.setMode(TimetableViewModel.ViewMode.WEEK)
         advanceUntilIdle()

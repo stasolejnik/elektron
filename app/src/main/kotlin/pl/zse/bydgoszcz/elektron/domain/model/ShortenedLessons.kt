@@ -31,7 +31,8 @@ object ShortenedLessons {
     data class Day(val times: Map<Int, Pair<LocalTime, LocalTime>>?, val suspendedFrom: Int?, val shortened: Boolean)
 
     private val SHORT = Regex("skr[oó]c\\p{L}*\\s+(rozk[lł]ad|plan|lekcj|zaj[eę]ci)|(lekcj\\p{L}*|zaj[eę]ci\\p{L}*)\\s+(b[eę]d[aą]\\s+|zostan[aą]\\s+|s[aą]\\s+)?skr[oó]con")
-    private val NEGATION = Regex("(nie\\s+(b[eę]d[aą]|zostan[aą]|s[aą])\\s+skr[oó]con|bez\\s+skr[oó]c|nie\\s+ma\\s+skr[oó]con|odwo[lł]an\\p{L}*\\s+skr[oó]con)")
+    // "nie będą skrócone", "nie będzie skróconych lekcji", "nie będą jednak skrócone", "bez skracania", "odwołane skrócone".
+    private val NEGATION = Regex("(nie\\s+(b[eę]d[aą]|b[eę]dzie|zostan[aą]|s[aą]|ma)\\s+(\\p{L}+\\s+){0,2}skr[oó]c|bez\\s+skr[oó]c|odwo[lł]an\\p{L}*\\s+skr[oó]con)")
     private val MINUTES = Regex("(\\d{2})\\s*(-\\s*)?(min\\b|minut)")
     // Część klas: "dla klas", "klasy 1", "1A", "I B" w tym samym zdaniu.
     private val PARTIAL = Regex("klas|\\b[1-5]\\s?\\p{Lu}\\b|\\b(I{1,3}|IV|V)\\s?\\p{Lu}\\b|grup|rocznik")

@@ -28,7 +28,7 @@ object FreeRooms {
     ): Result {
         val taken = substitutionRooms.mapNotNull(::roomKey).toSet()
         val bySubstitution = mutableListOf<String>()
-        val free = rooms.mapNotNull { room ->
+        val free = rooms.filterNot { REMOTE.containsMatchIn(it.name) }.mapNotNull { room ->
             val schedule = schedules[room.id] ?: return@mapNotNull null
             if (schedule.busy(day, number)) return@mapNotNull null
             val parts = SchoolRoomNames.parts(room.name)
@@ -45,6 +45,9 @@ object FreeRooms {
         val t = text?.trim()?.lowercase()?.removePrefix("s.")?.removePrefix("sala")?.trim() ?: return null
         return t.takeIf { it.isNotEmpty() && it.any(Char::isDigit) && ' ' !in it }
     }
+
+    /** "4 Zdalne, Indywidualne" - nauczanie zdalne, a nie sala do zajęcia. */
+    private val REMOTE = Regex("(?i)zdaln")
 
     private val LABEL_ORDER = compareBy<String>({ it.toIntOrNull() == null }, { it.toIntOrNull() ?: 0 }, { it.lowercase() })
     private val ORDER = compareBy<Room, String>(LABEL_ORDER) { it.label }

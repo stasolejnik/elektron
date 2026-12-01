@@ -1,6 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -8,6 +9,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -23,6 +31,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
@@ -37,6 +48,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.zse.bydgoszcz.elektron.data.remote.sources.zse.SchoolEndpoints
 import pl.zse.bydgoszcz.elektron.domain.model.FreeRooms
+import pl.zse.bydgoszcz.elektron.domain.model.LessonClock
 import pl.zse.bydgoszcz.elektron.domain.model.Rooms
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolSchedule
 import pl.zse.bydgoszcz.elektron.domain.model.ScheduleLesson
@@ -63,13 +75,18 @@ private val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm")
 @Composable
 fun SchoolPlansDialog(initialId: String? = null, initialTab: Int = 0, onDismiss: () -> Unit) {
     val vm: SchoolPlansViewModel = hiltViewModel()
+    // Otwarte plany jako "id|dzień|lekcja" (dzień i lekcja - z wolnych sal: ten dzień i wyróżniona lekcja).
     var stack by rememberSaveable { mutableStateOf(listOfNotNull(initialId)) }
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
-    val opened = stack.lastOrNull()
-    LaunchedEffect(opened) { if (opened != null) vm.open(opened) else vm.close() }
+    // Dzień albo tydzień - wspólne dla kolejnych planów (jak w zakładce Plan).
+    var weekMode by rememberSaveable { mutableStateOf(false) }
+    val opened = stack.lastOrNull()?.let(::ScheduleTarget)
+    LaunchedEffect(opened?.id) { if (opened != null) vm.open(opened.id) else vm.close() }
     // Otwarte ze szczegółów lekcji: Wstecz z pierwszego planu wraca do lekcji, nie do list.
     fun back() { if (stack.size > 1 || (stack.size == 1 && initialId == null)) stack = stack.dropLast(1) else onDismiss() }
-    fun push(id: String) { if (id != stack.lastOrNull()) stack = (stack + id).takeLast(MAX_STACK) }
+    fun push(target: ScheduleTarget) {
+        if (target.id != opened?.id || target.date != opened.date) stack = (stack + target.encoded).takeLast(MAX_STACK)
+    }
 
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(
@@ -82,18 +99,25 @@ fun SchoolPlansDialog(initialId: String? = null, initialTab: Int = 0, onDismiss:
             Column(Modifier.widthIn(max = pl.zse.bydgoszcz.elektron.presentation.common.MAX_CONTENT_WIDTH).fillMaxSize()
                 .statusBarsPadding().displayCutoutPadding().padding(bottom = navBottom)) {
                 if (opened == null) Lists(vm, tab, onTab = { tab = it }, onOpen = ::push, onClose = onDismiss)
-                else ScheduleScreen(vm, opened, canGoBack = true, onBack = ::back, onOpen = ::push)
+                else ScheduleScreen(vm, opened, weekMode, onWeekMode = { weekMode = it }, onBack = ::back, onOpen = ::push)
             }
           }
         }
     }
 }
 
+/** Plan do pokazania: id ("n12", "s65"), opcjonalnie dzień (z wolnych sal) i lekcja do wyróżnienia. */
+internal data class ScheduleTarget(val id: String, val date: LocalDate? = null, val number: Int? = null) {
+    constructor(encoded: String) : this(encoded.substringBefore('|'),
+        encoded.split('|').getOrNull(1)?.toLongOrNull()?.let(LocalDate::ofEpochDay), encoded.split('|').getOrNull(2)?.toIntOrNull())
+    val encoded: String get() = listOf(id, date?.toEpochDay()?.toString().orEmpty(), number?.toString().orEmpty()).joinToString("|")
+}
+
 private const val MAX_STACK = 12
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Lists(vm: SchoolPlansViewModel, tab: Int, onTab: (Int) -> Unit, onOpen: (String) -> Unit, onClose: () -> Unit) {
+private fun Lists(vm: SchoolPlansViewModel, tab: Int, onTab: (Int) -> Unit, onOpen: (ScheduleTarget) -> Unit, onClose: () -> Unit) {
     // Nagłówek jak na innych ekranach aplikacji (duży tytuł), zamknięcie po lewej.
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Zamknij") }
@@ -109,22 +133,26 @@ private fun Lists(vm: SchoolPlansViewModel, tab: Int, onTab: (Int) -> Unit, onOp
         0 -> {
             val teachers by vm.teachers.collectAsStateWithLifecycle()
             SearchList(teachers, "Szukaj nauczyciela (nazwisko albo skrót)", "Brak listy nauczycieli. Odśwież plan lekcji, gdy będzie internet.",
-                matches = { p, q -> p.name.contains(q, true) || p.code.contains(q, true) }, key = { it.id },
+                matches = { p, q -> searchable(p.name).contains(q) || searchable(p.code).contains(q) }, key = { it.id },
                 section = { it.sortKey.firstOrNull()?.uppercaseChar()?.toString() ?: "#" }) { p ->
-                PlanItemCard(lead = p.code, title = p.name, onClickLabel = "Pokaż plan nauczyciela") { onOpen(p.id) }
+                PlanItemCard(lead = p.code, title = p.name, onClickLabel = "Pokaż plan nauczyciela") { onOpen(ScheduleTarget(p.id)) }
             }
         }
         1 -> {
             val rooms by vm.rooms.collectAsStateWithLifecycle()
             SearchList(rooms, "Szukaj sali (numer albo przedmiot)", "Brak listy sal. Odśwież plan lekcji, gdy będzie internet.",
-                matches = { r, q -> r.label.contains(q, true) || r.description?.contains(q, true) == true }, key = { it.id }) { r ->
+                matches = { r, q -> searchable(r.label).contains(q) || searchable(r.description.orEmpty()).contains(q) }, key = { it.id }) { r ->
                 PlanItemCard(lead = r.label, title = roomDescription(r.description), subtitle = r.guardians?.let { "opiekun: $it" },
-                    onClickLabel = "Pokaż plan sali") { onOpen(r.id) }
+                    onClickLabel = "Pokaż plan sali") { onOpen(ScheduleTarget(r.id)) }
             }
         }
         else -> FreeRoomsTab(vm, onOpen)
     }
 }
+
+/** Tekst do wyszukiwania: małe litery bez polskich znaków ("Ślęzak" znajduje się po "slezak"). */
+internal fun searchable(text: String): String =
+    java.text.Normalizer.normalize(text.lowercase().replace('ł', 'l'), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
 
 /** Opis sali z wielkiej litery ("niemiecki" -> "Niemiecki"); bez opisu - "Sala". */
 private fun roomDescription(description: String?): String =
@@ -205,9 +233,9 @@ private fun <T> SearchList(
         items == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         items.isEmpty() -> Message(empty)
         else -> {
-            val q = query.trim()
+            val q = searchable(query.trim())
             val shown = remember(items, q) { if (q.isEmpty()) items else items.filter { matches(it, q) } }
-            if (shown.isEmpty()) Message("Nic nie pasuje do „$q”.")
+            if (shown.isEmpty()) Message("Nic nie pasuje do „${query.trim()}”.")
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (section == null || q.isNotEmpty()) items(shown, key = key) { row(it) }
@@ -234,7 +262,11 @@ private fun Message(text: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ScheduleScreen(vm: SchoolPlansViewModel, id: String, canGoBack: Boolean, onBack: () -> Unit, onOpen: (String) -> Unit) {
+private fun ScheduleScreen(
+    vm: SchoolPlansViewModel, target: ScheduleTarget, weekMode: Boolean, onWeekMode: (Boolean) -> Unit,
+    onBack: () -> Unit, onOpen: (ScheduleTarget) -> Unit
+) {
+    val id = target.id
     val context = LocalContext.current
     val current by vm.schedule.collectAsStateWithLifecycle()
     val teachers by vm.teachers.collectAsStateWithLifecycle()
@@ -251,12 +283,12 @@ private fun ScheduleScreen(vm: SchoolPlansViewModel, id: String, canGoBack: Bool
     }
     val subtitle = when {
         person != null -> "Nauczyciel · ${person.code}"
-        place != null -> listOfNotNull("Sala", place.description).joinToString(" · ")
+        place != null -> listOfNotNull(place.description?.let(::roomDescription) ?: "Sala", place.guardians?.let { "opiekun: $it" }).joinToString(" · ")
         else -> null
     }
 
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (canGoBack) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz") }
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz") }
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
             Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
@@ -273,19 +305,6 @@ private fun ScheduleScreen(vm: SchoolPlansViewModel, id: String, canGoBack: Bool
     }
 
     val today = AppClock.today()
-    val todayIndex = today.dayOfWeek.value.takeIf { it in 1..5 } ?: 1
-    // 0 - dzień nie wybrany: dziś, a po ostatniej lekcji z tego planu - następny dzień nauki (jak w zakładce Plan).
-    var chosenDay by rememberSaveable(id) { mutableIntStateOf(0) }
-    val lastBell = (state as? SchoolPlansViewModel.ScheduleState.Ready)?.loaded?.schedule?.bells?.values?.maxOfOrNull { it.second }
-    val day = chosenDay.takeIf { it != 0 } ?: if (today.dayOfWeek.value in 1..5 && lastBell != null && AppClock.time() >= lastBell)
-        todayIndex % 5 + 1 else todayIndex
-    AdaptiveTabs(day - 1) {
-        (1..5).forEach { d ->
-            val name = java.time.DayOfWeek.of(d).getDisplayName(TextStyle.SHORT, PL).removeSuffix(".").replaceFirstChar { it.uppercase() }
-            Tab(selected = day == d, onClick = { chosenDay = d }, text = { Text(name, maxLines = 1) })
-        }
-    }
-
     when (state) {
         SchoolPlansViewModel.ScheduleState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         is SchoolPlansViewModel.ScheduleState.Failed -> Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -293,60 +312,303 @@ private fun ScheduleScreen(vm: SchoolPlansViewModel, id: String, canGoBack: Bool
             TextButton(onClick = { vm.open(id, force = true) }) { Text("Spróbuj ponownie") }
         }
         is SchoolPlansViewModel.ScheduleState.Ready -> {
-            val schedule = state.loaded.schedule
-            val lessons = remember(schedule, day) { schedule.day(day) }
-            val now by rememberNow()
-            val live = now.toLocalDate() == today && day == todayIndex
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (lessons.isEmpty()) item { Message("Brak lekcji w tym dniu.") }
-                items(lessons, key = { "${it.number}|${it.classes}|${it.subject}|${it.room}|${it.teacher}" }) { lesson ->
-                    val bell = schedule.bells[lesson.number]
-                    val ongoing = live && bell != null && now.toLocalTime() >= bell.first && now.toLocalTime() < bell.second
-                    LessonRow(lesson, bell, ongoing, schedule.kind, teacherName = { tid -> teachers?.firstOrNull { it.id == tid }?.name }, onOpen = onOpen)
+            val loaded = state.loaded
+            val schedule = loaded.schedule
+            val teacherName: (String) -> String? = { tid -> teachers?.firstOrNull { it.id == tid }?.name }
+            // Dzień startowy: z wolnych sal, dziś, a po ostatniej lekcji tego planu - następny dzień nauki (jak w zakładce Plan).
+            val base = remember(target.encoded, schedule.id) {
+                target.date ?: pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.nextSchoolDay(today).let { d ->
+                    val lastBell = schedule.bells.values.maxOfOrNull { it.second }
+                    if (d == today && lastBell != null && AppClock.time() >= lastBell) pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.nextSchoolDay(d.plusDays(1)) else d
                 }
-                item { ScheduleFooter(state.loaded) }
+            }
+            // Ostatnio oglądany dzień - przełączenie Dzień/Tydzień zostaje przy nim.
+            var anchor by rememberSaveable(target.encoded) { mutableLongStateOf(base.toEpochDay()) }
+            key(weekMode) {
+                val initial = if (weekMode) pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.pageForWeek(base, LocalDate.ofEpochDay(anchor))
+                    else pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.pageForDay(base, LocalDate.ofEpochDay(anchor))
+                val pager = rememberPagerState(initialPage = initial) { pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.PAGE_COUNT }
+                val scope = rememberCoroutineScope()
+                LaunchedEffect(pager.settledPage) {
+                    anchor = (if (weekMode) pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.mondayForPage(base, pager.settledPage).let { m ->
+                        LocalDate.ofEpochDay(anchor).let { a -> m.plusDays((a.dayOfWeek.value - 1L).coerceIn(0, 4)) } }
+                        else pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.dayForPage(base, pager.settledPage)).toEpochDay()
+                }
+                // Dzień / Tydzień i strzałki poprzedni / następny - jak w zakładce Plan.
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                        SegmentedButton(selected = !weekMode, onClick = { onWeekMode(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Dzień") }
+                        SegmentedButton(selected = weekMode, onClick = { onWeekMode(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Tydzień") }
+                    }
+                    IconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }) {
+                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = if (weekMode) "Poprzedni tydzień" else "Poprzedni dzień")
+                    }
+                    IconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }) {
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = if (weekMode) "Następny tydzień" else "Następny dzień")
+                    }
+                }
+                val home: () -> Unit = { scope.launch { pager.animateScrollToPage(
+                    if (weekMode) pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.pageForWeek(base, base) else pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.pageForDay(base, base)) } }
+                val edgePaging = pl.zse.bydgoszcz.elektron.presentation.timetable.rememberEdgePagingConnection(pager)
+                // Dni / tygodnie jako strony pionowe: po dojechaniu do końca listy dalsze przeciągnięcie przynosi następny
+                // dzień (na początku - poprzedni), tak samo jak w planie ucznia.
+                VerticalPager(state = pager, beyondViewportPageCount = 1, userScrollEnabled = false, key = { it },
+                    modifier = Modifier.fillMaxSize()) { page ->
+                    val pageModifier = Modifier.fillMaxSize().nestedScroll(edgePaging)
+                    if (weekMode) {
+                        val monday = pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.mondayForPage(base, page)
+                        ScheduleWeek(schedule, monday, focusDate = target.date, modifier = pageModifier, onHeading = home,
+                            onLesson = { number, d -> linkOf(schedule, d, number)?.let { onOpen(ScheduleTarget(it)) } })
+                    } else {
+                        val date = pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.dayForPage(base, page)
+                        ScheduleDay(loaded, date, focus = target.number?.takeIf { date == target.date }, teacherName = teacherName,
+                            onOpen = onOpen, onHeading = home, modifier = pageModifier)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
+private fun ScheduleDay(
+    loaded: pl.zse.bydgoszcz.elektron.data.repository.SchoolSchedulesRepository.Loaded, date: LocalDate, focus: Int?,
+    teacherName: (String) -> String?, onOpen: (ScheduleTarget) -> Unit, onHeading: () -> Unit, modifier: Modifier
+) {
+    val schedule = loaded.schedule
+    val day = date.dayOfWeek.value
+    val rows = remember(schedule, day) { schedule.rows(day) }
+    val now by rememberNow()
+    // Święto, przerwa, ferie: strona szkoły ma zwykły plan tygodnia - przygaszony, z powodem w nagłówku.
+    val dayOff = pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar.dayOff(date)
+        .takeIf { pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar.enabled }
+    val live = dayOff == null && date == now.toLocalDate()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Najbliższa lekcja (dla "Za X min"), gdy żadna nie trwa.
+    val nextNumber = if (!live) null else {
+        val time = now.toLocalTime()
+        val numbers = rows.filterIsInstance<SchoolSchedule.Row.Lessons>().map { it.number }
+        if (numbers.any { n -> schedule.bells[n]?.let { time >= it.first && time < it.second } == true }) null
+        else numbers.firstOrNull { n -> schedule.bells[n]?.let { time < it.first } == true }
+    }
+    // Otwarte z wolnych sal: przewiń do wyróżnionej lekcji.
+    LaunchedEffect(focus, rows) {
+        val index = rows.indexOfFirst { row -> focus != null && when (row) {
+            is SchoolSchedule.Row.Lessons -> row.number == focus
+            is SchoolSchedule.Row.Gap -> focus in row.from..row.to
+        } }
+        if (index >= 0) listState.scrollToItem(index + 1, scrollOffset = -40)
+    }
+    LazyColumn(modifier, state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item(key = "summary") {
+            val lessons = rows.filterIsInstance<SchoolSchedule.Row.Lessons>()
+            val summary = when {
+                dayOff != null -> "Dzień wolny · $dayOff"
+                lessons.isEmpty() -> "Brak lekcji w tym dniu."
+                else -> {
+                    val first = schedule.bells[lessons.first().number]?.first
+                    val last = schedule.bells[lessons.last().number]?.second
+                    lessonsCount(lessons.size) + (if (first != null && last != null) " · ${first.format(HM)}–${last.format(HM)}" else "")
+                }
+            }
+            DayHeading(dayTitle(date), summary, onHeading)
+        }
+        items(rows, key = { row -> when (row) {
+            is SchoolSchedule.Row.Lessons -> "l${row.number}"
+            is SchoolSchedule.Row.Gap -> "g${row.from}"
+        } }) { row ->
+          Box(if (dayOff != null) Modifier.graphicsLayer { alpha = 0.5f } else Modifier) {
+            when (row) {
+                is SchoolSchedule.Row.Gap -> GapRow(row, schedule, focused = focus != null && focus in row.from..row.to)
+                is SchoolSchedule.Row.Lessons -> {
+                    val bell = schedule.bells[row.number]
+                    val time = now.toLocalTime()
+                    val ongoing = live && bell != null && time >= bell.first && time < bell.second
+                    // "Za X min" jak w zakładce Plan: najbliższa lekcja, najwyżej 30 min przed nią.
+                    val badge = if (live && bell != null && row.number == nextNumber) {
+                        LessonClock.minutesCeil(time, bell.first).takeIf { it in 1..30 }?.let { "Za $it min" }
+                    } else null
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.lessons.forEach { lesson ->
+                            LessonRow(lesson, bell, if (ongoing) time else null, badge, focused = focus == row.number, kind = schedule.kind,
+                                teacherName = teacherName, onOpen = { onOpen(ScheduleTarget(it)) })
+                        }
+                    }
+                }
+            }
+          }
+        }
+        item(key = "footer") { ScheduleFooter(loaded) }
+    }
+}
+
+/** Nagłówek strony dnia / tygodnia: data i podsumowanie; dotknięcie wraca do dnia startowego (jak tytuł w zakładce Plan). */
+@Composable
+private fun DayHeading(title: String, summary: String?, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Wróć do dnia startowego", onClick = onClick)
+        .padding(start = 4.dp, top = 4.dp, bottom = 4.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/** "Środa • 02.12" - jak tytuł zakładki Plan. */
+private fun dayTitle(date: LocalDate): String =
+    date.dayOfWeek.getDisplayName(TextStyle.FULL, PL).replaceFirstChar { it.titlecase(PL) } + " • " + date.format(DM)
+
+private val DM: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM")
+
+/** Okienko w planie: lekcje bez zajęć między innymi lekcjami; wyróżnione, gdy to lekcja z wolnych sal. */
+@Composable
+private fun GapRow(gap: SchoolSchedule.Row.Gap, schedule: SchoolSchedule, focused: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val from = schedule.bells[gap.from]?.first
+    val to = schedule.bells[gap.to]?.second
+    val label = if (schedule.kind == SchoolSchedule.Kind.ROOM) "Sala wolna" else "Okienko"
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = if (focused) colors.secondaryContainer else Color.Transparent,
+        border = if (focused) null else BorderStroke(1.dp, colors.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (gap.from == gap.to) "${gap.from}" else "${gap.from}–${gap.to}", style = MaterialTheme.typography.titleSmall,
+                color = if (focused) colors.onSecondaryContainer else colors.onSurfaceVariant, modifier = Modifier.widthIn(min = 28.dp))
+            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (focused) FontWeight.SemiBold else null,
+                color = if (focused) colors.onSecondaryContainer else colors.onSurfaceVariant, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            if (from != null && to != null) Text("${from.format(HM)}–${to.format(HM)}", style = MaterialTheme.typography.bodyMedium,
+                color = if (focused) colors.onSecondaryContainer else colors.onSurfaceVariant)
+        }
+    }
+}
+
+/** Siatka tygodnia (ta sama co w zakładce Plan) z przedmiotem i oddziałem w kafelku; dotknięcie otwiera salę albo nauczyciela. */
+@Composable
+private fun ScheduleWeek(
+    schedule: SchoolSchedule, monday: LocalDate, focusDate: LocalDate?, modifier: Modifier, onHeading: () -> Unit,
+    onLesson: (number: Int, day: Int) -> Unit
+) {
+    val week = remember(schedule, monday) { weekColumns(schedule, monday) }
+    Column(modifier.padding(top = 4.dp)) {
+        Box(Modifier.padding(horizontal = 12.dp)) {
+            DayHeading("Tydzień ${monday.format(DM)}–${monday.plusDays(4).format(DM)}", null, onHeading)
+        }
+        pl.zse.bydgoszcz.elektron.presentation.timetable.WeekGrid(
+            week, Modifier.fillMaxSize(), notes = emptyMap(), onNote = {},
+            onLessonClick = { lesson -> onLesson(lesson.number, lesson.dayOfWeek.isoNumber) },
+            focusedDay = focusDate?.takeIf { it >= monday && it <= monday.plusDays(4) }, ownPlan = false
+        )
+    }
+}
+
+/** Plan nauczyciela / sali jako kolumny siatki tygodnia: lekcje w tym samym czasie - jedna lekcja z kilkoma grupami. */
+internal fun weekColumns(schedule: SchoolSchedule, monday: LocalDate): List<pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.DayColumn> =
+    (1..5).map { d ->
+        val date = monday.plusDays(d - 1L)
+        val lessons = schedule.day(d).groupBy { it.number }.mapNotNull { (number, same) ->
+            val bell = schedule.bells[number] ?: return@mapNotNull null
+            pl.zse.bydgoszcz.elektron.domain.model.Lesson(
+                id = "${schedule.id}|$d|$number", classId = schedule.id, className = "", date = date,
+                dayOfWeek = pl.zse.bydgoszcz.elektron.domain.model.DayOfWeek.fromIso(d)!!, number = number,
+                timeFrom = bell.first, timeTo = bell.second,
+                groups = same.map { l ->
+                    val tile = listOfNotNull(l.subject, l.classes.joinToString(", ").ifEmpty { null }).joinToString(" · ").ifEmpty { "Lekcja" }
+                    pl.zse.bydgoszcz.elektron.domain.model.LessonGroup(tile, l.teacher, null, null, l.room, null, null, null)
+                },
+                note = null, substitution = null
+            )
+        }.sortedBy { it.number }
+        pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.DayColumn(date, date.dayOfWeek, lessons)
+    }
+
+/** Plan, który otwiera dotknięcie lekcji: sala (w planie nauczyciela) albo nauczyciel (w planie sali). */
+private fun linkOf(schedule: SchoolSchedule, day: Int, number: Int): String? =
+    schedule.day(day).filter { it.number == number }.firstNotNullOfOrNull {
+        if (schedule.kind == SchoolSchedule.Kind.TEACHER) it.roomId else it.teacherId
+    }
+
+/**
+ * Lekcja w planie nauczyciela / sali - wygląd jak w zakładce Plan: karta, numer w kolorze akcentu, trwająca lekcja
+ * z obramowaniem, "zostało X min" i paskiem postępu ([now] - bieżąca godzina, gdy lekcja trwa), [badge] - "Za X min".
+ */
+@Composable
 private fun LessonRow(
-    lesson: ScheduleLesson, bell: Pair<LocalTime, LocalTime>?, ongoing: Boolean, kind: SchoolSchedule.Kind,
-    teacherName: (String) -> String?, onOpen: (String) -> Unit
+    lesson: ScheduleLesson, bell: Pair<LocalTime, LocalTime>?, now: LocalTime?, badge: String?, focused: Boolean,
+    kind: SchoolSchedule.Kind, teacherName: (String) -> String?, onOpen: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val large = LocalDensity.current.fontScale >= 1.5f
-    // Druga linia: oddziały i sala (plan nauczyciela) albo oddziały i nauczyciel (plan sali). Dotknięcie karty
-    // otwiera plan tej sali / tego nauczyciela.
+    val ongoing = now != null && bell != null
+    // Druga linia: oddziały i sala (plan nauczyciela) albo oddziały i nauczyciel (plan sali). Sala / nauczyciel z planem
+    // w kolorze akcentu - dotknięcie karty otwiera ten plan. Nauczyciel jak w Planie: inicjał sklejony z nazwiskiem.
     val linkId = if (kind == SchoolSchedule.Kind.TEACHER) lesson.roomId else lesson.teacherId
-    val linkText = if (kind == SchoolSchedule.Kind.TEACHER) lesson.room?.let(Rooms::label)
-        else lesson.teacher?.let { code -> lesson.teacherId?.let(teacherName)?.let { "$it ($code)" } ?: code }
+    val linkText = if (kind == SchoolSchedule.Kind.TEACHER) lesson.room?.let(::roomShort)
+        else lesson.teacher?.let { code -> lesson.teacherId?.let(teacherName)?.replace(INITIAL_SPACE, "$1\u00A0") ?: code }
     val open = linkId?.let { id -> Modifier.clickable(onClickLabel = if (kind == SchoolSchedule.Kind.TEACHER) "Pokaż plan sali" else "Pokaż plan nauczyciela") { onOpen(id) } } ?: Modifier
-    Surface(
+    Card(
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).then(open).semantics(mergeDescendants = true) {},
         shape = MaterialTheme.shapes.large,
-        color = if (ongoing) colors.primaryContainer else colors.surfaceContainerHighest,
-        contentColor = if (ongoing) colors.onPrimaryContainer else colors.onSurface,
-        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).then(open)
+        colors = CardDefaults.cardColors(containerColor = if (focused) colors.secondaryContainer else colors.surfaceContainerHighest),
+        border = if (ongoing) BorderStroke(2.dp, colors.primary) else null
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${lesson.number}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                color = if (ongoing) colors.onPrimaryContainer else colors.primary, modifier = Modifier.widthIn(min = 28.dp))
-            Column(Modifier.weight(1f)) {
-                Text(lesson.subject ?: "Lekcja", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                val subtle = if (ongoing) colors.onPrimaryContainer.copy(alpha = 0.8f) else colors.onSurfaceVariant
-                Text(listOfNotNull(lesson.classes.joinToString(", ").ifEmpty { null }, linkText).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium, color = subtle)
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${lesson.number}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                color = colors.primary, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.widthIn(min = 28.dp))
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                Text(lesson.subject ?: "Lekcja", style = MaterialTheme.typography.titleMedium, maxLines = if (large) 2 else 1,
+                    overflow = TextOverflow.Ellipsis)
+                val line = androidx.compose.ui.text.buildAnnotatedString {
+                    val classes = lesson.classes.joinToString(", ")
+                    if (classes.isNotEmpty()) append(classes)
+                    if (linkText != null) {
+                        if (classes.isNotEmpty()) append(" · ")
+                        withStyle(androidx.compose.ui.text.SpanStyle(color = if (linkId != null) colors.primary else colors.onSurfaceVariant)) { append(linkText) }
+                    }
+                }
+                if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    maxLines = if (large) 3 else 2, overflow = TextOverflow.Ellipsis)
+                badge?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = colors.primary,
+                    modifier = Modifier.padding(top = 2.dp)) }
                 // Duża czcionka: godziny pod treścią zamiast w kolumnie obok (jak w zakładce Plan).
-                if (large) bell?.let { Text(bellText(it), style = MaterialTheme.typography.bodyMedium, color = subtle) }
+                if (large) bell?.let { Times(it, now, Alignment.Start, Modifier.padding(top = 2.dp)) }
             }
-            if (!large) bell?.let {
-                Text(bellText(it), style = MaterialTheme.typography.bodyMedium,
-                    color = if (ongoing) colors.onPrimaryContainer else colors.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
-            }
+            if (!large) bell?.let { Times(it, now, Alignment.End, Modifier.widthIn(min = 52.dp).padding(start = 8.dp)) }
+        }
+        if (now != null && bell != null) {
+            LinearProgressIndicator(
+                progress = { LessonClock.progress(bell.first, bell.second, now) },
+                modifier = Modifier.fillMaxWidth().height(4.dp),
+                color = colors.primary, trackColor = colors.primary.copy(alpha = 0.15f),
+                drawStopIndicator = {}, gapSize = 0.dp
+            )
         }
     }
+}
+
+/** Godziny lekcji i - gdy trwa - "zostało X min" (jak w zakładce Plan). */
+@Composable
+private fun Times(bell: Pair<LocalTime, LocalTime>, now: LocalTime?, alignment: Alignment.Horizontal, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = alignment) {
+        Text(bellText(bell), style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (now != null) Text("zostało ${LessonClock.minutesCeil(now, bell.second)} min", style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+/** Inicjał imienia sklejony z nazwiskiem ("J.\u00A0Kowalska") - jak w zakładce Plan. */
+private val INITIAL_SPACE = Regex("^(\\p{Lu}\\.) ")
+
+/** Sala w planie nauczyciela: numer jako "s. 110", nazwy własne ("Hala2") bez dopisku. */
+private fun roomShort(room: String): String = if (room.firstOrNull()?.isDigit() == true) Rooms.label(room) else room
+
+/** "1 lekcja", "3 lekcje", "7 lekcji". */
+internal fun lessonsCount(n: Int): String = "$n " + when {
+    n == 1 -> "lekcja"
+    n % 10 in 2..4 && n % 100 !in 12..14 -> "lekcje"
+    else -> "lekcji"
 }
 
 @Composable
@@ -375,7 +637,7 @@ private fun fetched(millis: Long): String {
 // ---------------------------------------------------------------- Wolne sale
 
 @Composable
-private fun FreeRoomsTab(vm: SchoolPlansViewModel, onOpen: (String) -> Unit) {
+private fun FreeRoomsTab(vm: SchoolPlansViewModel, onOpen: (ScheduleTarget) -> Unit) {
     val state by vm.free.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadFree() }
     val today = AppClock.today()
@@ -388,8 +650,17 @@ private fun FreeRoomsTab(vm: SchoolPlansViewModel, onOpen: (String) -> Unit) {
             }
         }
         if (state.bells.isNotEmpty()) item(key = "numbers") {
-            ChipRow {
-                state.bells.forEach { (number, bell) ->
+            // Wybrana lekcja zawsze widoczna (domyślna bywa np. 7., poza ekranem).
+            val chips = androidx.compose.foundation.lazy.rememberLazyListState()
+            val numbers = state.bells.keys.toList()
+            LaunchedEffect(state.number, numbers) {
+                val index = numbers.indexOf(state.number)
+                if (index >= 0) chips.animateScrollToItem((index - 1).coerceAtLeast(0))
+            }
+            androidx.compose.foundation.lazy.LazyRow(state = chips, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(numbers, key = { it }) { number ->
+                    val bell = state.bells.getValue(number)
                     FilterChip(selected = number == state.number, onClick = { vm.selectNumber(number) },
                         label = { Text("$number · ${bell.first.format(HM)}") })
                 }
@@ -426,7 +697,9 @@ private fun FreeRoomsTab(vm: SchoolPlansViewModel, onOpen: (String) -> Unit) {
             items(result.free, key = { it.id }) { room ->
                 Box(Modifier.padding(horizontal = 12.dp, vertical = 3.dp)) {
                     PlanItemCard(lead = room.label, title = roomDescription(room.description),
-                        trailing = freeUntil(room, state.number, state.bells), onClickLabel = "Pokaż plan sali") { onOpen(room.id) }
+                        trailing = freeUntil(room, state.number, state.bells), onClickLabel = "Pokaż plan sali") {
+                        onOpen(ScheduleTarget(room.id, state.date, state.number))
+                    }
                 }
             }
             item(key = "footer") {
