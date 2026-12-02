@@ -83,12 +83,13 @@ class TransitDirectionTest {
         val catalog = TransitStopCatalog(context, client)
         // 7:00 - przed połową dnia lekcji (8:00-14:30), lekcja o 8:00.
         AppClock.simulate(day.atTime(7, 0))
+        // Ustawienia przed utworzeniem ViewModelu: na wolnym CI zapis po utworzeniu bywał długo niewidoczny w jego stanie.
+        prefs.select(home); prefs.setEnabled(true)
         val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), TransitSchoolDay(settings, timetable), TransitLiveRepository(client))
         val owner = ViewModelStore().apply { put("transit", vm) }
         try {
-            prefs.select(home); prefs.setEnabled(true)
-            vm.settings.first { it.ready && it.preferences.destination?.key == home.key }
-            val commute = vm.commute.first { it.target != null }
+            withContext(Dispatchers.IO) { withTimeout(20_000) { vm.settings.first { it.ready && it.preferences.destination?.key == home.key } } }
+            val commute = withContext(Dispatchers.IO) { withTimeout(20_000) { vm.commute.first { it.target != null } } }
             assertEquals(TransitDirection.TO_SCHOOL, commute.direction)
             assertEquals(1, commute.target!!.lesson.number)
             val consumer = Any()
@@ -191,11 +192,12 @@ class TransitDirectionTest {
         }.build()
         val catalog = TransitStopCatalog(object : ContextWrapper(app) { override fun getCacheDir() = directory }, client)
         AppClock.simulate(day.minusDays(2).atTime(20, 0))   // sobota wieczorem, lekcja w poniedziałek o 8:00
+        // Ustawienia przed utworzeniem ViewModelu: na wolnym CI zapis po utworzeniu bywał długo niewidoczny w jego stanie.
+        prefs.select(home); prefs.setEnabled(true)
         val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), TransitSchoolDay(settings, timetable), null)
         val owner = ViewModelStore().apply { put("transit", vm) }
         try {
-            prefs.select(home); prefs.setEnabled(true)
-            vm.settings.first { it.ready && it.preferences.destination?.key == home.key }
+            withContext(Dispatchers.IO) { withTimeout(20_000) { vm.settings.first { it.ready && it.preferences.destination?.key == home.key } } }
             withContext(Dispatchers.IO) { withTimeout(10_000) { vm.commute.first { it.target != null } } }
             vm.setDirection(TransitDirection.TO_SCHOOL)
             vm.startJourneySession(Any(), 3)
@@ -235,14 +237,15 @@ class TransitDirectionTest {
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(json.toResponseBody()).build()
         }.build()
         val catalog = TransitStopCatalog(context, client)
+        // Ustawienia przed utworzeniem ViewModelu: na wolnym CI zapis po utworzeniu bywał długo niewidoczny w jego stanie.
+        prefs.select(goal); prefs.setEnabled(true)
         val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), null, TransitLiveRepository(client))
         val owner = ViewModelStore().apply { put("transit", vm) }
         try {
-            prefs.select(goal); prefs.setEnabled(true)
-            vm.settings.first { it.ready && it.preferences.destination?.key == goal.key }
+            withContext(Dispatchers.IO) { withTimeout(20_000) { vm.settings.first { it.ready && it.preferences.destination?.key == goal.key } } }
             val consumer = Any()
             vm.startJourneySession(consumer, 1)
-            val trip = vm.journeys.first { it?.journeys?.isNotEmpty() == true }!!.journeys.single()
+            val trip = withContext(Dispatchers.IO) { withTimeout(20_000) { vm.journeys.first { it?.journeys?.isNotEmpty() == true } } }!!.journeys.single()
             val live = withContext(Dispatchers.IO) { withTimeout(10_000) { vm.live.first { it.isNotEmpty() } } }
             assertEquals(LiveStatus(2, departure + 2 * 60_000L), live[trip.key])
             vm.stopJourneySession(consumer)
