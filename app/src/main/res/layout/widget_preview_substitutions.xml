@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Podgląd widżetu "Zastępstwa" w pickerze launchera (Android 12+). Dane przykładowe. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="HardcodedText"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:padding="14dp"
     android:background="@drawable/widget_preview_bg">
