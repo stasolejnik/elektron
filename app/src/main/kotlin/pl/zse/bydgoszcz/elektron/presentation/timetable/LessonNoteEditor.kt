@@ -14,6 +14,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.zse.bydgoszcz.elektron.domain.model.*
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import java.time.format.DateTimeFormatter
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,8 +48,8 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
                 supportingText = { Text("${text.length}/${LessonNote.MAX_LENGTH}") })
             error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error)
-                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-                TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)) }) { Text("Kopiuj szkic") }
+                val clipboard = LocalClipboardManager.current
+                TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { Text("Kopiuj szkic") }
             }
             if (!LessonNote.canEdit(lesson, AppClock.now())) Text("Lekcja już się rozpoczęła. Zapis zmieni tekst notatki, ale nie wyśle przypomnienia o tej lekcji.", style = MaterialTheme.typography.bodySmall)
             Text("Przypomnienia o notatkach włączysz w Ustawieniach → Powiadomienia.",
@@ -99,16 +102,16 @@ internal fun rememberNoteSheetConfirmation(dirty: Boolean, saving: Boolean, onDi
 @Composable
 internal fun RestoredNoteDraft(viewModel: LessonNotesViewModel) {
     val text by viewModel.editorText.collectAsStateWithLifecycle()
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val clipboard = LocalClipboardManager.current
     var discard by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = { discard = true }, sheetState = rememberNoteSheetState(true, false) { discard = true }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Zachowany szkic notatki", style = MaterialTheme.typography.headlineSmall)
             Text("Nie udało się odnaleźć lekcji. Skopiuj treść, zanim odrzucisz szkic.")
-            androidx.compose.foundation.text.selection.SelectionContainer { Text(text) }
+            SelectionContainer { Text(text) }
             Row {
-                TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)) }) { Text("Kopiuj szkic") }
+                TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { Text("Kopiuj szkic") }
                 TextButton(onClick = { discard = true }) { Text("Odrzuć szkic") }
             }
         }

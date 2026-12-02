@@ -12,6 +12,10 @@ import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import pl.zse.bydgoszcz.elektron.domain.model.LessonClock
+import pl.zse.bydgoszcz.elektron.domain.model.SubjectStyle
+import pl.zse.bydgoszcz.elektron.domain.model.Substitution
+import pl.zse.bydgoszcz.elektron.domain.model.WidgetLook
 
 /** Stan widżetów (i kafelka) w konkretnych chwilach tygodnia — bez zależności od zegara. */
 class WidgetStateTest {
@@ -98,7 +102,7 @@ class WidgetStateTest {
     fun substitutionShowsTeacherRoomAndNotes() {
         // Zgłoszenie beta testera: przy zastępstwie na pierwszym planie nauczyciel, nie sala,
         // a uwagi ze strony ("za ostatnią lekcję") mają być widoczne.
-        val sub = pl.zse.bydgoszcz.elektron.domain.model.Substitution(
+        val sub = Substitution(
             "s", friday, 3, "1D", null, "211", "M. Zelek", "za ostatnią lekcję", "J.Siepniewska-Stańczyk")
         val lessons = listOf(lesson(friday, 3, "09:50", "10:35").copy(substitution = sub))
         val st = WidgetDataLoader.buildState(lessons, LocalDateTime.of(friday, LocalTime.of(9, 0))) as WidgetState.Ready
@@ -111,7 +115,7 @@ class WidgetStateTest {
     fun customSubjectNameIsUsed() {
         // Własna nazwa z Ustawień -> Przedmioty trafia też do widżetów (dla każdej grupy przedmiotu).
         val lessons = listOf(lesson(friday, 3, "09:50", "10:35", subject = "wf-j1"))
-        val styles = mapOf("wf" to pl.zse.bydgoszcz.elektron.domain.model.SubjectStyle(name = "WF"))
+        val styles = mapOf("wf" to SubjectStyle(name = "WF"))
         val st = WidgetDataLoader.buildState(lessons, LocalDateTime.of(friday, LocalTime.of(9, 0)), styles) as WidgetState.Ready
         assertEquals("WF", st.focus.title)
     }
@@ -119,7 +123,7 @@ class WidgetStateTest {
     @Test
     fun widgetLookHidesTeacherAndRoom() {
         val lessons = listOf(lesson(friday, 3, "09:50", "10:35"))
-        val look = pl.zse.bydgoszcz.elektron.domain.model.WidgetLook(showTeacher = false, showRoom = false)
+        val look = WidgetLook(showTeacher = false, showRoom = false)
         val st = WidgetDataLoader.buildState(lessons, LocalDateTime.of(friday, LocalTime.of(9, 0)), emptyMap(), look) as WidgetState.Ready
         assertEquals(null, st.focus.detail)
         assertEquals(null, st.focus.room)
@@ -129,7 +133,7 @@ class WidgetStateTest {
     fun customSubjectColorReachesWidget() {
         // Kolor z Ustawień -> Przedmioty trafia do widżetów; zastępstwo zostaje w kolorze zastępstw.
         val lessons = listOf(lesson(friday, 3, "09:50", "10:35", subject = "wf-j1"))
-        val styles = mapOf("wf" to pl.zse.bydgoszcz.elektron.domain.model.SubjectStyle(color = 0xFF7CB342))
+        val styles = mapOf("wf" to SubjectStyle(color = 0xFF7CB342))
         val st = WidgetDataLoader.buildState(lessons, LocalDateTime.of(friday, LocalTime.of(9, 0)), styles) as WidgetState.Ready
         assertEquals(0xFF7CB342, st.focus.color)
         assertEquals(null, (WidgetDataLoader.buildState(listOf(lesson(friday, 3, "09:50", "10:35")),
@@ -220,7 +224,7 @@ class WidgetStateTest {
 
     @Test
     fun freedLessonsAreNotCurrentOrNext() {
-        fun freed(date: LocalDate, n: Int, info: String) = pl.zse.bydgoszcz.elektron.domain.model.Substitution(
+        fun freed(date: LocalDate, n: Int, info: String) = Substitution(
             "f$n", date, n, "1D", null, info, null, null, "J.Nauczyciel")
         // Rano: klasa przychodzi później - odliczanie do 2. lekcji, a nie do zwolnionej 1.
         val morning = listOf(
@@ -243,17 +247,17 @@ class WidgetStateTest {
     @Test
     fun widgetFollowsLessonClockEveryMinute() {
         // Ta sama reguła co strona główna: trwająca / przerwa / odliczanie liczone identycznie.
-        val freedSub = pl.zse.bydgoszcz.elektron.domain.model.Substitution("f", friday, 4, "1D", null, "Uczniowie zwolnieni do domu", null, null, "X")
+        val freedSub = Substitution("f", friday, 4, "1D", null, "Uczniowie zwolnieni do domu", null, null, "X")
         val day = listOf(lesson(friday, 1, "08:00", "08:45"), lesson(friday, 3, "09:50", "10:35"),
             lesson(friday, 4, "10:45", "11:30").copy(substitution = freedSub), lesson(friday, 5, "11:40", "12:25"))
         var t = LocalDateTime.of(friday, LocalTime.of(7, 0))
         while (t.toLocalTime() < LocalTime.of(12, 25)) {
             val st = WidgetDataLoader.buildState(day, t) as WidgetState.Ready
             val text = widgetTimeStatus(st, t.toLocalTime())
-            val expected = when (val c = pl.zse.bydgoszcz.elektron.domain.model.LessonClock.status(day, t)) {
-                is pl.zse.bydgoszcz.elektron.domain.model.LessonClock.During -> "Zostało ${c.minutesLeft} min"
-                is pl.zse.bydgoszcz.elektron.domain.model.LessonClock.Break -> "Lekcja za ${c.minutesUntil} min"
-                is pl.zse.bydgoszcz.elektron.domain.model.LessonClock.Before -> c.minutesUntil?.let { "Za $it min" }
+            val expected = when (val c = LessonClock.status(day, t)) {
+                is LessonClock.During -> "Zostało ${c.minutesLeft} min"
+                is LessonClock.Break -> "Lekcja za ${c.minutesUntil} min"
+                is LessonClock.Before -> c.minutesUntil?.let { "Za $it min" }
                 else -> null
             }
             assertEquals("o $t", expected, text)
@@ -276,7 +280,7 @@ class WidgetStateTest {
 
     @Test
     fun followingLessonSkipsFreedLessons() {
-        val freedSub = pl.zse.bydgoszcz.elektron.domain.model.Substitution("f", friday, 4, "1D", null, "Uczniowie zwolnieni do domu", null, null, "X")
+        val freedSub = Substitution("f", friday, 4, "1D", null, "Uczniowie zwolnieni do domu", null, null, "X")
         val day = listOf(lesson(friday, 3, "09:50", "10:35"),
             lesson(friday, 4, "10:45", "11:30").copy(substitution = freedSub), lesson(friday, 5, "11:40", "12:25", "fiz"))
         val st = WidgetDataLoader.buildState(day, LocalDateTime.of(friday, LocalTime.of(10, 0))) as WidgetState.Ready

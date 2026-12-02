@@ -36,6 +36,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.SubjectStyle
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -69,7 +70,7 @@ internal fun CalendarExportSheet(
         val short = data.className?.let(ClassNames::shortName)?.takeIf { it.isNotBlank() }
         val name = "Plan lekcji" + (short?.let { " $it" } ?: "")
         val content = withContext(Dispatchers.Default) {
-            CalendarExport.ics(events, name, java.time.Instant.ofEpochMilli(AppClock.millis()), reminder)
+            CalendarExport.ics(events, name, Instant.ofEpochMilli(AppClock.millis()), reminder)
         }
         val fileName = "plan-lekcji" + (short?.filter { it.isLetterOrDigit() }?.let { "-$it" } ?: "") + ".ics"
         return fileName to content

@@ -14,6 +14,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import pl.zse.bydgoszcz.elektron.domain.model.TransitDestination
 import java.io.File
+import pl.zse.bydgoszcz.elektron.domain.model.MoreMenu
+import pl.zse.bydgoszcz.elektron.domain.model.NavigationOrder
+import pl.zse.bydgoszcz.elektron.domain.model.TransitStops
+import androidx.datastore.preferences.core.booleanPreferencesKey
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -46,8 +50,8 @@ class TransitTest {
         ]}""")
         assertEquals(listOf("Przyłęki - Cicha", "Rondo Fordońskie"), stops.map { it.name })
         assertEquals(setOf("23", "92", "212"), stops.first { it.name == "Rondo Fordońskie" }.stopIds.toSet())
-        assertEquals(pl.zse.bydgoszcz.elektron.domain.model.TransitStops.nameKey("Rondo Fordońskie #2"),
-            pl.zse.bydgoszcz.elektron.domain.model.TransitStops.nameKey("rondo  Fordonskie"))
+        assertEquals(TransitStops.nameKey("Rondo Fordońskie #2"),
+            TransitStops.nameKey("rondo  Fordonskie"))
     }
     @Test fun emptyOrMalformedCatalogIsAnError() {
         for (json in listOf("[]", "{}", "{\"stops\":[]}", "{\"stops\":[{\"id\":\"1\"}]}")) {
@@ -66,7 +70,7 @@ class TransitTest {
             assertFalse(repo.preferences.first().showOnDashboard)
             assertNull(repo.preferences.first().destination)
             // Missing enablement remains disabled even with old experimental preferences.
-            store.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("enabled")] = false }
+            store.edit { it[booleanPreferencesKey("enabled")] = false }
             assertFalse(repo.preferences.first().visible)
             repo.setEnabled(false)
             assertFalse(repo.preferences.first().visible)
@@ -156,7 +160,7 @@ class TransitTest {
             repo.setShowOnDashboard(true)
             val saved = repo.preferences.first()
             assertEquals(listOf("settings", "dashboard", "announcements", "timetable"), saved.navigationOrder.filter { it !in setOf("substitutions", "transit") })
-            assertEquals(pl.zse.bydgoszcz.elektron.domain.model.NavigationOrder.DEFAULT.toSet(), saved.navigationOrder.toSet())
+            assertEquals(NavigationOrder.DEFAULT.toSet(), saved.navigationOrder.toSet())
             scope.cancel(); scope.coroutineContext[Job]!!.join()
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             repo = TransitPreferencesRepository(PreferenceDataStoreFactory.create(scope = scope, produceFile = { file }))
@@ -172,7 +176,7 @@ class TransitTest {
         val file = File(context.cacheDir, "transit-more-${System.nanoTime()}.preferences_pb")
         var scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         var repo = TransitPreferencesRepository(PreferenceDataStoreFactory.create(scope = scope, produceFile = { file }))
-        val more = pl.zse.bydgoszcz.elektron.domain.model.MoreMenu.ROUTE
+        val more = MoreMenu.ROUTE
         try {
             repo.setMoreEnabled(true)
             var prefs = repo.preferences.first()
@@ -185,7 +189,7 @@ class TransitTest {
             repo = TransitPreferencesRepository(PreferenceDataStoreFactory.create(scope = scope, produceFile = { file }))
             prefs = repo.preferences.first()
             assertEquals(listOf("dashboard", "substitutions", "settings", more),
-                pl.zse.bydgoszcz.elektron.domain.model.MoreMenu.bar(prefs.navigationSlots, prefs.moreContent) { true })
+                MoreMenu.bar(prefs.navigationSlots, prefs.moreContent) { true })
             assertEquals(listOf("timetable", "transit", "announcements"), prefs.moreContent)
             repo.setMoreEnabled(false)
             prefs = repo.preferences.first()
@@ -209,7 +213,7 @@ class TransitTest {
             assertTrue(prefs.showOnDashboard)
             assertTrue(prefs.moreEnabled)
             assertEquals(listOf("transit", "announcements", "settings"), prefs.moreContent)
-            assertEquals(pl.zse.bydgoszcz.elektron.domain.model.MoreMenu.ROUTE, prefs.navigationSlots.last())
+            assertEquals(MoreMenu.ROUTE, prefs.navigationSlots.last())
             // Powtórzenie (przerwany pierwszy start) niczego nie zmienia.
             repo.applyNewInstallDefaults()
             assertEquals(prefs, repo.preferences.first())

@@ -18,6 +18,10 @@ import org.robolectric.annotation.Config
 import pl.zse.bydgoszcz.elektron.domain.model.*
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
+import java.io.IOException
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
+import okio.Buffer
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -30,7 +34,7 @@ class TransitJourneyRepositoryTest {
         val plans = AtomicInteger()
         val walks = AtomicInteger()
         val target = TransitDestination("Rondo Jagiellonów", listOf("26"), 53.1236, 18.007)
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
             val json = if (request.url.encodedPath.endsWith("/stops")) {
                 catalogs.incrementAndGet()
@@ -43,7 +47,7 @@ class TransitJourneyRepositoryTest {
                 plans.incrementAndGet()
                 assertEquals("POST", request.method)
                 assertEquals("/v2/app/cities/bydgoszcz/journeys", request.url.encodedPath)
-                val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                val buffer = Buffer(); request.body!!.writeTo(buffer)
                 val body = JSONObject(buffer.readUtf8())
                 assertEquals(24, body.getJSONObject("from").getInt("stopId"))
                 assertFalse(body.getJSONObject("from").has("lat"))
@@ -86,13 +90,13 @@ class TransitJourneyRepositoryTest {
         val target = TransitDestination("Cel", listOf("26"), 53.1236, 18.007)
         val origin = TransitDestination("Start", listOf("24"), 53.12194, 18.02764)
         val cursor = System.currentTimeMillis() + 900_000L
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
             val json = when {
                 request.url.encodedPath.endsWith("/stops") -> """{"stops":[{"id":24,"name":"Start","lat":53.12194,"lon":18.02764}]}"""
                 request.url.host == "routing.openstreetmap.de" -> """{"code":"Ok","sources":[{"distance":0}],"destinations":[{"distance":0}],"durations":[[192]],"distances":[[240.2]]}"""
                 else -> {
-                    val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                    val buffer = Buffer(); request.body!!.writeTo(buffer)
                     val body = JSONObject(buffer.readUtf8())
                     assertEquals(24, body.getJSONObject("from").getInt("stopId"))
                     assertEquals(cursor, body.getLong("whenMs"))
@@ -116,13 +120,13 @@ class TransitJourneyRepositoryTest {
         val target = TransitDestination("Cel", listOf("27"), 53.12, 18.007)
         val origin = TransitDestination("Wybrany", listOf("24", "25"), 53.123, 18.027)
         val now = System.currentTimeMillis()
-        val requested = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val requested = Collections.synchronizedSet(mutableSetOf<Int>())
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
             val json = if (request.url.encodedPath.endsWith("/stops")) {
                 """{"stops":[{"id":24,"name":"Wybrany","lat":53.123,"lon":18.027},{"id":25,"name":"Wybrany","lat":53.1231,"lon":18.0271},{"id":26,"name":"Inny","lat":53.1232,"lon":18.0272}]}"""
             } else {
-                val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                val buffer = Buffer(); request.body!!.writeTo(buffer)
                 val body = JSONObject(buffer.readUtf8())
                 val from = body.getJSONObject("from").getInt("stopId")
                 requested += from
@@ -147,13 +151,13 @@ class TransitJourneyRepositoryTest {
         val target = TransitDestination("Cel", listOf("27"), 53.12, 18.007)
         val origin = TransitDestination("Start", listOf("24", "25"), 53.123, 18.027)
         val now = System.currentTimeMillis()
-        val counts = java.util.concurrent.ConcurrentHashMap<Int, AtomicInteger>()
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val counts = ConcurrentHashMap<Int, AtomicInteger>()
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
             val json = if (request.url.encodedPath.endsWith("/stops")) {
                 """{"stops":[{"id":24,"name":"Start","lat":53.123,"lon":18.027},{"id":25,"name":"Start","lat":53.1231,"lon":18.0271}]}"""
             } else {
-                val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                val buffer = Buffer(); request.body!!.writeTo(buffer)
                 val body = JSONObject(buffer.readUtf8())
                 val id = body.getJSONObject("from").getInt("stopId")
                 val call = counts.computeIfAbsent(id) { AtomicInteger() }.incrementAndGet()
@@ -197,14 +201,14 @@ class TransitJourneyRepositoryTest {
         val origin = TransitDestination("Start", listOf("24", "25"), 53.123, 18.027)
         val now = System.currentTimeMillis()
         val plans = AtomicInteger()
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
             var code = 200
             val json = if (request.url.encodedPath.endsWith("/stops")) {
                 """{"stops":[{"id":24,"name":"Start","lat":53.123,"lon":18.027},{"id":25,"name":"Start","lat":53.1231,"lon":18.0271}]}"""
             } else {
                 plans.incrementAndGet()
-                val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                val buffer = Buffer(); request.body!!.writeTo(buffer)
                 val id = JSONObject(buffer.readUtf8()).getJSONObject("from").getInt("stopId")
                 if (allFail || id == 25) {
                     if (!malformed) code = 503
@@ -218,7 +222,7 @@ class TransitJourneyRepositoryTest {
         try {
             val outcome = runCatching { TransitJourneyRepository(client, TransitStopCatalog(context, client)).find(target, origin) }
             assertEquals(2, plans.get())
-            if (allFail) assertTrue(outcome.exceptionOrNull() is java.io.IOException)
+            if (allFail) assertTrue(outcome.exceptionOrNull() is IOException)
             else {
                 val result = outcome.getOrThrow()
                 assertTrue(result.partialFailure)

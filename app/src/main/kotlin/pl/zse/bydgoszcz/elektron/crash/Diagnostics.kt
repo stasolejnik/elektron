@@ -13,6 +13,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler
 
 /** Dane techniczne do raportów: logi własnego procesu i nagłówek z wersją/telefonem. */
 object Diagnostics {
@@ -44,7 +45,8 @@ object Diagnostics {
         "SyncCoordinator", "SyncWorker", "LiveLesson", "LessonClock", "TimetableRepositoryImpl", "WidgetUpdater", "ZastepstwaParser",
         "ZseRssAnnouncementsSource", "ZseSubstitutionsSource", "ZseTimetableSource",
         "AppIcons", "AppShortcuts", "ElektronApp", "LessonNotes", "LessonReminder", "NoteReminders",
-        "SettingsRepository", "SystemEvents", "TimetableMapper", "WidgetData", "WidgetSession"
+        "SettingsRepository", "SystemEvents", "TimetableMapper", "WidgetData", "WidgetSession",
+        "SchoolPlans", "SchoolSchedules"
         // Bez logów Odjazdów (Transit*): zawierają przystanki, a cel podróży bywa adresem domowym.
     )
 
@@ -75,14 +77,14 @@ object Diagnostics {
             "Bez oszczędzania baterii" to yes(power?.isIgnoringBatteryOptimizations(context.packageName) == true),
             "Dokładne alarmy" to (if (Build.VERSION.SDK_INT >= 31) yes(alarms?.canScheduleExactAlarms() == true) else "tak"),
             "Sieć" to network
-        ) + liveUpdates(context)
+        ) + liveUpdates(context) + pl.zse.bydgoszcz.elektron.widget.WidgetDiagnostics.report(context)
     }.getOrDefault(emptyList<Pair<String, String>>())
 
     /** Android 16+: odliczanie powiadomienia na żywo na pasku stanu (Live Updates) - zgoda i stan teraz. */
     private fun liveUpdates(context: Context): List<Pair<String, String>> {
-        val allowed = pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.canPostPromoted(context)
+        val allowed = LiveLessonScheduler.canPostPromoted(context)
             ?: return listOf("Live Updates" to "Android starszy niż 16")
-        val promoted = pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.isPromoted(context)
+        val promoted = LiveLessonScheduler.isPromoted(context)
         return listOf("Live Updates" to (if (allowed) "tak" else "wyłączone w systemie") + when (promoted) {
             null -> ", powiadomienie na żywo nie jest teraz pokazane"
             true -> ", powiadomienie na żywo promowane"

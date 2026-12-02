@@ -13,6 +13,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
+import androidx.work.workDataOf
 
 @Singleton
 class SyncScheduler @Inject constructor(
@@ -20,7 +22,7 @@ class SyncScheduler @Inject constructor(
 ) {
     fun syncSubstitutionsNow() {
         val req = OneTimeWorkRequestBuilder<SyncWorker>()
-            .setInputData(androidx.work.workDataOf("source" to pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome.SUBSTITUTIONS))
+            .setInputData(workDataOf("source" to SyncOutcome.SUBSTITUTIONS))
             .setConstraints(networkConstraints())
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
@@ -32,7 +34,7 @@ class SyncScheduler @Inject constructor(
         // backendu wysyłającego push). UPDATE zamiast KEEP, żeby ta zmiana z 30 na 15 min
         // faktycznie dotarła też do osób, które już mają zaplanowaną starą, 30-minutową pracę.
         val req = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
-            .setInputData(androidx.work.workDataOf("background" to true))
+            .setInputData(workDataOf("background" to true))
             .setConstraints(networkConstraints())
             .setInitialDelay(1, TimeUnit.MINUTES)
             .build()

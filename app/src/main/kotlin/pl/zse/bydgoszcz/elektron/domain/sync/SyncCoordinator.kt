@@ -46,6 +46,15 @@ import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.data.local.SyncStateEntity
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotices
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionNotice
+import pl.zse.bydgoszcz.elektron.domain.model.SyncErrors
+import java.io.IOException
+import java.time.DayOfWeek
+import java.time.LocalTime
 
 /**
  * Co pobrać: źródła (klucze z SyncOutcome) i od jakiej daty plan (tydzień oglądany w Planie).
@@ -94,7 +103,7 @@ class SyncCoordinator @Inject constructor(
     private val flights = mutableListOf<Flight>()
     private val running = MutableStateFlow(0)
     /** Zegar do reguły nocnej synchronizacji w tle (testy podają stałą godzinę). */
-    internal var localTime: () -> java.time.LocalTime = { java.time.LocalTime.now() }
+    internal var localTime: () -> LocalTime = { LocalTime.now() }
     /** Data do reguły dni bez lekcji (testy podają stały dzień lekcyjny). */
     internal var localDate: () -> LocalDate = { LocalDate.now() }
     val operationError = MutableStateFlow<String?>(null)
@@ -200,9 +209,9 @@ class SyncCoordinator @Inject constructor(
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) {
                     Log.w(TAG, "Nie udało się zakończyć synchronizacji", e)
-                    val message = pl.zse.bydgoszcz.elektron.domain.model.SyncErrors.userMessage(e)
+                    val message = SyncErrors.userMessage(e)
                     if (pinned) operationError.value = "Nie udało się zapisać zmiany lub odczytać danych. Spróbuj ponownie."
-                    pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable {
+                    runCatchingCancellable {
                         notificationsRepo.setLastSyncError(message)
                     }
                     SyncOutcome(failures = (request?.sources ?: SyncRequest.ALL_SOURCES).associateWith { e })
@@ -288,7 +297,7 @@ class SyncCoordinator @Inject constructor(
             val neverLoaded = source != SyncOutcome.SIDEBAR && source !in loaded && !(announcements && last?.status == "error")
             // Nowy układ strony szkoły nie zniknie do aktualizacji aplikacji: w tle najwyżej co godzinę (dawniej każdy
             // telefon pobierał ją co 15 min, także w nocy, aż do nowej wersji - w F-Droid nawet kilka dni).
-            val pageChanged = last?.status == "error" && pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException.isPageChanged(last.message)
+            val pageChanged = last?.status == "error" && SchoolPageChangedException.isPageChanged(last.message)
             when {
                 !request.background || neverLoaded || (request.onOpen && source == SyncOutcome.SUBSTITUTIONS) -> true
                 pageChanged -> now - last!!.lastSyncEpochSeconds !in 0 until BackgroundSyncPolicy.PAGE_CHANGED_INTERVAL
@@ -363,25 +372,25 @@ class SyncCoordinator @Inject constructor(
                 outcome.failures[SyncOutcome.SUBSTITUTIONS] is IncompleteSchoolDataException
             val written = if (subsWritten) outcome.succeeded + SyncOutcome.SUBSTITUTIONS else outcome.succeeded
             if (SyncOutcome.TIMETABLE in outcome.succeeded && classId != null) {
-                pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable { dropStaleGroupChoices(classId) }
+                runCatchingCancellable { dropStaleGroupChoices(classId) }
                     .onFailure { Log.w(TAG, "Nie udało się sprawdzić wyborów grup", it) }
             }
             for (source in outcome.succeeded) {
-                db.syncStateDao().upsert(pl.zse.bydgoszcz.elektron.data.local.SyncStateEntity(
+                db.syncStateDao().upsert(SyncStateEntity(
                     sourceKey(source), now, "ok", null))
-                db.syncStateDao().upsert(pl.zse.bydgoszcz.elektron.data.local.SyncStateEntity(
+                db.syncStateDao().upsert(SyncStateEntity(
                     "${sourceKey(source)}_success", now, "ok", null))
             }
             if (subsWritten && SyncOutcome.SUBSTITUTIONS !in outcome.succeeded) {
-                db.syncStateDao().upsert(pl.zse.bydgoszcz.elektron.data.local.SyncStateEntity(
+                db.syncStateDao().upsert(SyncStateEntity(
                     "${sourceKey(SyncOutcome.SUBSTITUTIONS)}_success", now, "ok", null))
             }
             for (source in outcome.failures.keys) {
                 val previous = db.syncStateDao().get(sourceKey(source))
                 if (previous?.status == "ok" && db.syncStateDao().get("${sourceKey(source)}_success") == null)
                     db.syncStateDao().upsert(previous.copy(key = "${sourceKey(source)}_success"))
-                db.syncStateDao().upsert(pl.zse.bydgoszcz.elektron.data.local.SyncStateEntity(
-                    sourceKey(source), now, "error", SyncOutcome.errorMessage(mapOf(source to outcome.failures.getValue(source))) ?: pl.zse.bydgoszcz.elektron.domain.model.SyncErrors.userMessage(outcome.failures.getValue(source))))
+                db.syncStateDao().upsert(SyncStateEntity(
+                    sourceKey(source), now, "error", SyncOutcome.errorMessage(mapOf(source to outcome.failures.getValue(source))) ?: SyncErrors.userMessage(outcome.failures.getValue(source))))
             }
             for (key in listOf(SyncOutcome.TIMETABLE, SyncOutcome.SUBSTITUTIONS, SyncOutcome.ANNOUNCEMENTS)) {
                 if (key in written) notificationsRepo.markLoaded(key)
@@ -391,7 +400,7 @@ class SyncCoordinator @Inject constructor(
             if (SyncOutcome.TIMETABLE in sources || SyncOutcome.SUBSTITUTIONS in sources) {
                 val unresolved = listOf(SyncOutcome.TIMETABLE, SyncOutcome.SUBSTITUTIONS).mapNotNull { source ->
                     db.syncStateDao().get(sourceKey(source))?.takeIf { it.status == "error" }?.let { saved ->
-                        saved.message ?: SyncOutcome.errorMessage(mapOf(source to java.io.IOException("Poprzednia próba nie powiodła się.")))
+                        saved.message ?: SyncOutcome.errorMessage(mapOf(source to IOException("Poprzednia próba nie powiodła się.")))
                     }
                 }.distinct()
                 // Plan i zastępstwa nie udały się teraz oba - jedno zdanie ("planu i zastępstw") zamiast dwóch
@@ -412,11 +421,11 @@ class SyncCoordinator @Inject constructor(
         } finally {
             withContext(NonCancellable) {
                 // Przypomnienia: czekamy na ustawienie alarmu (proces workera może zaraz zniknąć).
-                pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable { reminders.reschedule() }
+                runCatchingCancellable { reminders.reschedule() }
                     .onFailure { Log.w(TAG, "Nie udało się przeliczyć przypomnień", it) }
                 // Przebieg bez pobierania (nic nie było do sprawdzenia, np. w nocy) nie zmienia
                 // danych - widżety mają własny harmonogram, więc nie przerysowujemy ich co 15 min.
-                if (sources.isNotEmpty()) pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable { widgetUpdater.updateNow() }
+                if (sources.isNotEmpty()) runCatchingCancellable { widgetUpdater.updateNow() }
                     .onFailure { Log.w(TAG, "Nie udało się odświeżyć widżetów", it) }
             }
         }
@@ -424,7 +433,7 @@ class SyncCoordinator @Inject constructor(
 
     /** Wybór grupy, której nie ma już w nowym planie, wraca do "wszystkie grupy" (patrz [LessonGroups.staleSelections]). */
     private suspend fun dropStaleGroupChoices(classId: String) {
-        val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY)
+        val monday = LocalDate.now().with(DayOfWeek.MONDAY)
         val lessons = timetableRepo.getLessonsOnce(classId, monday, monday.plusWeeks(5))
         if (lessons.isEmpty()) return
         for (subject in LessonGroups.staleSelections(lessons, settings.groupSelections(classId).first())) {
@@ -440,7 +449,7 @@ class SyncCoordinator @Inject constructor(
      * po zmianie klasy ([allowed] = false) tylko zapisują stan.
      */
     private suspend fun notifyNew(classId: String?, allowed: Boolean, substitutionsLoaded: Boolean,
-        noticesBefore: Map<LocalDate, pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice>? = null) {
+        noticesBefore: Map<LocalDate, SchoolNotice>? = null) {
         // Blokada dzielona z pushami ogłoszeń FCM (ElektronFirebaseMessagingService) - bez duplikatów.
         notificationsRepo.withNotifyLock {
             // Wysyłka i zapis "widzianych" jako jeden krok: anulowanie pomiędzy (limit czasu pusha,
@@ -456,12 +465,12 @@ class SyncCoordinator @Inject constructor(
                     // Nowe zastępstwa i te, w których szkoła zmieniła same uwagi (np. "za ostatnią lekcję") -
                     // poprawka zastępuje poprzednie powiadomienie tej lekcji (ten sam znacznik).
                     val fresh = currentSubs.filter { it.id !in seenSubs } +
-                        pl.zse.bydgoszcz.elektron.domain.model.SubstitutionNotice.changedNotes(currentSubs, seenSubs, seenFingerprints)
+                        SubstitutionNotice.changedNotes(currentSubs, seenSubs, seenFingerprints)
                     if (classId != null) substitutionNotifier.notifyFresh(fresh)
                     if (noticesBefore != null && classId != null && settings.notifyNotices.first()) runCatchingCancellable {
                         val today = LocalDate.now()
                         val after = substitutionsRepo.observeNotices(today).first()
-                        pl.zse.bydgoszcz.elektron.domain.model.SchoolNotices.toNotify(noticesBefore, after, today)
+                        SchoolNotices.toNotify(noticesBefore, after, today)
                             .forEach { (day, notice) -> sink.postSchoolNotice(day, notice) }
                     }.onFailure { Log.w(TAG, "Nie udało się powiadomić o informacji szkoły", it) }
                     val freshAnns = currentAnns.filter { it.id !in seenAnns }
@@ -471,7 +480,7 @@ class SyncCoordinator @Inject constructor(
                 }
                 notificationsRepo.setSeenSubstitutionIds(currentSubs.map { it.id }.toSet())
                 notificationsRepo.setSeenSubstitutionFingerprints(
-                    currentSubs.map(pl.zse.bydgoszcz.elektron.domain.model.SubstitutionNotice::fingerprint).toSet())
+                    currentSubs.map(SubstitutionNotice::fingerprint).toSet())
                 notificationsRepo.setSeenAnnouncementIds(currentAnns.map { it.id }.toSet())
                 // Punkt odniesienia gotowy dopiero, gdy zastępstwa naprawdę się pobrały - inaczej
                 // następna udana synchronizacja powiadomiłaby o wszystkich zastępstwach naraz.

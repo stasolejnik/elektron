@@ -32,6 +32,12 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.domain.util.LogOnChange
+import pl.zse.bydgoszcz.elektron.widget.lessonIntent
+import android.app.Notification
+import android.provider.Settings
+import java.time.Duration
+import java.time.LocalDate
 
 /**
  * Powiadomienie na żywo (treść: [LiveLesson]). Bez usługi pierwszoplanowej i bez stałego procesu:
@@ -53,7 +59,7 @@ class LiveLessonScheduler @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
-    private val stateLog = pl.zse.bydgoszcz.elektron.domain.util.LogOnChange()
+    private val stateLog = LogOnChange()
 
     fun requestReschedule() {
         scope.launch { reschedule() }
@@ -86,7 +92,7 @@ class LiveLessonScheduler @Inject constructor(
         else { Log.i(TAG, "Wygasło po lekcjach"); reschedule(now) }
     }
 
-    private suspend fun lessonsFor(classId: String, today: java.time.LocalDate) =
+    private suspend fun lessonsFor(classId: String, today: LocalDate) =
         LessonGroups.filter(timetableRepo.getLessonsOnce(classId, today, today.plusDays(7)), settings.groupSelections(classId).first())
 
     /** Co powiadomienie pokazuje teraz (bez ukrycia na dziś); null - poza oknem lekcji. */
@@ -137,7 +143,7 @@ class LiveLessonScheduler @Inject constructor(
      * (Notification.hasPromotableCharacteristics); null - starszy system albo brak metody.
      */
     private fun post(content: LiveLesson.Content, now: LocalDateTime): Boolean? {
-        val target = pl.zse.bydgoszcz.elektron.widget.lessonIntent(context, content.target).apply {
+        val target = lessonIntent(context, content.target).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val open = PendingIntent.getActivity(context, OPEN_REQUEST, target,
@@ -176,7 +182,7 @@ class LiveLessonScheduler @Inject constructor(
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(public)
             // Zabezpieczenie: po końcu ostatniej lekcji znika samo, nawet gdy alarm się spóźni.
-            .setTimeoutAfter((java.time.Duration.between(now, content.windowEnd).toMillis() + 60_000L).coerceAtLeast(60_000L))
+            .setTimeoutAfter((Duration.between(now, content.windowEnd).toMillis() + 60_000L).coerceAtLeast(60_000L))
             .apply {
                 // Android 16: prośba o "Live Update" (promowane powiadomienie na pasku i ekranie blokady).
                 // Starsze systemy ignorują ten klucz (setRequestPromotedOngoing jest dopiero w API 36.1).
@@ -188,13 +194,13 @@ class LiveLessonScheduler @Inject constructor(
                 // chronometru, tylko krótki tekst. Na zwykłym Androidzie 16 krótki tekst zastąpiłby odliczanie
                 // co do sekundy - tam bez niego. Oficjalne Notification.Builder#setShortCriticalText (API 36).
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && usesShortCriticalText(context))
-                    android.app.Notification.Builder.recoverBuilder(context, built)
+                    Notification.Builder.recoverBuilder(context, built)
                         .setShortCriticalText(LiveLesson.shortCountdown(content, now)).build()
                 else built
             }
         // "Wyczyść wszystko" nie usuwa powiadomienia (dawniej znikało i ukrywało się do jutra);
         // pojedyncze odsunięcie na Androidzie 14+ nadal działa i ukrywa je do jutra.
-        n.flags = n.flags or android.app.Notification.FLAG_NO_CLEAR
+        n.flags = n.flags or Notification.FLAG_NO_CLEAR
         try { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, n) }
         catch (e: SecurityException) { Log.w(TAG, "Brak uprawnień do powiadomień", e) }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) n.hasPromotableCharacteristics() else null
@@ -299,14 +305,14 @@ class LiveLessonScheduler @Inject constructor(
             val nm = context.getSystemService(NotificationManager::class.java) ?: return null
             return runCatching {
                 nm.activeNotifications.firstOrNull { it.id == NOTIFICATION_ID }
-                    ?.let { it.notification.flags and android.app.Notification.FLAG_PROMOTED_ONGOING != 0 }
+                    ?.let { it.notification.flags and Notification.FLAG_PROMOTED_ONGOING != 0 }
             }.getOrNull()
         }
 
         /** Ustawienia Live Updates dla eLektronu (Android 16+), a gdy ich brak - ustawienia powiadomień. */
         fun promotedSettingsIntent(context: Context): Intent =
             Intent("android.settings.MANAGE_APP_PROMOTED_NOTIFICATIONS")
-                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         /** Zgoda na powiadomienia i włączony kanał "Na żywo". */

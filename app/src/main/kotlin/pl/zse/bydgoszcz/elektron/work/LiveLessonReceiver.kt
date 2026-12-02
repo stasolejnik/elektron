@@ -3,10 +3,12 @@ package pl.zse.bydgoszcz.elektron.work
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -30,17 +32,17 @@ class LiveLessonReceiver : BroadcastReceiver() {
                 withTimeoutOrNull(8_000) {
                     when (intent.action) {
                         LiveLessonScheduler.ACTION_HIDE -> {
-                            android.util.Log.i("LiveLesson", "Ukryj na dziś")
+                            Log.i("LiveLesson", "Ukryj na dziś")
                             scheduler.hideToday()
                         }
                         LiveLessonScheduler.ACTION_DISMISSED -> scheduler.dismissed()
                         else -> scheduler.reschedule()
                     }
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.w("LiveLesson", "Nie udało się obsłużyć powiadomienia na żywo", e)
+                Log.w("LiveLesson", "Nie udało się obsłużyć powiadomienia na żywo", e)
             } finally {
                 pending.finish()
             }

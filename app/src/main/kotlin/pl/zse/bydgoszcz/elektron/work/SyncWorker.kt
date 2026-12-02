@@ -12,6 +12,8 @@ import pl.zse.bydgoszcz.elektron.domain.model.SyncErrors
 import pl.zse.bydgoszcz.elektron.domain.repository.NotificationsRepository
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncRequest
+import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
+import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 
 /**
  * Cykliczna synchronizacja w tle (co 15 min). Całą pracę - pobieranie, komunikaty, powiadomienia,
@@ -28,8 +30,8 @@ class SyncWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         try {
-            val request = if (inputData.getString("source") == pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome.SUBSTITUTIONS)
-                SyncRequest.of(pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome.SUBSTITUTIONS)
+            val request = if (inputData.getString("source") == SyncOutcome.SUBSTITUTIONS)
+                SyncRequest.of(SyncOutcome.SUBSTITUTIONS)
             else SyncRequest.full(background = inputData.getBoolean("background", false))
             val outcome = coordinator.sync(request)
             // Przerwane przez zmianę klasy / reset: dane pobiera właśnie synchronizacja nowej klasy.
@@ -42,14 +44,14 @@ class SyncWorker @AssistedInject constructor(
             }
             notificationsRepo.pruneHistory()
             // Nowa wersja (gdy włączone powiadomienia o aktualizacjach) - GitHub najwyżej co 12 h.
-            pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable { updateNotifier.checkInBackground() }
+            runCatchingCancellable { updateNotifier.checkInBackground() }
                 .onFailure { Log.w(TAG, "Nie udało się sprawdzić aktualizacji w tle", it) }
             return Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "SyncWorker wyjątek", e)
-            pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable {
+            runCatchingCancellable {
                 notificationsRepo.setLastSyncError(SyncErrors.userMessage(e))
             }
             return if (runAttemptCount >= MAX_RETRY_ATTEMPTS) Result.failure() else Result.retry()

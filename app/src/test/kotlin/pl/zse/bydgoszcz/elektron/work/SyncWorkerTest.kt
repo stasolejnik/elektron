@@ -42,6 +42,12 @@ import pl.zse.bydgoszcz.elektron.testutil.TestCoordinator
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import pl.zse.bydgoszcz.elektron.domain.repository.AppUpdate
+import pl.zse.bydgoszcz.elektron.domain.repository.UpdateRepository
+import java.io.IOException
+import java.time.LocalTime
+import androidx.work.workDataOf
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * SyncWorker od początku do końca: prawdziwa baza, repozytoria i SyncCoordinator;
@@ -102,7 +108,7 @@ class SyncWorkerTest {
 
     private lateinit var notificationsRepo: NotificationsRepositoryImpl
 
-    private fun runWorker(background: Boolean = false, time: java.time.LocalTime? = null): ListenableWorker.Result {
+    private fun runWorker(background: Boolean = false, time: LocalTime? = null): ListenableWorker.Result {
         val t = TestCoordinator(context, db, settings, timetableSource, subsSource, Anns(), sink)
         time?.let { at -> t.coordinator.localTime = { at } }
         notificationsRepo = t.notificationsRepo
@@ -111,7 +117,7 @@ class SyncWorkerTest {
                 SyncWorker(appContext, workerParameters, t.coordinator, t.notificationsRepo, UpdateNotifier(appContext, settings, NoUpdates))
         }
         val worker = TestListenableWorkerBuilder<SyncWorker>(context).setWorkerFactory(factory)
-            .setInputData(androidx.work.workDataOf("background" to background)).build()
+            .setInputData(workDataOf("background" to background)).build()
         return runBlocking { worker.doWork() }
     }
 
@@ -147,8 +153,8 @@ class SyncWorkerTest {
     fun lastSyncIsNotSetWhenOnlyClassListAndAnnouncementsLoaded() {
         // Plan i zastępstwa nie odpowiadają, lista klas i RSS tak: to nie jest "zsynchronizowano
         // teraz" - dawniej znikał baner o nieaktualnych danych.
-        timetableSource.error = java.io.IOException("Plan lekcji: HTTP 503")
-        subsSource.error = java.io.IOException("Zastępstwa: HTTP 503")
+        timetableSource.error = IOException("Plan lekcji: HTTP 503")
+        subsSource.error = IOException("Zastępstwa: HTTP 503")
         runWorker()
         assertNull(runBlocking { notificationsRepo.getLastSyncAt() })
         assertNotNull(runBlocking { notificationsRepo.observeLastSyncError().first() })
@@ -169,12 +175,12 @@ class SyncWorkerTest {
         subsSource.items = listOf(sub(1))
         runWorker()
         // Wszystko świeże, w nocy nic nie jest do sprawdzenia: sukces, nie ponowienia co 30 s.
-        assertEquals(ListenableWorker.Result.success(), runWorker(background = true, time = java.time.LocalTime.of(23, 30)))
+        assertEquals(ListenableWorker.Result.success(), runWorker(background = true, time = LocalTime.of(23, 30)))
     }
 }
 
-private object NoUpdates : pl.zse.bydgoszcz.elektron.domain.repository.UpdateRepository {
-    override val availableUpdate = kotlinx.coroutines.flow.flowOf<pl.zse.bydgoszcz.elektron.domain.repository.AppUpdate?>(null)
-    override suspend fun check(force: Boolean) = Result.success<pl.zse.bydgoszcz.elektron.domain.repository.AppUpdate?>(null)
+private object NoUpdates : UpdateRepository {
+    override val availableUpdate = flowOf<AppUpdate?>(null)
+    override suspend fun check(force: Boolean) = Result.success<AppUpdate?>(null)
     override suspend fun dismiss(versionName: String) = Unit
 }

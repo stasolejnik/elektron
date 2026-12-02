@@ -1,6 +1,9 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.util.Log
 import androidx.work.*
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -12,7 +15,9 @@ import pl.zse.bydgoszcz.elektron.data.repository.LessonNotesRepository
 import pl.zse.bydgoszcz.elektron.domain.model.*
 import pl.zse.bydgoszcz.elektron.domain.repository.*
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
+import java.io.IOException
 import java.time.*
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -59,36 +64,36 @@ class NoteReminderScheduler @Inject constructor(
             }
         }.onFailure { Log.w("NoteReminders", "Nie udało się ustawić przypomnienia notatki", it) }
     }
-    private fun alarmIntent(key: String? = null, revision: Long = -1): android.app.PendingIntent? {
-        val intent = android.content.Intent(context, NoteReminderReceiver::class.java)
-        if (key == null) return android.app.PendingIntent.getBroadcast(context, ALARM_REQUEST_CODE, intent,
-            android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE)
+    private fun alarmIntent(key: String? = null, revision: Long = -1): PendingIntent? {
+        val intent = Intent(context, NoteReminderReceiver::class.java)
+        if (key == null) return PendingIntent.getBroadcast(context, ALARM_REQUEST_CODE, intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
         intent.putExtra(NoteReminderReceiver.EXTRA_KEY, key).putExtra(NoteReminderReceiver.EXTRA_REVISION, revision)
-        return android.app.PendingIntent.getBroadcast(context, ALARM_REQUEST_CODE, intent,
-            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        return PendingIntent.getBroadcast(context, ALARM_REQUEST_CODE, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     /** Dokładny alarm, gdy system pozwala; inaczej niedokładny, ale działający w trybie Doze. */
     private fun setAlarm(key: String, revision: Long, atMs: Long) = runCatching {
-        val am = context.getSystemService(android.app.AlarmManager::class.java) ?: return@runCatching
+        val am = context.getSystemService(AlarmManager::class.java) ?: return@runCatching
         val pi = alarmIntent(key, revision) ?: return@runCatching
         try {
-            if (LessonReminderScheduler.canUseExactAlarms(context)) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, atMs, pi)
-            else am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, atMs, pi)
+            if (LessonReminderScheduler.canUseExactAlarms(context)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
         } catch (_: SecurityException) {
-            am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, atMs, pi)
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
         }
     }.onFailure { Log.w("NoteReminders", "Nie udało się ustawić alarmu przypomnienia notatki", it) }
 
     private fun cancelAlarm() = runCatching {
-        alarmIntent()?.let { context.getSystemService(android.app.AlarmManager::class.java)?.cancel(it); it.cancel() }
+        alarmIntent()?.let { context.getSystemService(AlarmManager::class.java)?.cancel(it); it.cancel() }
     }
 
     private suspend fun awaitOperation(operation: Operation) = suspendCancellableCoroutine<Unit> { continuation ->
         val future = operation.result
         future.addListener({
             if (continuation.isActive) continuation.resumeWith(runCatching { future.get(); Unit })
-        }, java.util.concurrent.Executor { it.run() })
+        }, Executor { it.run() })
     }
     private suspend fun eligibleLessons(now: LocalDateTime): Pair<List<LessonNote>, List<Lesson>> {
         val classId = settings.selectedClassId.first() ?: return emptyList<LessonNote>() to emptyList()
@@ -135,7 +140,7 @@ class NoteReminderScheduler @Inject constructor(
                             currentCoroutineContext().ensureActive()
                             val title = LessonReminders.describe(lesson, settings.subjectStyles.first()).first
                             delivered = notifications.postNote(note, title, note.subject != LessonNote.subject(lesson))
-                            if (!delivered) throw java.io.IOException("Nie udało się wyświetlić przypomnienia notatki")
+                            if (!delivered) throw IOException("Nie udało się wyświetlić przypomnienia notatki")
                         } finally {
                             if (!delivered) withContext(NonCancellable) { notes.releaseReminder(note.key, note.revision) }
                         }

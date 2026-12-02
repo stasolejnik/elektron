@@ -19,6 +19,14 @@ import pl.zse.bydgoszcz.elektron.data.remote.dto.ArchiveItemDto
 import pl.zse.bydgoszcz.elektron.data.remote.dto.RssItemDto
 import pl.zse.bydgoszcz.elektron.data.remote.sources.AnnouncementsSource
 import java.time.Instant
+import pl.zse.bydgoszcz.elektron.data.local.SAVED_CONTENT_MARKER
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert
+import kotlinx.coroutines.runBlocking
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -32,9 +40,9 @@ class AnnouncementsRepositoryImplTest {
         var archive: Map<Int, List<ArchiveItemDto>> = emptyMap()
         var article: String? = "<p>Treść offline</p>"
         var articleCalls = 0
-        var articleGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
-        var dateGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
-        val dateStarted = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var articleGate: CompletableDeferred<Unit>? = null
+        var dateGate: CompletableDeferred<Unit>? = null
+        val dateStarted = CompletableDeferred<Unit>()
         val requestedPages = mutableListOf<Int>()
         override suspend fun fetchNewsFeed(): List<RssItemDto> { newsError?.let { throw it }; return news }
         override suspend fun fetchLatestFeed(): List<RssItemDto> { latestError?.let { throw it }; return latest }
@@ -93,7 +101,7 @@ class AnnouncementsRepositoryImplTest {
     @Test
     fun oneFailedChannelIsNotAFailureOfAll() = runTest {
         // Kanał RSS z błędem HTTP przy działającym drugim: ogłoszenia z drugiego się zapisują.
-        source.newsError = java.io.IOException("Ogłoszenia: HTTP 503 dla rss.xml")
+        source.newsError = IOException("Ogłoszenia: HTTP 503 dla rss.xml")
         source.latest = listOf(rss("https://zse/z-latest"))
         assertTrue(repo.syncAll().isSuccess)
         assertEquals(1, db.announcementDao().count())
@@ -101,20 +109,20 @@ class AnnouncementsRepositoryImplTest {
 
     @Test
     fun bothChannelsFailedIsAFailure() = runTest {
-        source.newsError = java.io.IOException("Ogłoszenia: HTTP 503 dla rss.xml")
-        source.latestError = java.io.IOException("Ogłoszenia: HTTP 503 dla rsslatest.xml")
+        source.newsError = IOException("Ogłoszenia: HTTP 503 dla rss.xml")
+        source.latestError = IOException("Ogłoszenia: HTTP 503 dla rsslatest.xml")
         assertTrue(repo.syncAll().isFailure)
     }
 
     @Test
     fun cancellationIsNotReportedAsFailedSync() = runTest {
         // runCatching łapał anulowanie: anulowany sync wracał jako "porażka" zamiast się zatrzymać.
-        source.newsError = kotlinx.coroutines.CancellationException("anulowano")
-        source.latestError = kotlinx.coroutines.CancellationException("anulowano")
+        source.newsError = CancellationException("anulowano")
+        source.latestError = CancellationException("anulowano")
         try {
             repo.syncAll()
-            org.junit.Assert.fail("Anulowanie musi lecieć dalej")
-        } catch (_: kotlinx.coroutines.CancellationException) {
+            Assert.fail("Anulowanie musi lecieć dalej")
+        } catch (_: CancellationException) {
         }
     }
 
@@ -158,20 +166,20 @@ class AnnouncementsRepositoryImplTest {
         assertTrue(saved.isFavorite)
         assertEquals("<p>Treść offline</p>", saved.fullHtml)
         // Lista niesie tylko znacznik zapisanej treści, nie samą treść.
-        assertEquals(pl.zse.bydgoszcz.elektron.data.local.SAVED_CONTENT_MARKER, repo.observeAll().first().single().fullHtml)
-        org.junit.Assert.assertNull(repo.observeLatest(1).first().single().fullHtml)
+        assertEquals(SAVED_CONTENT_MARKER, repo.observeAll().first().single().fullHtml)
+        Assert.assertNull(repo.observeLatest(1).first().single().fullHtml)
         repo.loadFullArticle(id).getOrThrow()
         assertEquals(1, source.articleCalls)
         repo.toggleFavorite(id)
         db.announcementDao().deleteOlderThan(Long.MAX_VALUE)
-        org.junit.Assert.assertNull(db.announcementDao().getById(id))
+        Assert.assertNull(db.announcementDao().getById(id))
     }
 
     @Test fun favoriteChangeDuringDownloadIsPreserved() = runTest {
         val id = "https://zse/a"
         source.news = listOf(rss(id))
         repo.syncAll().getOrThrow()
-        source.articleGate = kotlinx.coroutines.CompletableDeferred()
+        source.articleGate = CompletableDeferred()
         val job = async { repo.loadFullArticle(id).getOrThrow() }
         withTimeout(10_000) { while (source.articleCalls == 0) delay(10) }
         repo.toggleFavorite(id)
@@ -202,14 +210,14 @@ class AnnouncementsRepositoryImplTest {
         source.news = listOf(rss(id))
         repo.syncAll().getOrThrow()
         repo.toggleFavorite(id)
-        source.articleGate = kotlinx.coroutines.CompletableDeferred()
+        source.articleGate = CompletableDeferred()
         val job = async { repo.loadFullArticle(id).getOrThrow() }
         withTimeout(10_000) { while (source.articleCalls == 0) delay(10) }
         assertEquals(1, repo.clearFavorites())
         source.articleGate!!.complete(Unit)
         job.await()
         val article = repo.observeById(id).first()!!
-        org.junit.Assert.assertFalse(article.isFavorite)
+        Assert.assertFalse(article.isFavorite)
         assertEquals("<p>Treść offline</p>", article.fullHtml)
     }
 
@@ -222,10 +230,10 @@ class AnnouncementsRepositoryImplTest {
         assertTrue(repo.observeById("https://zse/a").first()!!.isFavorite)
     }
 
-    @Test fun archiveDoesNotOverwriteArticleSavedWhileItsDateWasDownloading() = kotlinx.coroutines.runBlocking {
+    @Test fun archiveDoesNotOverwriteArticleSavedWhileItsDateWasDownloading() = runBlocking {
         val id = "https://zse/concurrent"
         source.archive = mapOf(1 to listOf(archiveItem(id)))
-        source.dateGate = kotlinx.coroutines.CompletableDeferred()
+        source.dateGate = CompletableDeferred()
         val loading = async { repo.loadOlder().getOrThrow() }
         withTimeout(10_000) { source.dateStarted.await() }
         source.news = listOf(rss(id))
@@ -239,8 +247,8 @@ class AnnouncementsRepositoryImplTest {
         assertTrue(db.announcementDao().getById(id)!!.isFavorite)
     }
 
-    @Test fun favoritesMigrateAndRestoreIntoAnEmptyDatabaseWithoutNetwork() = kotlinx.coroutines.runBlocking {
-        val file = java.io.File.createTempFile("favorites-backup", ".json").apply { delete() }
+    @Test fun favoritesMigrateAndRestoreIntoAnEmptyDatabaseWithoutNetwork() = runBlocking {
+        val file = File.createTempFile("favorites-backup", ".json").apply { delete() }
         val store = FavoriteAnnouncementsStore(file)
         val id = "https://zse/backup"
         val existing = AnnouncementEntity(id, "Zapisane", id, 1_800_000_000, "Opis", null, "<b>Offline</b>", false, "RSS_NEWS", true)
@@ -264,20 +272,20 @@ class AnnouncementsRepositoryImplTest {
         } finally { file.delete() }
     }
     /** Uszkodzony plik ulubionych: odłożony obok, ulubione z bazy zostają, a ogłoszenia dalej się pobierają. */
-    @Test fun corruptFavoritesFileDoesNotBlockAnnouncements() = kotlinx.coroutines.runBlocking {
-        val file = java.io.File.createTempFile("favorites-corrupt", ".json")
+    @Test fun corruptFavoritesFileDoesNotBlockAnnouncements() = runBlocking {
+        val file = File.createTempFile("favorites-corrupt", ".json")
         file.writeText("[{\"id\": \"ucięte")
         val id = "https://zse/fav"
         db.announcementDao().upsertAll(listOf(AnnouncementEntity(id, "Zapisane", id, 1_800_000_000, null, null, null, false, "RSS_NEWS", true)))
         try {
             repo = AnnouncementsRepositoryImpl(source, db.announcementDao(), db, FavoriteAnnouncementsStore(file))
             assertTrue(repo.syncAll().isSuccess)
-            assertTrue(java.io.File(file.path + ".corrupt").exists())
+            assertTrue(File(file.path + ".corrupt").exists())
             assertEquals(listOf(id), FavoriteAnnouncementsStore(file).read()!!.map { it.id })
-        } finally { file.delete(); java.io.File(file.path + ".corrupt").delete() }
+        } finally { file.delete(); File(file.path + ".corrupt").delete() }
     }
 
-    @Test fun resetArchiveRestartsPaginationEvenAfterExhaustion() = kotlinx.coroutines.runBlocking {
+    @Test fun resetArchiveRestartsPaginationEvenAfterExhaustion() = runBlocking {
         source.archive = mapOf(1 to listOf(archiveItem("https://zse/1")), 2 to listOf(archiveItem("https://zse/2")))
         assertEquals(1, repo.loadOlder().getOrThrow().added)
         assertEquals(1, repo.loadOlder().getOrThrow().added)
@@ -289,10 +297,10 @@ class AnnouncementsRepositoryImplTest {
         assertEquals(1, source.requestedPages.last())
     }
 
-    @Test fun failedFavoriteMigrationLeavesOriginalArticleUntouched() = kotlinx.coroutines.runBlocking {
-        val directory = java.nio.file.Files.createTempDirectory("favorite-blocked").toFile()
-        val blocked = java.io.File(directory, "parent").apply { writeText("Not a directory") }
-        val store = FavoriteAnnouncementsStore(java.io.File(blocked, "favorites.json"))
+    @Test fun failedFavoriteMigrationLeavesOriginalArticleUntouched() = runBlocking {
+        val directory = Files.createTempDirectory("favorite-blocked").toFile()
+        val blocked = File(directory, "parent").apply { writeText("Not a directory") }
+        val store = FavoriteAnnouncementsStore(File(blocked, "favorites.json"))
         val existing = AnnouncementEntity("https://zse/a", "A", "https://zse/a", 1_800_000_000, null, null, "<p>Offline</p>", false, "RSS_NEWS", true)
         db.announcementDao().upsertAll(listOf(existing))
         try {
@@ -306,11 +314,11 @@ class AnnouncementsRepositoryImplTest {
     @Test fun failedBookmarkAdditionKeepsDatabaseAndBackupConsistent() = failedBookmarkWrite(clearAll = false, initiallyFavorite = false)
     @Test fun failedClearFavoritesKeepsDatabaseAndBackupConsistent() = failedBookmarkWrite(clearAll = true, initiallyFavorite = true)
 
-    private fun failedBookmarkWrite(clearAll: Boolean, initiallyFavorite: Boolean) = kotlinx.coroutines.runBlocking {
-        val directory = java.nio.file.Files.createTempDirectory("favorite-write-failure").toFile()
-        val parent = java.io.File(directory, "store").apply { mkdirs() }
-        val savedParent = java.io.File(directory, "saved-store")
-        val file = java.io.File(parent, "favorites.json")
+    private fun failedBookmarkWrite(clearAll: Boolean, initiallyFavorite: Boolean) = runBlocking {
+        val directory = Files.createTempDirectory("favorite-write-failure").toFile()
+        val parent = File(directory, "store").apply { mkdirs() }
+        val savedParent = File(directory, "saved-store")
+        val file = File(parent, "favorites.json")
         val store = FavoriteAnnouncementsStore(file)
         val existing = AnnouncementEntity("https://zse/a", "A", "https://zse/a", 1_800_000_000, null, null, "<p>Offline</p>", false, "RSS_NEWS", initiallyFavorite)
         db.announcementDao().upsertAll(listOf(existing))
@@ -321,7 +329,7 @@ class AnnouncementsRepositoryImplTest {
             assertTrue(parent.renameTo(savedParent))
             parent.writeText("Not a directory")
             val failure = runCatching { if (clearAll) repo.clearFavorites() else repo.toggleFavorite(existing.id) }
-            assertTrue(failure.exceptionOrNull() is java.io.IOException)
+            assertTrue(failure.exceptionOrNull() is IOException)
             assertEquals(existing, db.announcementDao().getById(existing.id))
             assertEquals(initiallyFavorite, repo.observeById(existing.id).first()!!.isFavorite)
             assertTrue(parent.delete())
@@ -337,7 +345,7 @@ class AnnouncementsRepositoryImplTest {
         } finally { directory.deleteRecursively() }
     }
 
-    @Test fun articleSavedByOlderVersionIsDownloadedAgainButKeptWhenOffline() = kotlinx.coroutines.runBlocking {
+    @Test fun articleSavedByOlderVersionIsDownloadedAgainButKeptWhenOffline() = runBlocking {
         val id = "https://zse/old"
         // Treść bez znacznika wersji - zapisana przez wcześniejszą wersję aplikacji (np. ucięty podgląd).
         db.announcementDao().upsertAll(listOf(AnnouncementEntity(id, "A", id, 1_800_000_000, null, null, "<p>Podgląd</p>", false, "RSS_NEWS", false)))
@@ -351,7 +359,7 @@ class AnnouncementsRepositoryImplTest {
         assertEquals(2, source.articleCalls)
     }
 
-    @Test fun explicitRefreshReplacesIncompleteCacheAndFailurePreservesFullArticle() = kotlinx.coroutines.runBlocking {
+    @Test fun explicitRefreshReplacesIncompleteCacheAndFailurePreservesFullArticle() = runBlocking {
         source.news = listOf(rss("https://zse/refresh"))
         repo.syncAll().getOrThrow()
         source.article = "<p>Stary fragment.</p>"

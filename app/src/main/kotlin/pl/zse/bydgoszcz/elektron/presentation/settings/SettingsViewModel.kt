@@ -36,6 +36,13 @@ import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import pl.zse.bydgoszcz.elektron.domain.usecase.ClassSelection
 import pl.zse.bydgoszcz.elektron.widget.WidgetUpdater
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import pl.zse.bydgoszcz.elektron.work.AppDataReset
+import pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -47,8 +54,8 @@ class SettingsViewModel @Inject constructor(
     private val reminders: LessonReminderScheduler,
     private val notificationsRepo: NotificationsRepository,
     private val developerTools: DeveloperTools,
-    private val liveLessons: pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler,
-    private val dataReset: pl.zse.bydgoszcz.elektron.work.AppDataReset,
+    private val liveLessons: LiveLessonScheduler,
+    private val dataReset: AppDataReset,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
@@ -67,7 +74,7 @@ class SettingsViewModel @Inject constructor(
      * Trwająca symulacja czasu (zapisana, przetrwa restart) od razu włącza panel - inaczej zmieniony
      * czas nie byłby nigdzie widoczny, a "Wróć do czasu telefonu" schowane.
      */
-    private val _devMode = MutableStateFlow(pl.zse.bydgoszcz.elektron.domain.util.AppClock.simulated)
+    private val _devMode = MutableStateFlow(AppClock.simulated)
     val devMode: StateFlow<Boolean> = _devMode
 
     /** Komunikat po akcji trybu dewelopera (pokazywany raz). */
@@ -77,15 +84,15 @@ class SettingsViewModel @Inject constructor(
     fun setDevMode(enabled: Boolean) {
         _devMode.value = enabled
         // Wyłączenie trybu dewelopera kończy też symulację czasu.
-        if (!enabled && pl.zse.bydgoszcz.elektron.domain.util.AppClock.simulated) resetSimulatedTime()
+        if (!enabled && AppClock.simulated) resetSimulatedTime()
     }
 
     /** Symulowany czas (tryb dewelopera): plan, zastępstwa, strona główna, Odjazdy i widżety. */
-    val simulatedOffset = pl.zse.bydgoszcz.elektron.domain.util.AppClock.offsetMs
+    val simulatedOffset = AppClock.offsetMs
 
-    fun simulateTime(at: java.time.LocalDateTime) {
-        pl.zse.bydgoszcz.elektron.domain.util.AppClock.simulate(at)
-        _devMessage.value = "Symulowany czas: ${at.format(java.time.format.DateTimeFormatter.ofPattern("d.MM.yyyy, HH:mm"))}"
+    fun simulateTime(at: LocalDateTime) {
+        AppClock.simulate(at)
+        _devMessage.value = "Symulowany czas: ${at.format(DateTimeFormatter.ofPattern("d.MM.yyyy, HH:mm"))}"
     }
 
     /** Okno symulacji w trybie dewelopera (null - zamknięte). */
@@ -120,7 +127,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun resetSimulatedTime() {
-        pl.zse.bydgoszcz.elektron.domain.util.AppClock.reset()
+        AppClock.reset()
         _devMessage.value = "Przywrócono czas telefonu."
     }
 
@@ -153,7 +160,7 @@ class SettingsViewModel @Inject constructor(
             val lastError = runCatchingCancellable { notificationsRepo.observeLastSyncError().first() }.getOrNull()
             val details = listOf(
                 "Klasa" to className,
-                "Ostatnia udana synchronizacja" to (lastSync?.atZone(java.time.ZoneId.systemDefault())
+                "Ostatnia udana synchronizacja" to (lastSync?.atZone(ZoneId.systemDefault())
                     ?.toLocalDateTime()?.withNano(0)?.toString()?.replace('T', ' ') ?: "brak"),
                 "Ostatni błąd synchronizacji" to (lastError ?: "brak")
             )
@@ -186,7 +193,7 @@ class SettingsViewModel @Inject constructor(
         val liveNotifications: Boolean = false,
         val showDayEnd: Boolean = false,
         val showFollowingLesson: Boolean = false,
-        val baseLook: pl.zse.bydgoszcz.elektron.domain.model.LookSetting = pl.zse.bydgoszcz.elektron.domain.model.LookSetting(),
+        val baseLook: LookSetting = LookSetting(),
         val notifyUpdates: Boolean = false,
         val notifyNotices: Boolean = false,
         val showNotices: Boolean = true,
@@ -236,7 +243,7 @@ class SettingsViewModel @Inject constructor(
             updateChannel = values[15] as UpdateChannel,
             liveNotifications = values[16] as Boolean,
             showDayEnd = values[17] as Boolean,
-            baseLook = values[18] as pl.zse.bydgoszcz.elektron.domain.model.LookSetting,
+            baseLook = values[18] as LookSetting,
             notifyUpdates = values[19] as Boolean,
             notifyNotices = values[20] as Boolean,
             showNotices = values[21] as Boolean,
@@ -308,7 +315,7 @@ class SettingsViewModel @Inject constructor(
         widgetUpdater.requestUpdate()   // widżety w nowym kolorze
     }
 
-    fun setLook(value: pl.zse.bydgoszcz.elektron.domain.model.LookSetting) = writeSetting {
+    fun setLook(value: LookSetting) = writeSetting {
         settings.setLook(value)
         widgetUpdater.requestUpdate()   // tło widżetów w nowym wyglądzie
     }
@@ -354,10 +361,10 @@ class SettingsViewModel @Inject constructor(
     /** Powrót z ustawień systemu (np. zgoda na powiadomienia) - pokaż albo usuń powiadomienie na żywo. */
     fun refreshLiveNotifications() = liveLessons.requestReschedule()
     /** Tryb dewelopera: krótki czas w kapsule na każdym telefonie. */
-    val shortTextEverywhere = kotlinx.coroutines.flow.MutableStateFlow(
-        pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.shortTextEverywhere(appContext))
+    val shortTextEverywhere = MutableStateFlow(
+        LiveLessonScheduler.shortTextEverywhere(appContext))
     fun setShortTextEverywhere(enabled: Boolean) {
-        pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.setShortTextEverywhere(appContext, enabled)
+        LiveLessonScheduler.setShortTextEverywhere(appContext, enabled)
         shortTextEverywhere.value = enabled
         liveLessons.requestReschedule()
     }

@@ -1,6 +1,7 @@
 package pl.zse.bydgoszcz.elektron.widget
 
 import android.content.Context
+import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
@@ -93,7 +94,7 @@ class TransitWidget : GlanceAppWidget() {
     private fun Ready(state: TransitWidgetData.State.Ready) {
         val context = LocalContext.current
         // Skala czcionki z bieżących ustawień systemu: konfiguracja zasobów w długo żyjącym procesie bywa sprzed zmiany.
-        val fontScale = runCatching { android.provider.Settings.System.getFloat(context.contentResolver, android.provider.Settings.System.FONT_SCALE) }
+        val fontScale = runCatching { Settings.System.getFloat(context.contentResolver, Settings.System.FONT_SCALE) }
             .getOrDefault(context.resources.configuration.fontScale).coerceAtLeast(1f)
         Column(GlanceModifier.fillMaxSize()) {
             Header(state)

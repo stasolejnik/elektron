@@ -33,6 +33,12 @@ import pl.zse.bydgoszcz.elektron.presentation.common.currentDateFlow
 import pl.zse.bydgoszcz.elektron.presentation.common.visibleMinuteTicker
 import java.time.LocalDate
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
+import pl.zse.bydgoszcz.elektron.domain.model.SyncErrors
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -69,8 +75,8 @@ class SubstitutionsViewModel @Inject constructor(
                 // Przez koordynator: komunikat błędu, przypomnienia, widżety, powiadomienia - tam.
                 val outcome = coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS))
                 if (!outcome.interrupted) refreshMessage.value = SyncOutcome.errorMessage(outcome.failures)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { refreshMessage.value = pl.zse.bydgoszcz.elektron.domain.model.SyncErrors.userMessage(e) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { refreshMessage.value = SyncErrors.userMessage(e) }
             finally {
                 _isRefreshing.value = false
             }
@@ -80,7 +86,7 @@ class SubstitutionsViewModel @Inject constructor(
     /** [label]: "Dziś · 28 września" — liczone tu, żeby po północy zmieniło się samo. */
     data class DayGroup(val date: LocalDate, val label: String, val items: List<Substitution>,
         /** Informacja szkoły pod datą na stronie zastępstw; dzień z samą informacją też jest na liście. */
-        val notice: pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice? = null,
+        val notice: SchoolNotice? = null,
         /** Ile zastępstw tego dnia już minęło (schowane, są w planie) - dzień z samą informacją szkoły nie pisze wtedy "Brak zastępstw". */
         val passed: Int = 0,
         /** Ile nadchodzących zastępstw tego dnia dotyczy innych grup klasy. */
@@ -190,14 +196,14 @@ class SubstitutionsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 }
 
-private val PL = java.util.Locale.forLanguageTag("pl-PL")
-private val DAY_FMT = java.time.format.DateTimeFormatter.ofPattern("d MMMM", PL)
+private val PL = Locale.forLanguageTag("pl-PL")
+private val DAY_FMT = DateTimeFormatter.ofPattern("d MMMM", PL)
 
 internal fun dayLabel(date: LocalDate, today: LocalDate): String {
     val prefix = when (date) {
         today -> "Dziś"
         today.plusDays(1) -> "Jutro"
-        else -> date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, PL).replaceFirstChar { it.titlecase(PL) }
+        else -> date.dayOfWeek.getDisplayName(TextStyle.FULL, PL).replaceFirstChar { it.titlecase(PL) }
     }
     return "$prefix · ${date.format(DAY_FMT)}"
 }

@@ -9,6 +9,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -18,6 +19,7 @@ import org.robolectric.annotation.Config
 import pl.zse.bydgoszcz.elektron.domain.model.*
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import java.io.File
+import java.time.LocalDateTime
 
 /** Przejazdy do szkoły: prawdziwa odpowiedź planera (z Szarych Szeregów pod szkołę, 26.10.2026 od 7:00). */
 @RunWith(RobolectricTestRunner::class)
@@ -97,7 +99,7 @@ class TransitToSchoolTest {
             assertTrue(request.url.encodedPath.startsWith("/v2/app/cities/bydgoszcz/"))
             val json = if (request.url.encodedPath.endsWith("/stops")) resource("stops_to_school.json") else {
                 plans++
-                val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                val buffer = Buffer(); request.body!!.writeTo(buffer)
                 val body = JSONObject(buffer.readUtf8())
                 assertEquals(home.latitude, body.getJSONObject("from").getDouble("lat"), 1e-9)
                 assertEquals(SchoolTransit.LATITUDE, body.getJSONObject("to").getDouble("lat"), 1e-9)
@@ -109,7 +111,7 @@ class TransitToSchoolTest {
                 .body(BusearchProtoEncoder.encode(JSONObject(json), if (request.url.encodedPath.endsWith("/stops")) BusearchProto.STOPS else BusearchProto.JOURNEYS)
                     .toResponseBody(BusearchProto.CONTENT_TYPE.toMediaType())).build()
         }.build()
-        AppClock.simulate(java.time.LocalDateTime.of(2026, 10, 26, 6, 50))
+        AppClock.simulate(LocalDateTime.of(2026, 10, 26, 6, 50))
         try {
             val repository = TransitJourneyRepository(client, TransitStopCatalog(context, client))
             val result = repository.findToSchool(home, searchedAt)

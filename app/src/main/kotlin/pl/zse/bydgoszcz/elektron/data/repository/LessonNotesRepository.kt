@@ -15,6 +15,8 @@ import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+import android.util.Log
+import java.time.LocalTime
 
 private val Context.lessonNotesStore by preferencesDataStore(name = "lesson_notes")
 
@@ -29,7 +31,7 @@ class LessonNotesRepository internal constructor(private val store: DataStore<Pr
     private val minutesBefore = intPreferencesKey("reminder_minutes_before")
     val reminderTiming: Flow<NoteReminderSettings> = store.data.map {
         NoteReminderSettings(previousDay = it[previousDay] ?: true,
-            time = java.time.LocalTime.ofSecondOfDay(((it[reminderTime] ?: 1080).coerceIn(0, 1439) * 60).toLong()),
+            time = LocalTime.ofSecondOfDay(((it[reminderTime] ?: 1080).coerceIn(0, 1439) * 60).toLong()),
             minutesBefore = (it[minutesBefore] ?: 60).takeIf { n -> n in NoteReminderSettings.MINUTE_OPTIONS } ?: 60)
     }.distinctUntilChanged()
     suspend fun setReminderTiming(value: NoteReminderSettings) = withContext(Dispatchers.IO) {
@@ -87,6 +89,6 @@ class LessonNotesRepository internal constructor(private val store: DataStore<Pr
         return (0 until array.length()).mapNotNull { i -> runCatching { array.getJSONObject(i).let {
             LessonNote(it.getString("class"), LocalDate.parse(it.getString("date")), it.getInt("number"),
                 it.getString("subject"), it.getString("text"), it.getLong("revision"), it.optBoolean("reminded"))
-        } }.onFailure { android.util.Log.w("LessonNotes", "Pomijam nieczytelną notatkę nr $i", it) }.getOrNull() }
+        } }.onFailure { Log.w("LessonNotes", "Pomijam nieczytelną notatkę nr $i", it) }.getOrNull() }
     }
 }

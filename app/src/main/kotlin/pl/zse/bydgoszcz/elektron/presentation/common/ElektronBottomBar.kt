@@ -71,6 +71,16 @@ import pl.zse.bydgoszcz.elektron.domain.model.MoreMenu
 import pl.zse.bydgoszcz.elektron.domain.model.NavigationOrder
 import pl.zse.bydgoszcz.elektron.presentation.navigation.ElektronRoutes
 import kotlin.math.roundToInt
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.text.rememberTextMeasurer
 
 data class BottomDestination(
     val route: String,
@@ -253,13 +263,13 @@ private fun barHeight(): Dp = (68 + 16 * LocalDensity.current.fontScale).dp
 private fun rememberLabelStyle(captions: List<String>, cellWidth: Dp): TextStyle {
     val density = LocalDensity.current
     val base = MaterialTheme.typography.labelSmall
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val measurer = rememberTextMeasurer()
     val widthPx = with(density) { (cellWidth - 8.dp).toPx() }
     return remember(captions, widthPx, base, density) {
         val widest = captions.maxOfOrNull { measurer.measure(it, base, maxLines = 1, softWrap = false).size.width } ?: 0
         // Najwyżej do 50%; 3% zapasu - pomiar "na styk" kończył się wielokropkiem.
         val scale = if (widest <= 0 || widest <= widthPx * 0.97f) 1f else (widthPx * 0.97f / widest).coerceAtLeast(0.5f)
-        fun androidx.compose.ui.unit.TextUnit.scaled() = if (isSpecified) this * scale else this
+        fun TextUnit.scaled() = if (isSpecified) this * scale else this
         if (scale == 1f) base else base.copy(fontSize = base.fontSize.scaled(), letterSpacing = base.letterSpacing.scaled())
     }
 }
@@ -440,11 +450,11 @@ fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (Stri
     val cellHeight = barHeight()
     AnimatedVisibility(visible, modifier = Modifier.align(Alignment.BottomCenter),
         // Płynne rozwinięcie od pasku: wysokość, lekkie powiększenie od dołu i przenikanie w jednym tempie.
-        enter = expandVertically(tween(340, easing = androidx.compose.animation.core.FastOutSlowInEasing), expandFrom = Alignment.Bottom) +
-            androidx.compose.animation.scaleIn(tween(340, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.92f,
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)) + fadeIn(tween(260)),
-        exit = shrinkVertically(tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), shrinkTowards = Alignment.Bottom) +
-            androidx.compose.animation.scaleOut(tween(260), targetScale = 0.94f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)) +
+        enter = expandVertically(tween(340, easing = FastOutSlowInEasing), expandFrom = Alignment.Bottom) +
+            scaleIn(tween(340, easing = FastOutSlowInEasing), initialScale = 0.92f,
+                transformOrigin = TransformOrigin(0.5f, 1f)) + fadeIn(tween(260)),
+        exit = shrinkVertically(tween(260, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Bottom) +
+            scaleOut(tween(260), targetScale = 0.94f, transformOrigin = TransformOrigin(0.5f, 1f)) +
             fadeOut(tween(200))) {
         Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
             .onGloballyPositioned { dock.panelRect = it.boundsInWindow() }.tourTarget("more:panel"),
@@ -559,15 +569,15 @@ fun BoxScope.DockDragLayer(dock: DockState, currentRoute: String?) {
  */
 @Composable
 fun ElektronNavigationRail(destinations: List<BottomDestination>, currentRoute: String?, onNavigate: (String) -> Unit) {
-    androidx.compose.material3.NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
-            Modifier.fillMaxHeight().then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())),
+            Modifier.fillMaxHeight().then(Modifier.verticalScroll(rememberScrollState())),
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             destinations.forEach { dest ->
                 val selected = dest.route == currentRoute
-                androidx.compose.material3.NavigationRailItem(
+                NavigationRailItem(
                     selected = selected,
                     onClick = { onNavigate(dest.route) },
                     icon = { Icon(if (selected) dest.selectedIcon else dest.icon, contentDescription = null,
@@ -583,6 +593,6 @@ fun ElektronNavigationRail(destinations: List<BottomDestination>, currentRoute: 
 /** Pasek boczny zamiast dolnego: okno od 600 dp szerokości w poziomie albo od 840 dp (tablet). */
 @Composable
 fun useNavigationRail(): Boolean {
-    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val config = LocalConfiguration.current
     return config.screenWidthDp >= 600 && (config.screenWidthDp > config.screenHeightDp || config.screenWidthDp >= 840)
 }

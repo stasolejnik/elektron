@@ -39,6 +39,9 @@ import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.ThemeMode
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.domain.model.BaseLook
+import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColor
 
 // Uszkodzony plik ustawień (np. przerwany zapis) - zaczynamy od domyślnych zamiast wysypywać
 // każdy ekran, widżet i worker czytający ustawienia.
@@ -223,8 +226,8 @@ class SettingsRepositoryImpl internal constructor(
 
     override val accent: Flow<AccentSetting> = prefs.map {
         AccentSetting(AccentColor.fromKey(it[Keys.ACCENT]), it[Keys.ACCENT_CUSTOM] ?: AccentSetting.DEFAULT_CUSTOM,
-            pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColor.fromKey(it[Keys.SUBSTITUTION_COLOR]),
-            it[Keys.SUBSTITUTION_CUSTOM] ?: pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColor.DEFAULT_CUSTOM)
+            SubstitutionColor.fromKey(it[Keys.SUBSTITUTION_COLOR]),
+            it[Keys.SUBSTITUTION_CUSTOM] ?: SubstitutionColor.DEFAULT_CUSTOM)
     }.distinctUntilChanged()
     override suspend fun setAccent(value: AccentSetting) {
         safeEdit {
@@ -235,12 +238,12 @@ class SettingsRepositoryImpl internal constructor(
         }
     }
 
-    override val look: Flow<pl.zse.bydgoszcz.elektron.domain.model.LookSetting> = prefs.map {
-        pl.zse.bydgoszcz.elektron.domain.model.LookSetting(pl.zse.bydgoszcz.elektron.domain.model.BaseLook.fromKey(it[Keys.LOOK]),
-            (it[Keys.LOOK_HUE] ?: pl.zse.bydgoszcz.elektron.domain.model.LookSetting.DEFAULT_HUE).coerceIn(0f, 360f),
-            (it[Keys.LOOK_TINT] ?: pl.zse.bydgoszcz.elektron.domain.model.LookSetting.DEFAULT_TINT).coerceIn(0f, 1f))
+    override val look: Flow<LookSetting> = prefs.map {
+        LookSetting(BaseLook.fromKey(it[Keys.LOOK]),
+            (it[Keys.LOOK_HUE] ?: LookSetting.DEFAULT_HUE).coerceIn(0f, 360f),
+            (it[Keys.LOOK_TINT] ?: LookSetting.DEFAULT_TINT).coerceIn(0f, 1f))
     }.distinctUntilChanged()
-    override suspend fun setLook(value: pl.zse.bydgoszcz.elektron.domain.model.LookSetting) {
+    override suspend fun setLook(value: LookSetting) {
         safeEdit {
             it[Keys.LOOK] = value.look.key
             it[Keys.LOOK_HUE] = value.hue

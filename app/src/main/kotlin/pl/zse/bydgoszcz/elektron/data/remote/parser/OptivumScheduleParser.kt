@@ -38,16 +38,22 @@ object OptivumScheduleParser {
             ?: doc.title().substringAfter(" - ", doc.title()).trim()
         val bells = mutableMapOf<Int, Pair<LocalTime, LocalTime>>()
         val lessons = mutableListOf<ScheduleLesson>()
+        var rows = 0
         for (row in table.select("tr")) {
             val number = row.selectFirst("td.nr")?.text()?.trim()?.toIntOrNull() ?: continue
-            TIME_RE.find(row.selectFirst("td.g")?.text().orEmpty())?.let { m ->
-                val (h1, m1, h2, m2) = m.destructured
-                bells[number] = LocalTime.of(h1.toInt(), m1.toInt()) to LocalTime.of(h2.toInt(), m2.toInt())
-            }
-            row.select("td.l").take(5).forEachIndexed { index, td ->
+            // Układ jak w planie oddziału: numer 0-12, godziny i dokładnie 5 dni. Inny - nowy eksport, którego
+            // nie umiemy czytać (null -> "strona zmieniła wygląd" zamiast planu z pomieszanymi dniami).
+            val days = row.select("td.l")
+            if (number !in 0..12 || days.size != 5) return null
+            val time = TIME_RE.find(row.selectFirst("td.g")?.text().orEmpty()) ?: return null
+            val (h1, m1, h2, m2) = time.destructured
+            bells[number] = LocalTime.of(h1.toInt(), m1.toInt()) to LocalTime.of(h2.toInt(), m2.toInt())
+            days.forEachIndexed { index, td ->
                 cell(td).distinct().forEach { line -> lessons += line.toLesson(index + 1, number) }
             }
+            rows++
         }
+        if (rows == 0) return null
         return SchoolSchedule(id, kind, title, VALID_FROM.find(doc.text())?.groupValues?.get(1), bells, lessons)
     }
 

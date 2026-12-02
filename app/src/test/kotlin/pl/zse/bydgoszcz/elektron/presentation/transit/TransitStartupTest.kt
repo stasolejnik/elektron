@@ -23,6 +23,12 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
+import pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.StateFlow
+import okhttp3.Protocol
+import okhttp3.Response
+import okio.Buffer
 
 /** Odjazdy przy starcie: zapisany wynik od razu, wyniki cząstkowe przy pierwszym wyszukiwaniu. */
 @RunWith(RobolectricTestRunner::class)
@@ -39,7 +45,7 @@ class TransitStartupTest {
      * Czekanie na stan ViewModelu z limitem w czasie rzeczywistym (wątek Default - limit runTest liczy
      * czas wirtualny) i opisem: przy zawieszeniu test mówi, na co czekał i jaki był ostatni stan.
      */
-    private suspend fun <T> kotlinx.coroutines.flow.StateFlow<T>.await(label: String, predicate: (T) -> Boolean): T =
+    private suspend fun <T> StateFlow<T>.await(label: String, predicate: (T) -> Boolean): T =
         withContext(Dispatchers.Default) { withTimeoutOrNull(20_000) { first(predicate) } }
             ?: throw AssertionError("Nie doczekano się: $label. Ostatni stan: $value")
 
@@ -47,14 +53,14 @@ class TransitStartupTest {
     private val depart = System.currentTimeMillis() + 900_000L
 
     /** Trzy stanowiska przy szkole, każde z jednym kursem; [slowStops] odpowiadają dopiero po [release]. */
-    private fun client(release: CountDownLatch, slowStops: Set<Int>) = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+    private fun client(release: CountDownLatch, slowStops: Set<Int>) = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
         val request = chain.request()
         val json = when {
             request.url.encodedPath.endsWith("/stops") ->
                 """{"stops":[{"id":24,"name":"A","lat":53.12340,"lon":18.02664},{"id":25,"name":"B","lat":53.12360,"lon":18.02664},{"id":26,"name":"C","lat":53.12380,"lon":18.02664}]}"""
             request.url.host == "routing.openstreetmap.de" -> """{"code":"Ok","durations":[[120]],"distances":[[100]]}"""
             else -> {
-                val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                val buffer = Buffer(); request.body!!.writeTo(buffer)
                 val body = JSONObject(buffer.readUtf8())
                 val stop = body.getJSONObject("from").getInt("stopId")
                 if (stop in slowStops) check(release.await(10, TimeUnit.SECONDS))
@@ -65,7 +71,7 @@ class TransitStartupTest {
                     "fromStop":{"id":$stop,"name":"X"},"toStop":{"id":99,"name":"Cel"},"departureMs":$d,"arrivalMs":${d + 300_000L}}]}]}"""
             }
         }
-        okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
             .body(json.toResponseBody("application/json".toMediaType())).build()
     }.build()
 
@@ -157,9 +163,9 @@ class TransitStartupTest {
         val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val prefs = TransitPreferencesRepository(PreferenceDataStoreFactory.create(scope = ioScope, produceFile = { File(directory, "settings.preferences_pb") }))
         val release = CountDownLatch(1)
-        val requests = java.util.concurrent.atomic.AtomicInteger()
+        val requests = AtomicInteger()
         val fake = client(release, slowStops = emptySet())
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             if (chain.request().url.encodedPath.endsWith("/polaczenia")) requests.incrementAndGet()
             chain.proceed(chain.request())
         }.apply { fake.interceptors.forEach { addInterceptor(it) } }.build()

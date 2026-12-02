@@ -10,6 +10,18 @@ import kotlinx.coroutines.flow.flow
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.time.LocalDate
+import java.time.LocalDateTime
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Emituje co [periodMs] — do przeliczania stanu zależnego od aktualnej godziny
@@ -20,7 +32,7 @@ import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 // Równo z pełną minutą (dawniej co 30 s od dowolnej chwili): stan zmienia się co minutę, więc
 // dwa razy mniej przeliczeń przy otwartym ekranie, a "Za X min" nie spóźnia się do 30 s.
 // Zmiana symulowanego czasu (tryb dewelopera) przelicza stan od razu.
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 fun minuteTicker(periodMs: Long = 60_000L): Flow<Unit> = AppClock.offsetMs.flatMapLatest {
     flow {
         while (true) {
@@ -35,7 +47,7 @@ fun minuteTicker(periodMs: Long = 60_000L): Flow<Unit> = AppClock.offsetMs.flatM
  * działania aplikacji (sekcje są stronami pagera), więc zakresy dat liczone raz przy
  * utworzeniu ("od dziś do +21 dni") po kilku dniach w pamięci byłyby nieaktualne.
  */
-fun currentDateFlow(): Flow<java.time.LocalDate> =
+fun currentDateFlow(): Flow<LocalDate> =
     minuteTicker(60_000L).map { AppClock.today() }.distinctUntilChanged()
 
 /**
@@ -44,16 +56,16 @@ fun currentDateFlow(): Flow<java.time.LocalDate> =
  * 30 s: po powrocie do aplikacji, która została w tle na planie, widniał stary czas.
  * W tle nie tyka (oszczędność baterii).
  */
-@androidx.compose.runtime.Composable
-fun rememberNow(periodMs: Long = 60_000L): androidx.compose.runtime.State<java.time.LocalDateTime> {
+@Composable
+fun rememberNow(periodMs: Long = 60_000L): State<LocalDateTime> {
     val visible = LocalScreenVisible.current
-    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val owner = LocalLifecycleOwner.current
     val offset by AppClock.offsetMs.collectAsState()
-    val now = androidx.compose.runtime.remember(owner, periodMs, visible, offset) {
-        androidx.compose.runtime.mutableStateOf(AppClock.now())
+    val now = remember(owner, periodMs, visible, offset) {
+        mutableStateOf(AppClock.now())
     }
-    androidx.compose.runtime.LaunchedEffect(owner, periodMs, visible, offset) {
-        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+    LaunchedEffect(owner, periodMs, visible, offset) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             if (visible) while (true) {
                 now.value = AppClock.now()
                 delay(periodMs - AppClock.millis() % periodMs)
@@ -64,8 +76,8 @@ fun rememberNow(periodMs: Long = 60_000L): androidx.compose.runtime.State<java.t
 }
 
 /** Sąsiednie strony pagera przygotowują dane, ale nie potrzebują tykającego zegara. */
-val LocalScreenVisible = androidx.compose.runtime.staticCompositionLocalOf { true }
+val LocalScreenVisible = staticCompositionLocalOf { true }
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 fun visibleMinuteTicker(visible: Flow<Boolean>): Flow<Unit> =
-    visible.flatMapLatest { if (it) minuteTicker() else kotlinx.coroutines.flow.flowOf(Unit) }
+    visible.flatMapLatest { if (it) minuteTicker() else flowOf(Unit) }

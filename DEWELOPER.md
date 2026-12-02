@@ -45,14 +45,14 @@ Pakiety w `app/src/main/kotlin/pl/zse/bydgoszcz/elektron/`:
 | Pakiet | Co zawiera |
 |---|---|
 | `data/remote/sources/zse` | `SchoolEndpoints` (wszystkie adresy szkoły) i źródła: plan, zastępstwa, ogłoszenia |
-| `data/remote/parser` | Parsery stron szkoły: `OptivumListaParser` (lista klas), `OptivumTimetableParser` (plan), `ZastepstwaParser` (zastępstwa i informacje szkoły), RSS i archiwum ogłoszeń |
+| `data/remote/parser` | Parsery stron szkoły: `OptivumListaParser` (lista klas), `OptivumTimetableParser` (plan), `OptivumScheduleParser` (plany nauczycieli i sal), `ZastepstwaParser` (zastępstwa i informacje szkoły), RSS i archiwum ogłoszeń |
 | `data/repository` | Repozytoria (Room, DataStore), Przejazdy: `TransitJourneyRepository` (planer), `TransitLiveRepository` (tablice odjazdów i pojazdy), `TransitStopCatalog` |
 | `data/local` | Room: encje, DAO, migracje (`DatabaseMigrations`); schematy w `app/schemas/` |
 | `domain/model` | Logika bez Androida: kalendarz szkolny, reguła „lekcja się odbywa” (`SubstitutionDisplay.takesPlace`), `LessonClock`, Przejazdy, `MoreMenu` |
 | `domain/sync` | `SyncCoordinator` - jedyne miejsce synchronizacji ze szkołą; `BackgroundSyncPolicy` - kiedy sprawdzać w tle |
 | `work` | WorkManager, przypomnienia, powiadomienie na żywo (`LiveLessonScheduler`), powiadomienia |
 | `widget` | Widżety Glance i kafelek; dane widżetów liczone w osobnych obiektach (`WidgetData`, `TransitWidgetData`) |
-| `presentation` | Ekrany Compose i ViewModele; dolny pasek z „Więcej” w `common/ElektronBottomBar.kt` |
+| `presentation` | Ekrany Compose i ViewModele; dolny pasek z „Więcej” (i pasek boczny na szerokim ekranie) w `common/ElektronBottomBar.kt`. Plan: `timetable/TimetableScreen.kt` (ekran), `TimetablePages.kt` (strony dnia i tygodnia), `TimetableLessonRow.kt` (wiersz lekcji). Plany szkoły: `schoolplans/` - `SchoolPlansScreen` (warstwa nad aplikacją i listy; otwierana przez `LocalSchoolPlans` z `ElektronNavHost`), `ScheduleScreen` (plan nauczyciela / sali), `ScheduleLessonSheet` (szczegóły lekcji), `FreeRoomsTab` (wolne sale), `SchoolPlansCommon` (wspólne elementy) |
 
 **Przewodnik po aplikacji** (`presentation/common/Tour.kt`): kroki w `tourSteps()`, a element do
 podświetlenia oznacza się `Modifier.tourTarget("klucz")` w miejscu, gdzie jest rysowany. Krok z `route`
@@ -240,9 +240,11 @@ najwyżej co godzinę. Poprawka wymaga nowej wersji aplikacji.
    - lista klas - `OptivumListaParser` (lista musi mieć klasy, nauczycieli i sale; inaczej jest
      traktowana jako ucięta i nie usuwa klas);
    - plan - `OptivumTimetableParser`;
-   - plany nauczycieli i sal (podgląd, wolne sale) - `OptivumScheduleParser` (inna kolejność pól w komórce niż w planie
+   - plany nauczycieli i sal (podgląd, wolne sale) - `OptivumScheduleParser` (zapisane prawdziwe strony
+     `test/resources/plany/n*.html`, `s*.html` i `RealSchedulesTest`; nieznany układ - plan nie jest pokazywany,
+     komunikat „Strona szkoły z planami nauczycieli i sal zmieniła wygląd”, zapisana kopia zostaje) (inna kolejność pól w komórce niż w planie
      oddziału: oddział z grupą „5D-1/2”, kilka oddziałów po przecinku); pobierane na żądanie przez
-     `SchoolSchedulesRepository` (pamięć podręczna `cache/schedules`, doba);
+     `SchoolSchedulesRepository` (pamięć podręczna `cache/schedules`, doba; ponowne pobranie wysyła `If-None-Match` i przy 304 zostawia zapisany plan; wolne sale liczą się najpierw z zapisanych planów, `cachedAll`);
    - zastępstwa i informacje szkoły - `ZastepstwaParser` (rozpoznaje wiersze po budowie tabeli, nie po
      klasach CSS, które Optivum zmienia przy każdym eksporcie; `hasFooter` wykrywa ucięte strony).
 4. **Watcher liczy te same identyfikatory zastępstw** (`watch.py`). Zmiana zasad odczytu zastępstw
@@ -339,9 +341,21 @@ Uwagi:
   i ponowne uruchomienie aplikacji; usunięcie pliku `widget_dev.xml` przywraca wersję Glance.
   Emulator z obrazem Androida 17 (`android-37.0`) może się nie uruchamiać poprawnie z powodu błędu grafiki
   (`hasReadColorBufferDma` w SurfaceFlinger).
+- **Płynność i czas startu:** bez dodatkowych bibliotek. Start na zimno: `adb shell am force-stop
+  pl.zse.bydgoszcz.elektron`, potem `adb shell am start -W -n pl.zse.bydgoszcz.elektron/.MainActivity`
+  (`TotalTime`). Klatki: `adb shell dumpsys gfxinfo pl.zse.bydgoszcz.elektron reset`, przewiń listę
+  (`adb shell input swipe ...`), potem `dumpsys gfxinfo pl.zse.bydgoszcz.elektron framestats`; czas wątku UI
+  to `DrawStart - IntendedVsync`. Mierz wersję release, bo debug Compose jest kilka razy wolniejszy.
+  Compose `Dialog` to osobne okno nad aplikacją i przy pełnoekranowej treści wyraźnie wydłuża klatki
+  (plany szkoły w `Dialog`: mediana ok. 28 ms, jako warstwa ok. 17 ms) - dlatego plany szkoły są warstwą
+  (`AnimatedVisibility` w `ElektronNavHost`), a zakryta treść pod nią nie jest rysowana.
 - **Czas na emulatorze:** `adb root` i `adb shell date MMDDhhmmYYYY.ss` (wyłącz wcześniej automatyczny
   czas). W aplikacji jest też symulowany czas w trybie dewelopera (Ustawienia → O aplikacji, 5 dotknięć
   logo).
 - **Raport od użytkownika:** „Zgłoś problem” zawiera wersję, telefon, stan uprawnień i logi z tagami
-  aplikacji (`Diagnostics.APP_TAGS`). Logi Przejazdów są celowo pominięte (przystanki), a parser
+  aplikacji (`Diagnostics.APP_TAGS`), a także diagnostykę widżetów (`WidgetDiagnostics`): ile widżetów jest na
+  ekranie, kiedy zaplanowano i kiedy przyszedł ostatni alarm odświeżenia (ze spóźnieniem i liczbą alarmów dziś),
+  ostatnie odświeżenie i błąd, co ostatnio pokazały widżety planu, grupę czuwania aplikacji, ograniczenie pracy
+  w tle i oszczędzanie energii. „Czas na widżecie stoi”: alarm nie przychodzi (spóźnienie, „minął”) albo
+  przychodzi, a widżet się nie przerysowuje (inna godzina w „Widżet …”). Logi Przejazdów są celowo pominięte (przystanki), a parser
   zastępstw nie loguje nazwisk - nie dodawaj danych osobowych do logów.

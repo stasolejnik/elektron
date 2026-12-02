@@ -60,6 +60,20 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
+import pl.zse.bydgoszcz.elektron.domain.model.ReminderMode
+import pl.zse.bydgoszcz.elektron.domain.model.TransitPreferences
+import pl.zse.bydgoszcz.elektron.presentation.common.BackgroundWork
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalSectionPageTitle
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalTour
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBarState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.rememberTopAppBarState
 
 
 // Lista kategorii Ustawień (karta klasy i grup na górze) i szkielet strony kategorii.
@@ -67,20 +81,20 @@ import androidx.compose.ui.text.font.FontWeight
 /** Strona kategorii: duży tytuł ze strzałką wstecz i lista sekcji. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsSubpage(title: String, onBack: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+internal fun SettingsSubpage(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             LargeTitleBar(title = title, scrollBehavior = scrollBehavior, navigationIcon = {
-                androidx.compose.material3.IconButton(onClick = onBack) {
+                IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć do ustawień")
                 }
             })
         }
     ) { padding ->
-        androidx.compose.runtime.CompositionLocalProvider(pl.zse.bydgoszcz.elektron.presentation.common.LocalSectionPageTitle provides title) {
+        CompositionLocalProvider(LocalSectionPageTitle provides title) {
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
@@ -96,18 +110,18 @@ internal fun SettingsSubpage(title: String, onBack: () -> Unit, content: android
 @Composable
 internal fun SettingsHome(
     state: SettingsViewModel.State,
-    transit: pl.zse.bydgoszcz.elektron.domain.model.TransitPreferences,
+    transit: TransitPreferences,
     devMode: Boolean,
     onSelectClass: (String) -> Unit,
     onOpenGroups: () -> Unit,
-    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
-    barState: androidx.compose.material3.TopAppBarState = androidx.compose.material3.rememberTopAppBarState(),
+    listState: LazyListState = rememberLazyListState(),
+    barState: TopAppBarState = rememberTopAppBarState(),
     onOpen: (SettingsPage) -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(barState)
     val ctx = LocalContext.current
     // Przewodnik: wskazywana kategoria na ekranie (lista mogła być przewinięta albo O aplikacji jest niżej).
-    val tourTarget = pl.zse.bydgoszcz.elektron.presentation.common.LocalTour.current?.currentTarget
+    val tourTarget = LocalTour.current?.currentTarget
     LaunchedEffect(tourTarget) {
         when (tourTarget) {
             "settings:class" -> listState.animateScrollToItem(0)
@@ -129,7 +143,7 @@ internal fun SettingsHome(
         ) {
             // Klasa i grupy osobno, na samej górze - od nich zależy wszystko inne.
             item(key = "class") {
-                androidx.compose.foundation.layout.Box(Modifier.tourTarget("settings:class")) {
+                Box(Modifier.tourTarget("settings:class")) {
                     ClassCard(state.classes, state.selectedClassId, onSelect = onSelectClass, onOpenGroups = onOpenGroups)
                 }
             }
@@ -140,7 +154,7 @@ internal fun SettingsHome(
                         "informacje szkoły".takeIf { state.notifyNotices },
                         "nowa wersja".takeIf { state.notifyUpdates && BuildConfig.UPDATE_CHECK },
                         "na żywo".takeIf { state.liveNotifications },
-                        "przypomnienia".takeIf { state.reminder.mode != pl.zse.bydgoszcz.elektron.domain.model.ReminderMode.OFF })
+                        "przypomnienia".takeIf { state.reminder.mode != ReminderMode.OFF })
                     CategoryRow(Icons.Outlined.Notifications, "Powiadomienia", modifier = Modifier.tourTarget("settings:notifications"), summary =
                         notifications.joinToString(", ").replaceFirstChar { it.uppercase() }.ifEmpty { "Wyłączone" }) { onOpen(SettingsPage.NOTIFICATIONS) }
                     CategoryDivider()
@@ -166,8 +180,8 @@ internal fun SettingsHome(
             }
             item(key = "system") {
                 GroupedSection(null) {
-                    var unrestricted by remember { mutableStateOf(pl.zse.bydgoszcz.elektron.presentation.common.BackgroundWork.isUnrestricted(ctx)) }
-                    OnResume { unrestricted = pl.zse.bydgoszcz.elektron.presentation.common.BackgroundWork.isUnrestricted(ctx) }
+                    var unrestricted by remember { mutableStateOf(BackgroundWork.isUnrestricted(ctx)) }
+                    OnResume { unrestricted = BackgroundWork.isUnrestricted(ctx) }
                     CategoryRow(Icons.Outlined.BatteryChargingFull, "Praca w tle",
                         if (unrestricted) "Bez ograniczeń" else "Telefon może usypiać aplikację", warning = !unrestricted) { onOpen(SettingsPage.BACKGROUND) }
                     if (BuildConfig.UPDATE_CHECK) {
@@ -190,7 +204,7 @@ internal fun SettingsHome(
 }
 
 @Composable
-internal fun CategoryRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, summary: String,
+internal fun CategoryRow(icon: ImageVector, title: String, summary: String,
     modifier: Modifier = Modifier, warning: Boolean = false, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
@@ -208,7 +222,7 @@ internal fun CategoryRow(icon: androidx.compose.ui.graphics.vector.ImageVector, 
             Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
             Text(summary, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                 fontWeight = if (warning) FontWeight.SemiBold else null,
-                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(22.dp))
     }

@@ -44,6 +44,8 @@ import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.cornerRadius
 import java.time.Duration
 import pl.zse.bydgoszcz.elektron.R
+import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
+import java.time.LocalDate
 
 /**
  * Widżet "Następna lekcja": trwająca albo najbliższa lekcja (z uwzględnieniem wybranych grup
@@ -56,6 +58,7 @@ class NextLessonWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val load: suspend () -> Pair<WidgetState, WidgetPalette> = {
             val state = WidgetDataLoader.load(context)
+            WidgetDiagnostics.rendered(context, "Następna lekcja", widgetDiagSummary(state, AppClock.now()))
             widgetTickAt(state, AppClock.now())?.let {
                 WidgetDataLoader.entryPoint(context).widgetUpdater().scheduleTick(it)
             }
@@ -156,7 +159,7 @@ class NextLessonWidget : GlanceAppWidget() {
             Spacer(GlanceModifier.defaultWeight())
             // Numer i tytuł otwierają szczegóły lekcji (reszta widżetu - plan).
             val openLesson = GlanceModifier.clickable(openLessonAction(LocalContext.current,
-                pl.zse.bydgoszcz.elektron.domain.model.LessonTarget(state.date, lesson.number)))
+                LessonTarget(state.date, lesson.number)))
             if (!compact) Text("${lesson.number}", modifier = openLesson,
                 style = TextStyle(color = lessonColor, fontSize = 30.sp, fontWeight = FontWeight.Bold), maxLines = 1)
             Text(if (compact) "${lesson.number}. ${lesson.title}" else lesson.title,
@@ -202,7 +205,7 @@ class NextLessonWidget : GlanceAppWidget() {
                 val color = if (following.isSubstitution) WidgetColors.substitution else WidgetColors.textSecondary
                 Spacer(GlanceModifier.height(4.dp))
                 val click = GlanceModifier.clickable(openLessonAction(LocalContext.current,
-                    pl.zse.bydgoszcz.elektron.domain.model.LessonTarget(state.date, following.number)))
+                    LessonTarget(state.date, following.number)))
                 if (followingLines >= 2) {
                     Text("Potem: ${following.number}. ${following.title}", modifier = click,
                         style = TextStyle(color = if (following.isSubstitution) WidgetColors.substitution else WidgetColors.textPrimary,
@@ -217,7 +220,7 @@ class NextLessonWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun Following(lesson: WidgetLesson, date: java.time.LocalDate) {
+    private fun Following(lesson: WidgetLesson, date: LocalDate) {
         val scale = LocalContext.current.resources.configuration.fontScale.coerceAtLeast(1f)
         val height = LocalSize.current.height.value
         val titleLines = if (height >= 180f * scale) 2 else 1
@@ -229,7 +232,7 @@ class NextLessonWidget : GlanceAppWidget() {
             Spacer(GlanceModifier.defaultWeight())
             val color = if (lesson.isSubstitution) WidgetColors.substitution else WidgetColors.textPrimary
             Text("${lesson.number}. ${lesson.title}", modifier = GlanceModifier.clickable(openLessonAction(LocalContext.current,
-                pl.zse.bydgoszcz.elektron.domain.model.LessonTarget(date, lesson.number))), style = TextStyle(color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = titleLines)
+                LessonTarget(date, lesson.number))), style = TextStyle(color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = titleLines)
             Text(lesson.timeRange, style = TextStyle(color = WidgetColors.textSecondary, fontSize = 12.sp), maxLines = 1)
             lesson.room?.let {
                 Text(Rooms.label(it), style = TextStyle(color = WidgetColors.textSecondary, fontSize = 12.sp), maxLines = 1)

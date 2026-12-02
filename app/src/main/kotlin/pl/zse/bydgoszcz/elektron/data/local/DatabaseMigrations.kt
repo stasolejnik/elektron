@@ -1,6 +1,7 @@
 package pl.zse.bydgoszcz.elektron.data.local
 
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /** Aktualna wersja schematu bazy. Podnosisz ją => MUSISZ dodać migrację poniżej. */
 const val DATABASE_VERSION = 5
@@ -35,19 +36,19 @@ object DatabaseMigrations {
 
     val ALL: Array<Migration> = arrayOf(
         object : Migration(2, 3) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE announcements ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
             }
         },
         // 1.0.1: informacje szkoły ze strony zastępstw (jedna na dzień).
         object : Migration(3, 4) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `school_notices` (`dateEpochDay` INTEGER NOT NULL, `text` TEXT NOT NULL, PRIMARY KEY(`dateEpochDay`))")
             }
         },
         // 1.0.2: obrazki i godzina aktualizacji informacji szkoły.
         object : Migration(4, 5) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE school_notices ADD COLUMN images TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE school_notices ADD COLUMN updated TEXT")
             }

@@ -39,6 +39,9 @@ import pl.zse.bydgoszcz.elektron.presentation.schoolplans.SchoolPlansViewModel
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 
 /**
  * Szczegóły lekcji po dotknięciu (widok tygodnia i dnia): tylko dane, które aplikacja ma ze
@@ -124,7 +127,7 @@ internal fun LessonDetailsSheet(
                     Field("Zapisana dla", LessonNote.subjectLabel(it.subject, personal.styles), MaterialTheme.colorScheme.tertiary)
             }
             onEditNote?.let { action ->
-                androidx.compose.material3.TextButton(onClick = action) { Text(if (userNote == null) "Dodaj notatkę" else "Edytuj notatkę") }
+                TextButton(onClick = action) { Text(if (userNote == null) "Dodaj notatkę" else "Edytuj notatkę") }
             }
             lesson.note?.takeIf { sub == null && lesson.groups.isNotEmpty() }?.let { Field("Uwaga", it) }
         }
@@ -152,7 +155,7 @@ private fun Field(label: String, value: String, valueColor: Color = Color.Unspec
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
         }
-        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

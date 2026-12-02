@@ -15,13 +15,14 @@ import pl.zse.bydgoszcz.elektron.ElektronActivity
 import pl.zse.bydgoszcz.elektron.domain.model.*
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import java.time.format.DateTimeFormatter
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
 
 /** Dostęp również do notatek ze starych lub usuniętych z planu lekcji. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LessonNotesLibrary(notes: List<LessonNote>, viewModel: LessonNotesViewModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val today = pl.zse.bydgoszcz.elektron.presentation.common.rememberNow().value.toLocalDate()
+    val today = rememberNow().value.toLocalDate()
     val sortedNotes = remember(notes, today) { notes.sortedWith(compareBy<LessonNote> { it.date < today }
         .thenBy { if (it.date < today) -it.date.toEpochDay() else it.date.toEpochDay() }.thenBy { it.number }) }
     var deleting by remember { mutableStateOf<LessonNote?>(null) }

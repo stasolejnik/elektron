@@ -34,6 +34,8 @@ import pl.zse.bydgoszcz.elektron.testutil.FakeSettings
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import java.time.ZoneId
 
 /** Powiadomienie na żywo w systemie: kanał, stałe ID, chronometr, ukrywanie i wyłączanie. */
 @RunWith(RobolectricTestRunner::class)
@@ -90,7 +92,7 @@ class LiveLessonSchedulerTest {
         assertEquals("Teraz: 1. mat · s.\u2060\u00A0\u2060105", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
         assertTrue(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
         assertTrue(n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
-        assertEquals(day.atTime(8, 45).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), n.`when`)
+        assertEquals(day.atTime(8, 45).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), n.`when`)
         assertNotNull(n.publicVersion)
         assertEquals(NotificationManager.IMPORTANCE_LOW, manager.getNotificationChannel(LocalNotificationSink.CHANNEL_LIVE).importance)
         assertNull(manager.getNotificationChannel(LocalNotificationSink.CHANNEL_LIVE).sound)
@@ -100,7 +102,7 @@ class LiveLessonSchedulerTest {
         assertEquals("Lekcje do 09:40 · 1 h 30 min", n.extras.getCharSequence(Notification.EXTRA_SUB_TEXT).toString())
         // Pasek i napis odświeżane co minutę alarmem bez budzenia telefonu.
         val progress = alarms.scheduledAlarms.single { it.type == AlarmManager.RTC }
-        assertEquals(day.atTime(8, 11).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() + 1_000L, progress.triggerAtTime)
+        assertEquals(day.atTime(8, 11).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + 1_000L, progress.triggerAtTime)
     }
 
     @Test fun hideTodayRemovesUntilTomorrowAndDisablingCancels() = runBlocking {
@@ -141,10 +143,10 @@ class LiveLessonSchedulerTest {
 
     @Test fun simulatedTimeDrivesContentWhileAlarmsUseRealTime() = runBlocking {
         settings.liveFlow.value = true
-        val zone = java.time.ZoneId.systemDefault()
+        val zone = ZoneId.systemDefault()
         val simulated = day.atTime(8, 10).atZone(zone).toInstant().toEpochMilli()
         val offset = simulated - System.currentTimeMillis()
-        pl.zse.bydgoszcz.elektron.domain.util.AppClock.restore(offset)
+        AppClock.restore(offset)
         try {
             scheduler.reschedule()                 // czas aplikacji (symulowany)
             val n = requireNotNull(live())
@@ -155,6 +157,6 @@ class LiveLessonSchedulerTest {
             assertTrue("odliczanie ok. 35 min, było ${left / 60000} min", left in 34 * 60_000L..36 * 60_000L)
             val alarm = requireNotNull(alarms.peekNextScheduledAlarm())
             assertTrue(alarm.triggerAtTime - System.currentTimeMillis() in 0..36 * 60_000L)
-        } finally { pl.zse.bydgoszcz.elektron.domain.util.AppClock.restore(0L) }
+        } finally { AppClock.restore(0L) }
     }
 }

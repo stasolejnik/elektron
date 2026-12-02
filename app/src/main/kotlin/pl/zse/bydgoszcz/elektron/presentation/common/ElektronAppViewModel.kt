@@ -32,6 +32,11 @@ import pl.zse.bydgoszcz.elektron.presentation.navigation.ElektronRoutes
 import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.data.repository.LessonNotesRepository
+import pl.zse.bydgoszcz.elektron.data.repository.TransitPreferencesRepository
+import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
+import pl.zse.bydgoszcz.elektron.work.NoteReminderScheduler
+import android.util.Log
 
 @HiltViewModel
 class ElektronAppViewModel @Inject constructor(
@@ -39,16 +44,16 @@ class ElektronAppViewModel @Inject constructor(
     private val timetableRepo: TimetableRepository,
     coordinator: SyncCoordinator,
     reminders: LessonReminderScheduler,
-    noteReminders: pl.zse.bydgoszcz.elektron.work.NoteReminderScheduler,
-    notes: pl.zse.bydgoszcz.elektron.data.repository.LessonNotesRepository,
-    private val transitPreferences: pl.zse.bydgoszcz.elektron.data.repository.TransitPreferencesRepository
+    noteReminders: NoteReminderScheduler,
+    notes: LessonNotesRepository,
+    private val transitPreferences: TransitPreferencesRepository
 ) : ViewModel() {
 
     data class AppState(
         val themeMode: ThemeMode = ThemeMode.SYSTEM,
         val dynamicColor: Boolean = false,
         val accent: AccentSetting = AccentSetting(),
-        val look: pl.zse.bydgoszcz.elektron.domain.model.LookSetting = pl.zse.bydgoszcz.elektron.domain.model.LookSetting(),
+        val look: LookSetting = LookSetting(),
         val selectedClassId: String? = null,
         /** Klasa, dla której przeszedł krok wyboru grup — różna od selectedClassId => pokaż krok. */
         val groupsConfiguredFor: String? = null,
@@ -67,7 +72,7 @@ class ElektronAppViewModel @Inject constructor(
     init {
         combine(settings.selectedClassId, settings.activeGroupSelections, notes.remindersEnabled, notes.reminderTiming) { a, b, c, d -> listOf(a, b, c, d) }
             .distinctUntilChanged().onEach { noteReminders.requestReschedule() }
-            .catch { android.util.Log.w("LessonNotes", "Nie udało się odczytać notatek", it) }.launchIn(viewModelScope)
+            .catch { Log.w("LessonNotes", "Nie udało się odczytać notatek", it) }.launchIn(viewModelScope)
         // Przypomnienia przeliczane przy starcie i przy każdej zmianie, która zmienia ich
         // termin lub treść (klasa, grupy, nazwy przedmiotów, ustawienia przypomnień) -
         // nie trzeba czekać na najbliższą synchronizację.
@@ -88,7 +93,7 @@ class ElektronAppViewModel @Inject constructor(
                 val today = AppClock.today()
                 runCatchingCancellable {
                     if (cid == null || timetableRepo.hasLessons(cid, today, today.plusDays(7))) reminders.requestReschedule()
-                }.onFailure { android.util.Log.w("LessonReminders", "Nie udało się sprawdzić planu; kolejna zmiana ponowi próbę", it) }
+                }.onFailure { Log.w("LessonReminders", "Nie udało się sprawdzić planu; kolejna zmiana ponowi próbę", it) }
             }
             .launchIn(viewModelScope)
         viewModelScope.launch {

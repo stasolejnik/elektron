@@ -26,29 +26,37 @@ import kotlinx.coroutines.launch
 import pl.zse.bydgoszcz.elektron.domain.model.Announcement
 import pl.zse.bydgoszcz.elektron.domain.repository.AnnouncementsRepository
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
+import pl.zse.bydgoszcz.elektron.domain.repository.NetworkStatus
+import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
+import pl.zse.bydgoszcz.elektron.domain.repository.SubstitutionsRepository
+import pl.zse.bydgoszcz.elektron.presentation.common.currentDateFlow
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AnnouncementsViewModel @Inject constructor(
     private val repo: AnnouncementsRepository,
     private val coordinator: SyncCoordinator,
-    network: pl.zse.bydgoszcz.elektron.domain.repository.NetworkStatus = pl.zse.bydgoszcz.elektron.domain.repository.NetworkStatus.AlwaysOnline,
+    network: NetworkStatus = NetworkStatus.AlwaysOnline,
     /** Informacje szkoły ze strony zastępstw (null w testach - bez nich). */
-    substitutions: pl.zse.bydgoszcz.elektron.domain.repository.SubstitutionsRepository? = null,
-    settings: pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository? = null
+    substitutions: SubstitutionsRepository? = null,
+    settings: SettingsRepository? = null
 ) : ViewModel() {
 
     /**
      * Informacje szkoły na dziś i kolejne dni (np. zamiana sal) - na górze listy, gdy włączone
      * (Ustawienia -> Strona główna, domyślnie tak). Puste dni (sama godzina publikacji) pomijane.
      */
-    val notices: StateFlow<List<Pair<java.time.LocalDate, pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice>>> =
+    val notices: StateFlow<List<Pair<LocalDate, SchoolNotice>>> =
         if (substitutions == null || settings == null) MutableStateFlow(emptyList())
-        else combine(settings.showNotices, pl.zse.bydgoszcz.elektron.presentation.common.currentDateFlow()
+        else combine(settings.showNotices, currentDateFlow()
             .flatMapLatest { day -> substitutions.observeNotices(day) }) { show, notices ->
             if (!show) emptyList() else notices.filter { it.value.hasContent }.toList().sortedBy { it.first }
         }.catch { emit(emptyList()) }
-            .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyList())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private companion object { const val PAGE_SIZE = 10 }
 
@@ -86,7 +94,7 @@ class AnnouncementsViewModel @Inject constructor(
     val articleLoading = MutableStateFlow(false)
     val articleError = MutableStateFlow<String?>(null)
     val message = MutableStateFlow<String?>(null)
-    private var articleJob: kotlinx.coroutines.Job? = null
+    private var articleJob: Job? = null
     private var articleRequest = 0L
 
     fun consumeMessage(expected: String) { if (message.value == expected) message.value = null }
@@ -237,7 +245,7 @@ class AnnouncementsViewModel @Inject constructor(
                             visibleCount.value = maxOf(visibleCount.value, shown + maxOf(r.added, PAGE_SIZE))
                     }
                     .onFailure { if (repo.archiveGeneration.first() == requestedGeneration) loadMoreError.value = true }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            } catch (e: CancellationException) { throw e }
             catch (_: Exception) { loadMoreError.value = true }
             finally {
                 loadingMore.value = false
@@ -257,7 +265,7 @@ class AnnouncementsViewModel @Inject constructor(
                 outcome.failures[SyncOutcome.ANNOUNCEMENTS]?.let {
                     message.value = "Nie udało się odświeżyć ogłoszeń. ${SyncErrors.userMessage(it)}"
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            } catch (e: CancellationException) { throw e }
             catch (e: Exception) { message.value = "Nie udało się odświeżyć ogłoszeń. ${SyncErrors.userMessage(e)}" }
             finally {
                 // Dawniej bez try/finally — wyjątek zostawiał wieczny spinner odświeżania.

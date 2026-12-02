@@ -15,6 +15,10 @@ import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.SubstitutionsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.data.repository.AndroidNetworkStatus
+import pl.zse.bydgoszcz.elektron.data.update.UpdateRepositoryImpl
+import pl.zse.bydgoszcz.elektron.domain.repository.NetworkStatus
+import pl.zse.bydgoszcz.elektron.domain.repository.UpdateRepository
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -30,10 +34,10 @@ abstract class RepositoryModule {
     abstract fun bindAnnouncementsRepository(impl: AnnouncementsRepositoryImpl): AnnouncementsRepository
 
     @Binds @Singleton
-    abstract fun bindNetworkStatus(impl: pl.zse.bydgoszcz.elektron.data.repository.AndroidNetworkStatus): pl.zse.bydgoszcz.elektron.domain.repository.NetworkStatus
+    abstract fun bindNetworkStatus(impl: AndroidNetworkStatus): NetworkStatus
 
     @Binds @Singleton
-    abstract fun bindUpdateRepository(impl: pl.zse.bydgoszcz.elektron.data.update.UpdateRepositoryImpl): pl.zse.bydgoszcz.elektron.domain.repository.UpdateRepository
+    abstract fun bindUpdateRepository(impl: UpdateRepositoryImpl): UpdateRepository
 
     @Binds @Singleton
     abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository

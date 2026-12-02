@@ -34,6 +34,17 @@ import java.time.DayOfWeek as JavaDayOfWeek
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.data.local.LessonEntity
+import pl.zse.bydgoszcz.elektron.data.local.LessonGroupEntity
+import pl.zse.bydgoszcz.elektron.data.local.SubstitutionEntity
+import pl.zse.bydgoszcz.elektron.domain.model.ClassMismatchException
+import pl.zse.bydgoszcz.elektron.domain.model.ClassNames
+import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
+import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
+import java.io.IOException
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 @Singleton
 class TimetableRepositoryImpl @Inject constructor(
@@ -91,7 +102,7 @@ class TimetableRepositoryImpl @Inject constructor(
                 if (complete && plausible(freshRooms.size, rooms.size) && rooms.keys.any { id -> freshRooms.none { it.id == id } })
                     roomDao.deleteExcept(freshRooms.map { it.id })
             }
-            if (!complete && !firstList) throw java.io.IOException("Lista klas niepełna (bez nauczycieli albo sal)")
+            if (!complete && !firstList) throw IOException("Lista klas niepełna (bez nauczycieli albo sal)")
         }
     }
 
@@ -114,7 +125,7 @@ class TimetableRepositoryImpl @Inject constructor(
                 val anchorMonday = maxOf(anchorDate, LocalDate.now()).with(JavaDayOfWeek.MONDAY)
                 // Bieżące WEEKS_AHEAD tygodni + oglądany tydzień (bez tygodni pomiędzy - tydzień +40 nie
                 // zapisuje 41 tygodni lekcji).
-                val anchorOffset = java.time.temporal.ChronoUnit.WEEKS.between(monday, anchorMonday)
+                val anchorOffset = ChronoUnit.WEEKS.between(monday, anchorMonday)
                 val weekOffsets = (0L until WEEKS_AHEAD.toLong()) + listOf(anchorOffset).filter { it >= WEEKS_AHEAD }
                 val weeks = weekOffsets.max() + 1
                 val dto = source.fetchTimetable(classId)
@@ -122,13 +133,13 @@ class TimetableRepositoryImpl @Inject constructor(
                 // żeby użytkownik dostał komunikat zamiast cichego braku aktualizacji.
                 if (!dto.layoutOk) throw SchoolPageChangedException("plan lekcji")
                 // Przenumerowane klasy: pod tym identyfikatorem jest już plan innej klasy.
-                val pageClass = pl.zse.bydgoszcz.elektron.domain.model.ClassNames.shortName(dto.className)
+                val pageClass = ClassNames.shortName(dto.className)
                 if (expectedClass != null && pageClass.isNotEmpty() && !pageClass.equals(expectedClass, ignoreCase = true))
-                    throw pl.zse.bydgoszcz.elektron.domain.model.ClassMismatchException(expectedClass, pageClass)
+                    throw ClassMismatchException(expectedClass, pageClass)
                 if (dto.lessons.any { cell ->
                     (cell.groups.isNotEmpty() || cell.note != null) &&
-                        (runCatching { java.time.LocalTime.parse(cell.timeFrom) }.getOrNull() == null ||
-                         runCatching { java.time.LocalTime.parse(cell.timeTo) }.getOrNull() == null ||
+                        (runCatching { LocalTime.parse(cell.timeFrom) }.getOrNull() == null ||
+                         runCatching { LocalTime.parse(cell.timeTo) }.getOrNull() == null ||
                          cell.timeTo <= cell.timeFrom)
                 }) throw SchoolPageChangedException("plan lekcji")
                 if (dto.lessons.isEmpty()) return@runCatchingCancellable
@@ -136,8 +147,8 @@ class TimetableRepositoryImpl @Inject constructor(
                 // tygodnia anchorDate — w weekend cały zapisany tydzień był w przeszłości
                 // i Start pokazywał "Brak nadchodzących lekcji". Teraz jeden fetch,
                 // zapis na WEEKS_AHEAD tygodni (pokrywa 21-dniowy zakres Startu).
-                val lessons = mutableListOf<pl.zse.bydgoszcz.elektron.data.local.LessonEntity>()
-                val groups = mutableListOf<pl.zse.bydgoszcz.elektron.data.local.LessonGroupEntity>()
+                val lessons = mutableListOf<LessonEntity>()
+                val groups = mutableListOf<LessonGroupEntity>()
                 for (w in weekOffsets) {
                     val (l, g) = TimetableMapper.toEntities(dto, monday.plusWeeks(w))
                     lessons += l
@@ -241,8 +252,8 @@ class TimetableRepositoryImpl @Inject constructor(
     }
 
     private suspend fun assembleLessons(
-        lessonEntities: List<pl.zse.bydgoszcz.elektron.data.local.LessonEntity>,
-        subEntities: List<pl.zse.bydgoszcz.elektron.data.local.SubstitutionEntity>,
+        lessonEntities: List<LessonEntity>,
+        subEntities: List<SubstitutionEntity>,
         notices: Map<LocalDate, String>
     ): List<Lesson> {
         if (lessonEntities.isEmpty()) return emptyList()
@@ -253,7 +264,7 @@ class TimetableRepositoryImpl @Inject constructor(
         val raw = lessonEntities.mapNotNull { le ->
             TimetableMapper.toDomain(le, groupsByLesson[le.id].orEmpty(), subs)
         }
-        return enrichWithTeacherNames(pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons.apply(raw, notices))
+        return enrichWithTeacherNames(ShortenedLessons.apply(raw, notices))
     }
 
     override suspend fun getLessonsOnce(classId: String, from: LocalDate, to: LocalDate): List<Lesson> =
@@ -280,7 +291,7 @@ class TimetableRepositoryImpl @Inject constructor(
             lessons.map { l ->
                 l.copy(groups = l.groups.map { g ->
                     // Inicjał ze spacją ("M. Kucharska") - jak nauczyciele na stronie zastępstw.
-                    val full = g.teacherCode?.let { byCode[it]?.fullName }?.let(pl.zse.bydgoszcz.elektron.domain.model.TeacherNames::display)
+                    val full = g.teacherCode?.let { byCode[it]?.fullName }?.let(TeacherNames::display)
                     if (full == null) g else LessonGroup(
                         g.subject, g.teacherCode, g.teacherUrl, full,
                         g.room, g.roomUrl, g.groupLabel, g.classRef
@@ -290,7 +301,7 @@ class TimetableRepositoryImpl @Inject constructor(
         }
 
     companion object {
-        private val PL_DATE = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
+        private val PL_DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy")
         private const val TAG = "TimetableRepositoryImpl"
         /** Ile tygodni do przodu zapisujemy szablon planu (4 tyg. > 21-dniowy zakres Startu). */
         private const val WEEKS_AHEAD = 4

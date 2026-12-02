@@ -4,11 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 import pl.zse.bydgoszcz.elektron.domain.model.*
 import java.time.*
+import pl.zse.bydgoszcz.elektron.domain.model.DayOfWeek
 
 class WeekOpeningTest {
     private val today = LocalDate.of(2026, 10, 7)
     private fun lesson(day: LocalDate, start: String = "08:55", end: String = "09:40") =
-        Lesson("l$day", "o3", "1D", day, pl.zse.bydgoszcz.elektron.domain.model.DayOfWeek.fromIso(day.dayOfWeek.value)!!, 1, LocalTime.parse(start), LocalTime.parse(end), emptyList(), null, null)
+        Lesson("l$day", "o3", "1D", day, DayOfWeek.fromIso(day.dayOfWeek.value)!!, 1, LocalTime.parse(start), LocalTime.parse(end), emptyList(), null, null)
     @Test fun afterLessonsSelectsNextDayWithinSameWeekAndItsFirstLesson() {
         val now = today.atTime(15, 20)
         val preferred = TimetableViewModel.preferredDay(today, now.toLocalTime(), LocalTime.of(14, 30))

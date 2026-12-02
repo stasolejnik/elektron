@@ -5,13 +5,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.io.IOException
 
 class CancellableCatchingTest {
 
     @Test
     fun catchesOrdinaryErrors() {
-        val r = runCatchingCancellable<Int> { throw java.io.IOException("x") }
-        assertTrue(r.exceptionOrNull() is java.io.IOException)
+        val r = runCatchingCancellable<Int> { throw IOException("x") }
+        assertTrue(r.exceptionOrNull() is IOException)
         assertEquals(5, runCatchingCancellable { 5 }.getOrThrow())
     }
 

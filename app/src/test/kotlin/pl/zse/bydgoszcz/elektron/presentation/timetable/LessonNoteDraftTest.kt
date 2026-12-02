@@ -21,6 +21,7 @@ import pl.zse.bydgoszcz.elektron.widget.WidgetUpdater
 import pl.zse.bydgoszcz.elektron.work.*
 import java.io.File
 import java.time.*
+import pl.zse.bydgoszcz.elektron.domain.model.DayOfWeek
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -33,7 +34,7 @@ class LessonNoteDraftTest {
         val file = File(app.cacheDir, "draft-${System.nanoTime()}.preferences_pb")
         val notes = LessonNotesRepository(PreferenceDataStoreFactory.create(scope = scope, produceFile = { file }))
         val day = LocalDate.now().plusDays(2)
-        val lesson = Lesson("l", "o3", "1D", day, pl.zse.bydgoszcz.elektron.domain.model.DayOfWeek.fromIso(day.dayOfWeek.value)!!, 1,
+        val lesson = Lesson("l", "o3", "1D", day, DayOfWeek.fromIso(day.dayOfWeek.value)!!, 1,
             LocalTime.of(9, 0), LocalTime.of(9, 45), emptyList(), null, null)
         val currentLessons = MutableStateFlow(listOf(lesson))
         val timetable = object : TimetableRepository {

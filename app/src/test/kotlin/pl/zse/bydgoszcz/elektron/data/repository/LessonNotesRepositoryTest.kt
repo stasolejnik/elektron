@@ -14,22 +14,30 @@ import android.content.Context
 import java.io.File
 import java.time.LocalDate
 import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
+import pl.zse.bydgoszcz.elektron.domain.model.NoteReminderSettings
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import java.io.IOException
+import java.time.LocalTime
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.flowOf
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LessonNotesRepositoryTest {
     @Test fun writeFailureIsReportedWithoutDiscardingStoredData() = runBlocking {
-        val store = object : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
-            override val data = kotlinx.coroutines.flow.flowOf(androidx.datastore.preferences.core.emptyPreferences())
-            override suspend fun updateData(transform: suspend (androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences): androidx.datastore.preferences.core.Preferences {
-                throw java.io.IOException("Brak miejsca")
+        val store = object : DataStore<Preferences> {
+            override val data = flowOf(emptyPreferences())
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                throw IOException("Brak miejsca")
             }
         }
         val repo = LessonNotesRepository(store)
         try {
             repo.save(LessonNote("o3", LocalDate.now().plusDays(1), 1, "mat", "Ważna treść", 0))
             fail("Błąd zapisu musi zostać zgłoszony")
-        } catch (_: java.io.IOException) { }
+        } catch (_: IOException) { }
         assertTrue(repo.notes.first().isEmpty())
     }
     /** Jeden nieczytelny wpis (np. zła data) nie ukrywa pozostałych notatek. */
@@ -39,7 +47,7 @@ class LessonNotesRepositoryTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val store = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
         try {
-            store.edit { it[androidx.datastore.preferences.core.stringPreferencesKey("notes")] =
+            store.edit { it[stringPreferencesKey("notes")] =
                 """[{"class":"o3","date":"2026-13-45","number":2,"subject":"mat","text":"zła","revision":1},
                     {"class":"o3","date":"2026-11-10","number":3,"subject":"fiz","text":"dobra","revision":2}]""" }
             assertEquals(listOf("dobra"), LessonNotesRepository(store).notes.first().map { it.text })
@@ -55,8 +63,8 @@ class LessonNotesRepositoryTest {
             assertFalse(repo.remindersEnabled.first())
             val first = LessonNote("o3", LocalDate.of(2026, 10, 6), 2, "mat", "Linia 1\n\"Tekst\" i zażółć", 0)
             repo.save(first); repo.save(first.copy(classId = "o4", text = "Druga klasa")); repo.setReminders(true)
-            val timing = pl.zse.bydgoszcz.elektron.domain.model.NoteReminderSettings(previousDay = false,
-                time = java.time.LocalTime.of(21, 15), minutesBefore = 15)
+            val timing = NoteReminderSettings(previousDay = false,
+                time = LocalTime.of(21, 15), minutesBefore = 15)
             repo.setReminderTiming(timing)
             val saved = repo.notes.first().first { it.classId == "o3" }
             assertEquals(first.text, saved.text)

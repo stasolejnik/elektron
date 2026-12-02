@@ -2,6 +2,9 @@ package pl.zse.bydgoszcz.elektron.domain.sync
 
 import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
 import java.time.LocalTime
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 object BackgroundSyncPolicy {
     /** Noc: szkoła nie publikuje wtedy zastępstw ani ogłoszeń - sprawdzanie co 15 min tylko budziło radio. */
@@ -24,9 +27,9 @@ object BackgroundSyncPolicy {
      * Dzień bez lekcji, w którym zastępstwa sprawdzane są rzadziej - poza popołudniem przed dniem lekcyjnym
      * (np. niedziela od 15:00), kiedy szkoła publikuje zastępstwa na jutro.
      */
-    fun isRestDay(date: java.time.LocalDate, time: LocalTime): Boolean {
-        fun schoolDay(d: java.time.LocalDate) = d.dayOfWeek != java.time.DayOfWeek.SATURDAY &&
-            d.dayOfWeek != java.time.DayOfWeek.SUNDAY && !pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar.isDayOff(d)
+    fun isRestDay(date: LocalDate, time: LocalTime): Boolean {
+        fun schoolDay(d: LocalDate) = d.dayOfWeek != DayOfWeek.SATURDAY &&
+            d.dayOfWeek != DayOfWeek.SUNDAY && !SchoolCalendar.isDayOff(d)
         if (schoolDay(date)) return false
         return !(time >= EVENING_BEFORE_SCHOOL && schoolDay(date.plusDays(1)))
     }

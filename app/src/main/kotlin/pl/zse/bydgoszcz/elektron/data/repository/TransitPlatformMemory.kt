@@ -1,10 +1,12 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.abs
 
 /**
  * Tryb "Szkoła" w Przejazdach: które stanowiska przy szkole (do 1 km, ok. 50) warto pytać o kursy do danego celu.
@@ -61,7 +63,7 @@ internal object TransitPlatformSelection {
 
     private fun minuteOfDay(ms: Long, zone: ZoneId): Int = Instant.ofEpochMilli(ms).atZone(zone).toLocalTime().let { it.hour * 60 + it.minute }
 
-    private fun circularDistance(a: Int, b: Int): Int = minOf(kotlin.math.abs(a - b), 24 * 60 - kotlin.math.abs(a - b))
+    private fun circularDistance(a: Int, b: Int): Int = minOf(abs(a - b), 24 * 60 - abs(a - b))
 }
 
 /**
@@ -120,7 +122,7 @@ internal class TransitPlatformMemory(private val file: File?) {
                 map.put(key, JSONObject().put("useful", JSONObject(e.useful as Map<*, *>)).put("full", JSONArray(e.fullChecks))
                     .put("lines", JSONObject().apply { e.lines.forEach { (id, l) -> put(id, JSONArray(l.sorted())) } }))
             }
-            val atomic = android.util.AtomicFile(f)
+            val atomic = AtomicFile(f)
             val out = atomic.startWrite()
             try { out.write(JSONObject().put("v", 1).put("entries", map).toString().toByteArray()); atomic.finishWrite(out) }
             catch (e: Exception) { atomic.failWrite(out); throw e }

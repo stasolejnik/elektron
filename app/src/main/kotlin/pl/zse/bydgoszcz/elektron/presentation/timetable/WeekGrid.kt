@@ -61,6 +61,11 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.math.max
+import pl.zse.bydgoszcz.elektron.domain.model.LessonClock
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
 
 /** Wysokość minuty lekcji w siatce: 45 min = ok. 52 dp (3 linie nazwy przedmiotu). */
 private val PER_MINUTE: Dp = 1.15.dp
@@ -145,7 +150,7 @@ private fun WeekHeader(days: List<TimetableViewModel.DayColumn>, today: LocalDat
             // (dawniej kółko dostawał dzień wybrany do przewinięcia, np. środa następnego tygodnia).
             val isToday = day.date == today
             // Dzień wolny (święto, ferie): nagłówek przygaszony jak lekcje w kolumnie.
-            val off = pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar.isDayOff(day.date)
+            val off = SchoolCalendar.isDayOff(day.date)
             val labelColor = if (off) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
             Column(
                 Modifier.weight(1f).semantics(mergeDescendants = true) {},
@@ -202,7 +207,7 @@ private fun DayGridColumn(
     // Dzisiejsza kolumna - delikatne tło w kolorze akcentu.
     val todayTint = if (nowMinute != null) nowColor.copy(alpha = 0.06f) else Color.Transparent
     // Dzień wolny: zwykły plan ze strony szkoły przygaszony, bez trwającej lekcji.
-    val off = pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar.isDayOff(day.date)
+    val off = SchoolCalendar.isDayOff(day.date)
     Box(
         modifier.height(totalMin * PER_MINUTE).background(todayTint).drawBehind {
             // Pionowa linia kolumny i poziome linie pełnych godzin.
@@ -223,7 +228,7 @@ private fun DayGridColumn(
             LessonTile(
                 lesson = lesson,
                 lengthMin = length,
-                ongoing = !off && nowMinute != null && pl.zse.bydgoszcz.elektron.domain.model.LessonClock.isOngoing(lesson, nowTime),
+                ongoing = !off && nowMinute != null && LessonClock.isOngoing(lesson, nowTime),
                 modifier = Modifier.offset(y = from * PER_MINUTE).height(length * PER_MINUTE).fillMaxWidth()
                     .then(if (off) Modifier.graphicsLayer { alpha = 0.4f } else Modifier)
                     .then(if (ownPlan && !off && lesson == day.lessons.first()) Modifier.tourTarget("plan:lesson") else Modifier),
@@ -242,7 +247,7 @@ private fun DayGridColumn(
     }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifier: Modifier, hasNote: Boolean, onLongClick: (() -> Unit)?, onClick: () -> Unit) {
     // Ile linii nazwy mieści kafelek (14 sp na linię, 6 dp marginesów) - wielokropek działa
@@ -283,7 +288,7 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Dodaj lub edytuj notatkę").semantics(mergeDescendants = true) { contentDescription = description }
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(bar))
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp)) {
             // Zastępstwo: zamiast samej strzałki - przedmiot i co się dzieje (zastępca albo informacja
             // szkoły) z salą. Sam numer sali bez zastępcy jako "s. 12", nie gołe "12".
             val tileText = if (sub != null) {
@@ -294,7 +299,7 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
             } else name
             // Nazwa przedmiotu bez przerwy w środku słowa ("e_zdrowot / na", "Zaj.Prakt_ / 1"): gdy jej najdłuższe
             // słowo nie mieści się w kafelku (wąskie kolumny, duża czcionka), tekst lekko maleje - najwyżej do 9 sp.
-            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val measurer = rememberTextMeasurer()
             val baseStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)
             val available = constraints.maxWidth
             // Pierwsza nazwa w kafelku: lekcja z zastępstwa albo przedmiot z planu (nazwiska mogą się uciąć).

@@ -3,6 +3,7 @@ package pl.zse.bydgoszcz.elektron.presentation.common
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.zse.bydgoszcz.elektron.BuildConfig
 
 class ChangelogTest {
     @Test fun stableUpdateFrom100ShowsOnlyStableEntries() {
@@ -17,8 +18,8 @@ class ChangelogTest {
 
     @Test fun newestEntryMatchesBuildVersion() {
         val newest = Changelog.entries.maxBy { it.versionCode }
-        assertEquals(pl.zse.bydgoszcz.elektron.BuildConfig.VERSION_CODE, newest.versionCode)
-        assertTrue(pl.zse.bydgoszcz.elektron.BuildConfig.VERSION_NAME.startsWith(newest.versionName))
+        assertEquals(BuildConfig.VERSION_CODE, newest.versionCode)
+        assertTrue(BuildConfig.VERSION_NAME.startsWith(newest.versionName))
     }
 
     @Test fun textsHaveNoLongDashes() {
@@ -27,6 +28,6 @@ class ChangelogTest {
 
     @Test fun updateNotificationItemOnlyInTheGitHubBuild() {
         val item = Changelog.entries.first { it.versionCode == 38 }.items.any { it.startsWith("Powiadomienie o nowej wersji") }
-        assertEquals(pl.zse.bydgoszcz.elektron.BuildConfig.UPDATE_CHECK, item)
+        assertEquals(BuildConfig.UPDATE_CHECK, item)
     }
 }

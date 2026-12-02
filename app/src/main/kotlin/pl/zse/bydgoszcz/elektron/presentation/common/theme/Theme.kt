@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
 
 /**
  * Motyw eLektrona — spójna identyfikacja z logo zamiast kolorów z tapety,
@@ -33,7 +34,7 @@ fun ElektronTheme(
     /** Kolor akcentu (Ustawienia -> Wygląd); nie dotyczy kolorów z tapety. */
     accent: AccentSetting = AccentSetting(),
     /** Główny wygląd (Ustawienia -> Wygląd); nie dotyczy kolorów z tapety. */
-    look: pl.zse.bydgoszcz.elektron.domain.model.LookSetting = pl.zse.bydgoszcz.elektron.domain.model.LookSetting(),
+    look: LookSetting = LookSetting(),
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current

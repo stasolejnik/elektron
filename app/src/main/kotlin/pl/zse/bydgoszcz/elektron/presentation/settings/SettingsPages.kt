@@ -54,6 +54,11 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.SystemUpdate
+import pl.zse.bydgoszcz.elektron.presentation.common.Changelog
+import pl.zse.bydgoszcz.elektron.presentation.common.ChangelogDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalTour
+import pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidNotice
 
 
 // Sekcje stron kategorii: aktualizacje, dane, o aplikacji, tryb dewelopera.
@@ -165,7 +170,7 @@ internal fun AboutSection(viewModel: SettingsViewModel, devMode: Boolean, showTo
     }
     var showRecommend by rememberSaveable { mutableStateOf(false) }
     if (showRecommend) RecommendDialog(onDismiss = { showRecommend = false })
-    val tour = pl.zse.bydgoszcz.elektron.presentation.common.LocalTour.current
+    val tour = LocalTour.current
     GroupedSection("O aplikacji", icon = Icons.Outlined.Info) {
         Column(
             Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 4.dp),
@@ -235,15 +240,15 @@ internal fun DevSection(viewModel: SettingsViewModel) {
     // Podgląd "Co nowego": to samo okno, które zobaczy ktoś aktualizujący z poprzedniej wersji (bez zmiany zapisu).
     var showChangelog by rememberSaveable { mutableStateOf(false) }
     if (showChangelog) {
-        val code = pl.zse.bydgoszcz.elektron.BuildConfig.VERSION_CODE
-        val entries = pl.zse.bydgoszcz.elektron.presentation.common.Changelog.newerThan(code - 1, pl.zse.bydgoszcz.elektron.BuildConfig.VERSION_NAME)
-            .ifEmpty { pl.zse.bydgoszcz.elektron.presentation.common.Changelog.entries.take(1) }
-        pl.zse.bydgoszcz.elektron.presentation.common.ChangelogDialog(entries) { showChangelog = false }
+        val code = BuildConfig.VERSION_CODE
+        val entries = Changelog.newerThan(code - 1, BuildConfig.VERSION_NAME)
+            .ifEmpty { Changelog.entries.take(1) }
+        ChangelogDialog(entries) { showChangelog = false }
     }
     // Komunikat o weryfikacji deweloperów Androida: podgląd od razu albo symulacja pierwszego otwarcia.
     var showOpenAndroid by rememberSaveable { mutableStateOf(false) }
-    if (showOpenAndroid) pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidDialog { showOpenAndroid = false }
-    val devContext = androidx.compose.ui.platform.LocalContext.current
+    if (showOpenAndroid) OpenAndroidDialog { showOpenAndroid = false }
+    val devContext = LocalContext.current
     var openAndroidSimulated by rememberSaveable { mutableStateOf(false) }
     val devDialog by viewModel.devDialog.collectAsStateWithLifecycle()
     DevSimulationDialogs(devDialog,
@@ -275,7 +280,7 @@ internal fun DevSection(viewModel: SettingsViewModel) {
         ActionRow("Podgląd komunikatu o Androidzie") { showOpenAndroid = true }
         RowDivider()
         ActionRow(if (openAndroidSimulated) "Komunikat o Androidzie przy następnym otwarciu" else "Symuluj komunikat o Androidzie") {
-            pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidNotice.simulate(devContext)
+            OpenAndroidNotice.simulate(devContext)
             openAndroidSimulated = true
         }
         RowDivider()

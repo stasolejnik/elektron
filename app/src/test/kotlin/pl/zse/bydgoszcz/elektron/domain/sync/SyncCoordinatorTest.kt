@@ -56,6 +56,32 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
+import pl.zse.bydgoszcz.elektron.data.local.SyncStateEntity
+import pl.zse.bydgoszcz.elektron.data.remote.sources.SubstitutionsPage
+import pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException
+import pl.zse.bydgoszcz.elektron.domain.repository.AnnouncementsRepository
+import pl.zse.bydgoszcz.elektron.domain.repository.AppUpdate
+import pl.zse.bydgoszcz.elektron.domain.repository.NotificationsRepository
+import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
+import pl.zse.bydgoszcz.elektron.domain.repository.UpdateRepository
+import pl.zse.bydgoszcz.elektron.presentation.announcements.AnnouncementsViewModel
+import pl.zse.bydgoszcz.elektron.presentation.dashboard.DashboardViewModel
+import pl.zse.bydgoszcz.elektron.presentation.groups.GroupsViewModel
+import pl.zse.bydgoszcz.elektron.widget.WidgetUpdater
+import pl.zse.bydgoszcz.elektron.work.LessonReminderScheduler
+import pl.zse.bydgoszcz.elektron.work.SubstitutionNotifier
+import android.database.sqlite.SQLiteFullException
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
+import java.time.LocalTime
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -118,11 +144,11 @@ class SyncCoordinatorTest {
         @Volatile var error: Exception? = null
         /** Dni, z których "parser" nie odczytał wszystkich wierszy. */
         @Volatile var incomplete: Set<String> = emptySet()
-        @Volatile var notices: Map<String, pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice> = emptyMap()
+        @Volatile var notices: Map<String, SchoolNotice> = emptyMap()
         override suspend fun fetchSubstitutions(): List<SubstitutionDto> { error?.let { throw it }; return items }
-        override suspend fun fetchPage(): pl.zse.bydgoszcz.elektron.data.remote.sources.SubstitutionsPage {
+        override suspend fun fetchPage(): SubstitutionsPage {
             val list = fetchSubstitutions()
-            return pl.zse.bydgoszcz.elektron.data.remote.sources.SubstitutionsPage(list.map { it.dateRaw }.toSet() + incomplete + notices.keys,
+            return SubstitutionsPage(list.map { it.dateRaw }.toSet() + incomplete + notices.keys,
                 list, incomplete, notices = notices)
         }
     }
@@ -140,7 +166,7 @@ class SyncCoordinatorTest {
         val substitutions: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val generic: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val notices: MutableList<String> = Collections.synchronizedList(mutableListOf())
-        override suspend fun postSchoolNotice(date: LocalDate, notice: pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice) { notices += "$date:${notice.text}" }
+        override suspend fun postSchoolNotice(date: LocalDate, notice: SchoolNotice) { notices += "$date:${notice.text}" }
         override suspend fun postSubstitution(sub: Substitution, originalSubject: String?) { substitutions += sub.id }
         override suspend fun postAnnouncement(ann: Announcement) {}
         override suspend fun postGeneric(title: String, body: String, deepLink: String?) { generic += "$title -> $deepLink" }
@@ -183,16 +209,16 @@ class SyncCoordinatorTest {
         settings.notifyNoticesFlow.value = true   // domyślnie wyłączone
         coordinator.sync(SyncRequest.full())   // punkt odniesienia - bez powiadomień
         val day = nextMonday.format(fmt)
-        subs.notices = mapOf(day to pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice("Lekcje skrócone do 30 min"))
+        subs.notices = mapOf(day to SchoolNotice("Lekcje skrócone do 30 min"))
         coordinator.sync(SyncRequest.full())
         assertEquals(listOf("$nextMonday:Lekcje skrócone do 30 min"), sink.notices.toList())
         coordinator.sync(SyncRequest.full())
         assertEquals("bez zmian - bez powiadomienia", 1, sink.notices.size)
-        subs.notices = mapOf(day to pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice("Lekcje skrócone do 30 min, apel o 12:00"))
+        subs.notices = mapOf(day to SchoolNotice("Lekcje skrócone do 30 min, apel o 12:00"))
         coordinator.sync(SyncRequest.full())
         assertEquals("$nextMonday:Lekcje skrócone do 30 min, apel o 12:00", sink.notices.last())
         settings.notifyNoticesFlow.value = false
-        subs.notices = mapOf(day to pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice("Odwołany apel"))
+        subs.notices = mapOf(day to SchoolNotice("Odwołany apel"))
         coordinator.sync(SyncRequest.full())
         assertEquals("wyłączone w ustawieniach", 2, sink.notices.size)
     }
@@ -208,7 +234,7 @@ class SyncCoordinatorTest {
         val lessonsBefore = db.lessonDao().classIds()
         // Lista klas świeża (< 24 h), plan już do pobrania (> 6 h): w żądaniu w tle nie ma listy klas.
         val old = Instant.now().epochSecond - 7 * 60 * 60
-        db.syncStateDao().upsert(pl.zse.bydgoszcz.elektron.data.local.SyncStateEntity("source_${SyncOutcome.TIMETABLE}_o3", old, "ok", null))
+        db.syncStateDao().upsert(SyncStateEntity("source_${SyncOutcome.TIMETABLE}_o3", old, "ok", null))
         timetable.planName = "3D 3D PBŚ"
         timetable.sidebar = list("o3" to "3D", "o4" to "1E", "o5" to "2D")
         coordinator.sync(SyncRequest.full(background = true))
@@ -244,7 +270,7 @@ class SyncCoordinatorTest {
     fun oddPlanTitleWithoutClassListChangeStillSavesThePlan() = runBlocking<Unit> {
         coordinator.sync(SyncRequest.full())
         val old = Instant.now().epochSecond - 7 * 60 * 60
-        db.syncStateDao().upsert(pl.zse.bydgoszcz.elektron.data.local.SyncStateEntity("source_${SyncOutcome.TIMETABLE}_o3", old, "ok", null))
+        db.syncStateDao().upsert(SyncStateEntity("source_${SyncOutcome.TIMETABLE}_o3", old, "ok", null))
         timetable.planName = "Plan zmieniony"
         val outcome = coordinator.sync(SyncRequest.full(background = true))
         assertEquals("o3", settings.classIdFlow.value)
@@ -256,8 +282,8 @@ class SyncCoordinatorTest {
     fun changedPageLayoutIsRetriedHourlyInBackground() = runBlocking<Unit> {
         coordinator.sync(SyncRequest.full())
         val old = Instant.now().epochSecond - 7 * 60 * 60
-        db.syncStateDao().upsert(pl.zse.bydgoszcz.elektron.data.local.SyncStateEntity("source_${SyncOutcome.TIMETABLE}_o3", old, "ok", null))
-        timetable.error = pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException("plan lekcji")
+        db.syncStateDao().upsert(SyncStateEntity("source_${SyncOutcome.TIMETABLE}_o3", old, "ok", null))
+        timetable.error = SchoolPageChangedException("plan lekcji")
         val before = timetable.calls.get()
         coordinator.sync(SyncRequest.full(background = true))
         assertEquals(before + 1, timetable.calls.get())
@@ -299,7 +325,7 @@ class SyncCoordinatorTest {
         coordinator.sync(SyncRequest.full())
         val callsBefore = timetable.calls.get()
         timetable.planName = "3D 3D PBŚ"
-        timetable.sidebarError = java.io.IOException("timeout")
+        timetable.sidebarError = IOException("timeout")
         val outcome = coordinator.sync(SyncRequest.full())
         assertEquals("bez ponownego pobrania planu bez sprawdzenia klasy", callsBefore + 1, timetable.calls.get())
         assertTrue(SyncOutcome.TIMETABLE in outcome.failures)
@@ -475,7 +501,7 @@ class SyncCoordinatorTest {
         subs.incomplete = setOf(nextMonday.format(fmt))
         subs.items = listOf(sub("1D", "A"))
         val first = coordinator.sync(SyncRequest.full())
-        assertTrue(first.failures[SyncOutcome.SUBSTITUTIONS] is pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException)
+        assertTrue(first.failures[SyncOutcome.SUBSTITUTIONS] is IncompleteSchoolDataException)
         assertTrue("pierwsza synchronizacja po instalacji", sink.substitutions.isEmpty())
         assertTrue(t.notificationsRepo.isInitialSyncDone())
 
@@ -560,7 +586,7 @@ class SyncCoordinatorTest {
 
     @Test fun nightBackgroundRunSkipsRecentlyCheckedSourcesButManualRefreshDoesNot() = runTest {
         coordinator.sync(SyncRequest.full())
-        coordinator.localTime = { java.time.LocalTime.of(23, 30) }
+        coordinator.localTime = { LocalTime.of(23, 30) }
         val night = coordinator.sync(SyncRequest.full(background = true))
         assertEquals(emptySet<String>(), night.succeeded)
         assertTrue(night.failures.isEmpty())
@@ -568,20 +594,20 @@ class SyncCoordinatorTest {
         assertEquals(setOf(SyncOutcome.SUBSTITUTIONS), manual.succeeded)
     }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun loadMoreIsGuardedBeforeDatabaseCountReturns() = runTest {
-        kotlinx.coroutines.Dispatchers.setMain(kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
-        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val gate = CompletableDeferred<Unit>()
         var requests = 0
-        val repository = object : pl.zse.bydgoszcz.elektron.domain.repository.AnnouncementsRepository by t.announcementsRepo {
+        val repository = object : AnnouncementsRepository by t.announcementsRepo {
             override suspend fun count(): Int { gate.await(); return 0 }
-            override suspend fun loadOlder(): Result<pl.zse.bydgoszcz.elektron.domain.repository.AnnouncementsRepository.OlderResult> {
+            override suspend fun loadOlder(): Result<AnnouncementsRepository.OlderResult> {
                 requests++
-                return Result.success(pl.zse.bydgoszcz.elektron.domain.repository.AnnouncementsRepository.OlderResult(1, false))
+                return Result.success(AnnouncementsRepository.OlderResult(1, false))
             }
         }
-        val vm = pl.zse.bydgoszcz.elektron.presentation.announcements.AnnouncementsViewModel(repository, coordinator)
-        val store = androidx.lifecycle.ViewModelStore()
+        val vm = AnnouncementsViewModel(repository, coordinator)
+        val store = ViewModelStore()
         store.put("test", vm)
         try {
             vm.loadMore()
@@ -592,21 +618,21 @@ class SyncCoordinatorTest {
             assertEquals(1, requests)
         } finally {
             store.clearAndAwait(vm)
-            kotlinx.coroutines.Dispatchers.resetMain()
+            Dispatchers.resetMain()
         }
     }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun favoritesFilterSearchAndPagingStayOffline() = runBlocking {
-        Dispatchers.setMain(kotlinx.coroutines.test.UnconfinedTestDispatcher())
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         val favorite = AnnouncementEntity("fav", "Zażółć ważne", "https://zse/fav", Instant.now().epochSecond,
             "Zapisane", null, "<p>Treść</p>", false, "RSS_NEWS", isFavorite = true)
         db.announcementDao().upsertAll((1..11).map { favorite.copy(id = "fav$it") } + favorite.copy(id = "other", isFavorite = false))
-        val repository = object : pl.zse.bydgoszcz.elektron.domain.repository.AnnouncementsRepository by t.announcementsRepo {
+        val repository = object : AnnouncementsRepository by t.announcementsRepo {
             override suspend fun loadOlder() = error("Ulubione nie mogą pobierać archiwum")
         }
-        val vm = pl.zse.bydgoszcz.elektron.presentation.announcements.AnnouncementsViewModel(repository, coordinator)
-        val store = androidx.lifecycle.ViewModelStore()
+        val vm = AnnouncementsViewModel(repository, coordinator)
+        val store = ViewModelStore()
         store.put("favorites", vm)
         try {
             withTimeout(10_000) { vm.state.first { it.ready } }
@@ -638,24 +664,24 @@ class SyncCoordinatorTest {
         } finally { store.clearAndAwait(vm); Dispatchers.resetMain() }
     }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun favoritesPagingDoesNotWaitForArchiveAndDoesNotShowItsError() = runBlocking {
-        Dispatchers.setMain(kotlinx.coroutines.test.UnconfinedTestDispatcher())
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         val favorite = AnnouncementEntity("fav", "Ogłoszenie", "https://zse/fav", Instant.now().epochSecond,
             null, null, null, false, "RSS_NEWS", isFavorite = true)
         db.announcementDao().upsertAll((1..11).map { favorite.copy(id = "fav$it") })
         val gate = CompletableDeferred<Unit>()
         val started = CompletableDeferred<Unit>()
-        val repository = object : pl.zse.bydgoszcz.elektron.domain.repository.AnnouncementsRepository by t.announcementsRepo {
+        val repository = object : AnnouncementsRepository by t.announcementsRepo {
             override suspend fun count(): Int = 0
-            override suspend fun loadOlder(): Result<pl.zse.bydgoszcz.elektron.domain.repository.AnnouncementsRepository.OlderResult> {
+            override suspend fun loadOlder(): Result<AnnouncementsRepository.OlderResult> {
                 started.complete(Unit)
                 gate.await()
                 return Result.failure(IOException("offline"))
             }
         }
-        val vm = pl.zse.bydgoszcz.elektron.presentation.announcements.AnnouncementsViewModel(repository, coordinator)
-        val store = androidx.lifecycle.ViewModelStore()
+        val vm = AnnouncementsViewModel(repository, coordinator)
+        val store = ViewModelStore()
         store.put("paging", vm)
         try {
             withTimeout(10_000) { vm.state.first { it.ready } }
@@ -679,7 +705,7 @@ class SyncCoordinatorTest {
 
     @Test fun backgroundRetriesFailedManualRefreshDespiteRecentSuccess() = runBlocking {
         coordinator.sync(SyncRequest.full())
-        timetable.error = java.io.IOException("offline")
+        timetable.error = IOException("offline")
         coordinator.sync(SyncRequest.of(SyncOutcome.TIMETABLE))
         val before = timetable.calls.get()
         timetable.error = null
@@ -726,17 +752,17 @@ class SyncCoordinatorTest {
         assertFalse(error, "\n" in error)
     }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun dashboardStopsLoadingAfterFailedInitialSync() = runBlocking<Unit> {
-        Dispatchers.setMain(kotlinx.coroutines.test.UnconfinedTestDispatcher())
-        val updates = object : pl.zse.bydgoszcz.elektron.domain.repository.UpdateRepository {
-            override val availableUpdate = kotlinx.coroutines.flow.flowOf<pl.zse.bydgoszcz.elektron.domain.repository.AppUpdate?>(null)
-            override suspend fun check(force: Boolean) = Result.success<pl.zse.bydgoszcz.elektron.domain.repository.AppUpdate?>(null)
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        val updates = object : UpdateRepository {
+            override val availableUpdate = flowOf<AppUpdate?>(null)
+            override suspend fun check(force: Boolean) = Result.success<AppUpdate?>(null)
             override suspend fun dismiss(versionName: String) = Unit
         }
-        val vm = pl.zse.bydgoszcz.elektron.presentation.dashboard.DashboardViewModel(settings, t.substitutionsRepo,
+        val vm = DashboardViewModel(settings, t.substitutionsRepo,
             t.announcementsRepo, t.notificationsRepo, t.timetableRepo, updates, coordinator)
-        val owner = androidx.lifecycle.ViewModelStore().apply { put("dashboard", vm) }
+        val owner = ViewModelStore().apply { put("dashboard", vm) }
         try {
             timetable.error = IOException("Offline")
             subs.error = IOException("Offline")
@@ -749,15 +775,15 @@ class SyncCoordinatorTest {
         } finally { owner.clearAndAwait(vm); Dispatchers.resetMain() }
     }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun failedGroupSaveKeepsDraftAndDoesNotCloseEditor() = runBlocking<Unit> {
-        Dispatchers.setMain(kotlinx.coroutines.test.UnconfinedTestDispatcher())
-        val failedSettings = object : pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository by settings {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        val failedSettings = object : SettingsRepository by settings {
             override suspend fun saveGroupChoices(classId: String, changes: Map<String, String?>) { throw IOException("ENOSPC") }
         }
-        val vm = pl.zse.bydgoszcz.elektron.presentation.groups.GroupsViewModel(failedSettings, t.timetableRepo,
-            t.notificationsRepo, coordinator, pl.zse.bydgoszcz.elektron.widget.WidgetUpdater(context))
-        val owner = androidx.lifecycle.ViewModelStore().apply { put("groups", vm) }
+        val vm = GroupsViewModel(failedSettings, t.timetableRepo,
+            t.notificationsRepo, coordinator, WidgetUpdater(context))
+        val owner = ViewModelStore().apply { put("groups", vm) }
         var closed = false
         try {
             vm.state.first { it.ready }
@@ -781,20 +807,20 @@ class SyncCoordinatorTest {
         assertNotNull(coordinator.observeSourceError(SyncOutcome.SUBSTITUTIONS).first())
     }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun groupDraftSurvivesRecreationButDoesNotLeakIntoAnotherClass() = runBlocking {
-        Dispatchers.setMain(kotlinx.coroutines.test.UnconfinedTestDispatcher())
-        val owner = androidx.lifecycle.ViewModelStore()
-        val handle = androidx.lifecycle.SavedStateHandle()
-        val created = mutableListOf<androidx.lifecycle.ViewModel>()
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        val owner = ViewModelStore()
+        val handle = SavedStateHandle()
+        val created = mutableListOf<ViewModel>()
         try {
-            fun vm(saved: androidx.lifecycle.SavedStateHandle) = pl.zse.bydgoszcz.elektron.presentation.groups.GroupsViewModel(
-                settings, t.timetableRepo, t.notificationsRepo, coordinator, pl.zse.bydgoszcz.elektron.widget.WidgetUpdater(context), saved)
+            fun vm(saved: SavedStateHandle) = GroupsViewModel(
+                settings, t.timetableRepo, t.notificationsRepo, coordinator, WidgetUpdater(context), saved)
                 .also { created += it }
             val first = vm(handle); owner.put("first", first)
             first.state.first { it.ready }; first.startEditing("o3"); first.setChoice("ang", "1/2")
             first.state.first { it.selections["ang"] == "1/2" }
-            val restored = vm(androidx.lifecycle.SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
+            val restored = vm(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
             owner.put("restored", restored)
             restored.startEditing("o3")
             assertEquals("1/2", restored.state.first { it.ready }.selections["ang"])
@@ -807,7 +833,7 @@ class SyncCoordinatorTest {
         coordinator.sync(SyncRequest.full())
         val before = t.timetableRepo.getLessonsOnce("o3", LocalDate.now(), LocalDate.now().plusDays(28))
         val loaded = t.notificationsRepo.observeLoadedResources().first()
-        val brokenSettings = object : pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository by settings {
+        val brokenSettings = object : SettingsRepository by settings {
             override suspend fun setSelectedClassId(id: String) { throw IOException("ENOSPC") }
         }
         val broken = TestCoordinator(context, db, brokenSettings, timetable, subs, anns, sink)
@@ -820,13 +846,13 @@ class SyncCoordinatorTest {
     }
 
     @Test fun infrastructureFailureReturnsOutcomeAndReleasesBusyState() = runBlocking {
-        val brokenNotifications = object : pl.zse.bydgoszcz.elektron.domain.repository.NotificationsRepository by t.notificationsRepo {
-            override fun observeLoadedResources() = kotlinx.coroutines.flow.flow<Set<String>> { throw IOException("Błąd odczytu bazy") }
+        val brokenNotifications = object : NotificationsRepository by t.notificationsRepo {
+            override fun observeLoadedResources() = flow<Set<String>> { throw IOException("Błąd odczytu bazy") }
         }
         val broken = SyncCoordinator(settings, t.timetableRepo, t.substitutionsRepo, t.announcementsRepo,
-            brokenNotifications, pl.zse.bydgoszcz.elektron.work.SubstitutionNotifier(settings, t.timetableRepo, sink),
-            sink, pl.zse.bydgoszcz.elektron.widget.WidgetUpdater(context),
-            pl.zse.bydgoszcz.elektron.work.LessonReminderScheduler(context, settings, t.timetableRepo), db)
+            brokenNotifications, SubstitutionNotifier(settings, t.timetableRepo, sink),
+            sink, WidgetUpdater(context),
+            LessonReminderScheduler(context, settings, t.timetableRepo), db)
         val outcome = broken.sync(SyncRequest.full())
         assertTrue(outcome.succeeded.isEmpty())
         assertEquals(SyncRequest.ALL_SOURCES, outcome.failures.keys)
@@ -834,7 +860,7 @@ class SyncCoordinatorTest {
     }
 
     @Test fun firstFailureAfterUpgradeRetainsPreviouslyStoredSuccessTime() = runBlocking {
-        db.syncStateDao().upsert(pl.zse.bydgoszcz.elektron.data.local.SyncStateEntity("source_${SyncOutcome.SUBSTITUTIONS}", 1234L, "ok", null))
+        db.syncStateDao().upsert(SyncStateEntity("source_${SyncOutcome.SUBSTITUTIONS}", 1234L, "ok", null))
         subs.error = IOException("offline")
         coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS))
         assertEquals(Instant.ofEpochSecond(1234L), coordinator.observeSourceLastSuccess(SyncOutcome.SUBSTITUTIONS).first())
@@ -842,22 +868,22 @@ class SyncCoordinatorTest {
 
 
     @Test
-    fun failedUpdateDismissDoesNotCrashTheApp() = kotlinx.coroutines.test.runTest {
-        kotlinx.coroutines.Dispatchers.setMain(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
-        val updates = object : pl.zse.bydgoszcz.elektron.domain.repository.UpdateRepository {
-            override val availableUpdate = kotlinx.coroutines.flow.flowOf<pl.zse.bydgoszcz.elektron.domain.repository.AppUpdate?>(null)
-            override suspend fun check(force: Boolean) = Result.success<pl.zse.bydgoszcz.elektron.domain.repository.AppUpdate?>(null)
-            override suspend fun dismiss(versionName: String) { throw android.database.sqlite.SQLiteFullException("Pełny dysk") }
+    fun failedUpdateDismissDoesNotCrashTheApp() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val updates = object : UpdateRepository {
+            override val availableUpdate = flowOf<AppUpdate?>(null)
+            override suspend fun check(force: Boolean) = Result.success<AppUpdate?>(null)
+            override suspend fun dismiss(versionName: String) { throw SQLiteFullException("Pełny dysk") }
         }
-        val vm = pl.zse.bydgoszcz.elektron.presentation.dashboard.DashboardViewModel(settings, t.substitutionsRepo,
+        val vm = DashboardViewModel(settings, t.substitutionsRepo,
             t.announcementsRepo, t.notificationsRepo, t.timetableRepo, updates, coordinator)
-        val owner = androidx.lifecycle.ViewModelStore().apply { put("dashboard", vm) }
+        val owner = ViewModelStore().apply { put("dashboard", vm) }
         try {
             // Wyjątek poza runCatching runTest zgłasza jako nieobsłużony i test pada.
             vm.dismissUpdate("9.9.9")
         } finally {
             owner.clear()
-            kotlinx.coroutines.Dispatchers.resetMain()
+            Dispatchers.resetMain()
         }
     }
 }

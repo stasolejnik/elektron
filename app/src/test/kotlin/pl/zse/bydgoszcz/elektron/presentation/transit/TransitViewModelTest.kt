@@ -19,6 +19,22 @@ import org.robolectric.annotation.Config
 import pl.zse.bydgoszcz.elektron.data.repository.*
 import pl.zse.bydgoszcz.elektron.domain.model.*
 import java.io.File
+import pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder
+import pl.zse.bydgoszcz.elektron.data.repository.TransitJourneyRepository
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolTransit
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import java.io.IOException
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.Protocol
+import okhttp3.Response
+import okio.Buffer
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.flow.flow
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -28,7 +44,7 @@ class TransitViewModelTest {
      * Przebieg zapytań w teście paginacji - w komunikacie błędu. Dawniej rzadko 4 zapytania zamiast 3: zapis
      * dojść (osobny odczyt i zapis listy) nadpisywał dociągniętą w międzyczasie stronę - teraz atomowo (update).
      */
-    private val DEBUG = java.util.Collections.synchronizedList(mutableListOf<String>())
+    private val DEBUG = Collections.synchronizedList(mutableListOf<String>())
     /**
      * Wstawia gotowy wynik do ViewModelu. Obserwator ustawień biegnie na wątku IO (Main to Unconfined)
      * i po zmianie celu zeruje wynik, więc mógłby nadpisać ten wstawiony już po powrocie z
@@ -45,11 +61,11 @@ class TransitViewModelTest {
     @Test fun settingsReadFailureDoesNotCrashTheObserverOrStartNetworkWork() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val store = object : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
-            override val data = kotlinx.coroutines.flow.flow<androidx.datastore.preferences.core.Preferences> { throw java.io.IOException("Dysk") }
-            override suspend fun updateData(transform: suspend (androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences): androidx.datastore.preferences.core.Preferences = throw java.io.IOException("Dysk")
+        val store = object : DataStore<Preferences> {
+            override val data = flow<Preferences> { throw IOException("Dysk") }
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences = throw IOException("Dysk")
         }
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { throw AssertionError("No request without readable settings") }.build()
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { throw AssertionError("No request without readable settings") }.build()
         val catalog = TransitStopCatalog(context, client)
         val vm = TransitViewModel(TransitPreferencesRepository(store), catalog, TransitJourneyRepository(client, catalog))
         val owner = ViewModelStore().apply { put("transit", vm) }
@@ -74,7 +90,7 @@ class TransitViewModelTest {
         val context = object : ContextWrapper(app) { override fun getCacheDir() = directory }
         val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val prefs = TransitPreferencesRepository(PreferenceDataStoreFactory.create(scope = ioScope, produceFile = { File(directory, "settings.preferences_pb") }))
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { throw AssertionError("Fresh cached results must not call the network") }.build()
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { throw AssertionError("Fresh cached results must not call the network") }.build()
         val catalog = TransitStopCatalog(context, client)
         val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog))
         val owner = ViewModelStore().apply { put("transit", vm) }
@@ -108,7 +124,7 @@ class TransitViewModelTest {
             vm.query.value = "lakowa"
             assertEquals(150, vm.matchingStops.first { it.size == 150 }.size)
             assertEquals(80, vm.results.first { it.size == 80 }.size)
-            val school = pl.zse.bydgoszcz.elektron.domain.model.SchoolTransit
+            val school = SchoolTransit
             val near = goal.copy(name = "Near", stopIds = listOf("1"), latitude = school.LATITUDE + 0.0001, longitude = school.LONGITUDE)
             val middle = near.copy(name = "Middle", stopIds = listOf("2"), latitude = school.LATITUDE + 0.001)
             val far = near.copy(name = "Far", stopIds = listOf("3"), latitude = school.LATITUDE + 0.002)
@@ -139,19 +155,19 @@ class TransitViewModelTest {
         val now = System.currentTimeMillis()
         val cursor = now + 900_000L
         val goal = TransitDestination("Cel", listOf("26"), 53.1236, 18.007)
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
             val json = when {
                 request.url.encodedPath.endsWith("/stops") -> """{"stops":[{"id":24,"name":"Start","lat":53.12194,"lon":18.02764}]}"""
                 request.url.host == "routing.openstreetmap.de" -> """{"code":"Ok","sources":[{"distance":0}],"destinations":[{"distance":0}],"durations":[[192]],"distances":[[240.2]]}"""
                 else -> {
-                    val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                    val buffer = Buffer(); request.body!!.writeTo(buffer)
                     assertEquals(cursor, org.json.JSONObject(buffer.readUtf8()).getLong("whenMs"))
                     fun leg(depart: Long) = """{"legs":[{"mode":"transit","line":"6","destination":"Bielawy","fromStop":{"id":24,"name":"Start"},"toStop":{"id":26,"name":"Cel"},"departureMs":$depart,"arrivalMs":${depart + 300_000L}}]}"""
                     """{"journeys":[${leg(now + 600_000L)},${leg(cursor + 60_000L)},${leg(cursor + 60_000L)}]}"""
                 }
             }
-            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                 .body(json.toResponseBody()).build()
         }.build()
         val catalog = TransitStopCatalog(context, client)
@@ -179,26 +195,26 @@ class TransitViewModelTest {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val directory = File(app.cacheDir, "transit-settings-race-${System.nanoTime()}").apply { mkdirs() }
         val context = object : ContextWrapper(app) { override fun getCacheDir() = directory }
-        val data = kotlinx.coroutines.flow.MutableStateFlow(androidx.datastore.preferences.core.emptyPreferences())
-        val store = object : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
+        val data = MutableStateFlow(emptyPreferences())
+        val store = object : DataStore<Preferences> {
             override val data = data
-            override suspend fun updateData(transform: suspend (androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences): androidx.datastore.preferences.core.Preferences {
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
                 val updated = transform(data.value)
                 data.value = updated
                 return updated
             }
         }
         val prefs = TransitPreferencesRepository(store)
-        val started = java.util.concurrent.CountDownLatch(1)
-        val release = java.util.concurrent.CountDownLatch(1)
-        val requests = java.util.concurrent.atomic.AtomicInteger()
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val requests = AtomicInteger()
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val body = if (chain.request().url.encodedPath.endsWith("/stops")) """{"stops":[{"id":24,"name":"Start","lat":53.12194,"lon":18.02764}]}""" else {
                 requests.incrementAndGet(); started.countDown()
-                check(release.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                check(release.await(5, TimeUnit.SECONDS))
                 """{"journeys":[]}"""
             }
-            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK").body(body.toResponseBody()).build()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(body.toResponseBody()).build()
         }.build()
         val catalog = TransitStopCatalog(context, client)
         val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog))
@@ -212,7 +228,7 @@ class TransitViewModelTest {
             val goal = TransitDestination("Cel", listOf("26"), 53.1236, 18.007)
             prefs.select(goal); prefs.setEnabled(true)
             runCurrent()
-            withContext(Dispatchers.IO) { assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS)) }
+            withContext(Dispatchers.IO) { assertTrue(started.await(5, TimeUnit.SECONDS)) }
             assertTrue(vm.journeyLoading.value)
             release.countDown()
             assertEquals(goal.key, vm.journeys.first { it != null }!!.destinationKey)
@@ -232,10 +248,10 @@ class TransitViewModelTest {
         val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val prefs = TransitPreferencesRepository(PreferenceDataStoreFactory.create(scope = ioScope, produceFile = { File(directory, "settings.preferences_pb") }))
         val goal = TransitDestination("Cel", listOf("26"), 53.1236, 18.007)
-        val plans = java.util.concurrent.atomic.AtomicInteger()
-        val firstStarted = java.util.concurrent.CountDownLatch(1)
-        val releaseFirst = java.util.concurrent.CountDownLatch(1)
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val plans = AtomicInteger()
+        val firstStarted = CountDownLatch(1)
+        val releaseFirst = CountDownLatch(1)
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
             val json = when {
                 request.url.encodedPath.endsWith("/stops") -> """{"stops":[{"id":24,"name":"Start","lat":53.12194,"lon":18.02764}]}"""
@@ -245,10 +261,10 @@ class TransitViewModelTest {
                     DEBUG += "req$n @${System.nanoTime() / 1_000_000 % 100000} whenMs=${run { val b = okio.Buffer(); request.body!!.writeTo(b); org.json.JSONObject(b.readUtf8()).optLong("whenMs") }}"
                     if (n == 1) {
                         firstStarted.countDown()
-                        check(releaseFirst.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                        check(releaseFirst.await(10, TimeUnit.SECONDS))
                         DEBUG += "req1 released canceled=${chain.call().isCanceled()}"
                     }
-                    val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                    val buffer = Buffer(); request.body!!.writeTo(buffer)
                     val body = org.json.JSONObject(buffer.readUtf8())
                     // Stop ID queries also retain imminent rides that school-coordinate
                     // walking queries would hide before the student can reach the platform.
@@ -257,7 +273,7 @@ class TransitViewModelTest {
                     """{"nextWhenMs":${whenMs + 300_000L},"journeys":[{"legs":[{"mode":"transit","line":"6","destination":"Cel","fromStop":{"id":24,"name":"Start"},"toStop":{"id":26,"name":"Cel"},"departureMs":${whenMs + 1_800_000L},"arrivalMs":${whenMs + 1_980_000L}}]}]}"""
                 }
             }
-            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK").body(json.toResponseBody()).build()
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(json.toResponseBody()).build()
         }.build()
         val catalog = TransitStopCatalog(context, client)
         val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog))
@@ -268,7 +284,7 @@ class TransitViewModelTest {
             // The home card can begin a one-ride request immediately before the full tab
             // asks for three; the same active batch must expand instead of ignoring it.
             vm.loadJourneys(minimumCount = 1)
-            withContext(Dispatchers.IO) { assertTrue(firstStarted.await(10, java.util.concurrent.TimeUnit.SECONDS)) }
+            withContext(Dispatchers.IO) { assertTrue(firstStarted.await(10, TimeUnit.SECONDS)) }
             vm.loadJourneys(minimumCount = 3)
             releaseFirst.countDown()
             vm.journeyLoading.first { !it }
@@ -281,7 +297,7 @@ class TransitViewModelTest {
             repeat(5) { vm.refreshJourneys(3) }
             assertEquals(3, plans.get())
             // preset: dociąganie dojścia mogło nadpisać wstawiony wynik świeżym fetchedAt (wyścig w teście).
-            preset(vm, vm.journeys.value!!.copy(fetchedAt = System.currentTimeMillis() - pl.zse.bydgoszcz.elektron.data.repository.TransitJourneyRepository.Result.REUSE_MS - 1_000L))
+            preset(vm, vm.journeys.value!!.copy(fetchedAt = System.currentTimeMillis() - TransitJourneyRepository.Result.REUSE_MS - 1_000L))
             vm.refreshJourneys(3)
             vm.journeyLoading.first { !it }
             assertEquals(3, vm.journeys.value!!.journeys.size)
@@ -307,11 +323,11 @@ class TransitViewModelTest {
         val context = object : ContextWrapper(app) { override fun getCacheDir() = directory }
         val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val prefs = TransitPreferencesRepository(PreferenceDataStoreFactory.create(scope = ioScope, produceFile = { File(directory, "settings.preferences_pb") }))
-        val plans = java.util.concurrent.atomic.AtomicInteger()
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val plans = AtomicInteger()
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
-            if (!request.url.encodedPath.endsWith("/stops")) { plans.incrementAndGet(); throw java.io.IOException("Offline") }
-            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+            if (!request.url.encodedPath.endsWith("/stops")) { plans.incrementAndGet(); throw IOException("Offline") }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                 .body("""{"stops":[{"id":24,"name":"Start","lat":53.12194,"lon":18.02764}]}""".toResponseBody()).build()
         }.build()
         val catalog = TransitStopCatalog(context, client)
@@ -351,16 +367,16 @@ class TransitViewModelTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val gate = CompletableDeferred<Unit>()
         val started = CompletableDeferred<Unit>()
-        val data = kotlinx.coroutines.flow.MutableStateFlow<androidx.datastore.preferences.core.Preferences>(androidx.datastore.preferences.core.emptyPreferences())
+        val data = MutableStateFlow<Preferences>(emptyPreferences())
         var writes = 0
-        val store = object : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
+        val store = object : DataStore<Preferences> {
             override val data = data
-            override suspend fun updateData(transform: suspend (androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences): androidx.datastore.preferences.core.Preferences {
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
                 writes++; started.complete(Unit); gate.await()
                 return transform(data.value).also { data.value = it }
             }
         }
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { throw AssertionError("Preferences must not request journeys") }.build()
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { throw AssertionError("Preferences must not request journeys") }.build()
         val catalog = TransitStopCatalog(context, client)
         val vm = TransitViewModel(TransitPreferencesRepository(store), catalog, TransitJourneyRepository(client, catalog))
         val owner = ViewModelStore().apply { put("transit", vm) }

@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.util.Log
@@ -22,6 +23,8 @@ import pl.zse.bydgoszcz.elektron.domain.model.LessonLinks
 import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
 import pl.zse.bydgoszcz.elektron.domain.model.Rooms
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import java.time.temporal.ChronoUnit
+import java.util.Objects
 
 /**
  * Widżet Plan dnia bez Glance - na Androidzie 17+. Lista lekcji Glance (`LazyColumn`, wiersze dołączone do widoku
@@ -55,6 +58,7 @@ internal object DayPlanClassic {
     suspend fun updateAll(context: Context, ids: IntArray = widgetIds(context)) {
         if (ids.isEmpty()) return
         val state = WidgetDataLoader.load(context)
+        WidgetDiagnostics.rendered(context, "Plan dnia", "bez Glance, " + widgetDiagSummary(state, AppClock.now()))
         widgetTickAt(state, AppClock.now())?.let { WidgetDataLoader.entryPoint(context).widgetUpdater().scheduleTick(it) }
         val palette = WidgetDataLoader.palette(context)
         val manager = AppWidgetManager.getInstance(context) ?: return
@@ -149,11 +153,11 @@ internal object DayPlanClassic {
         val offset = ready.lessons.size - visible.size
         val height = manager.getAppWidgetOptions(id)?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)?.toFloat()?.takeIf { it > 0f } ?: 180f
         val scale = context.resources.configuration.fontScale
-        val now = AppClock.time().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+        val now = AppClock.time().truncatedTo(ChronoUnit.MINUTES)
         val rows = visible.mapIndexed { i, lesson ->
             row(context, palette, ready, lesson, WidgetTargets.lesson(ready, offset + i),
                 WidgetNoteLayout.dayPlanLines(height, visible.size, lesson.note != null, scale),
-                dayPlanRowId(lesson.number, java.util.Objects.hash(ready.date, lesson, palette, lesson.number == ready.focus.number,
+                dayPlanRowId(lesson.number, Objects.hash(ready.date, lesson, palette, lesson.number == ready.focus.number,
                     ready.isToday && lesson.timeTo <= now, ready.isToday && ready.focusIsNow, now)))
         }
         // Zapis przed wysłaniem widoku: usługa działa w procesie aplikacji i od razu widzi nowe wiersze.
@@ -279,7 +283,7 @@ internal object DayPlanClassic {
      * dwa nowe createConfigurationContext (nowe zasoby) - ok. 100 na jedno odświeżenie, a odświeżenie jest
      * co minutę w czasie lekcji.
      */
-    @Volatile private var modeCache: Triple<android.content.res.Configuration, Context, Context>? = null
+    @Volatile private var modeCache: Triple<Configuration, Context, Context>? = null
 
     private fun modeContexts(context: Context): Pair<Context, Context> {
         val config = context.resources.configuration
@@ -287,14 +291,14 @@ internal object DayPlanClassic {
         val app = context.applicationContext ?: context
         val day = modeContext(app, night = false)
         val night = modeContext(app, night = true)
-        modeCache = Triple(android.content.res.Configuration(config), day, night)
+        modeCache = Triple(Configuration(config), day, night)
         return day to night
     }
 
     private fun modeContext(context: Context, night: Boolean): Context {
-        val config = android.content.res.Configuration(context.resources.configuration)
-        config.uiMode = (config.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
-            if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO
+        val config = Configuration(context.resources.configuration)
+        config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
         return context.createConfigurationContext(config)
     }
 

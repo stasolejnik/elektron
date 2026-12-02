@@ -35,14 +35,17 @@ import pl.zse.bydgoszcz.elektron.domain.model.SchoolTransit
 import pl.zse.bydgoszcz.elektron.domain.model.TransitDestination
 import java.io.File
 import java.util.concurrent.TimeUnit
+import android.content.Context
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TransitMap(stops: List<TransitDestination>, destination: TransitDestination?, saving: Boolean, onSelect: (TransitDestination) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
     var selected by remember { mutableStateOf<TransitDestination?>(null) }
     val latestSelect by rememberUpdatedState(onSelect)
     val latestSaving by rememberUpdatedState(saving)
@@ -122,7 +125,7 @@ internal fun TransitMap(stops: List<TransitDestination>, destination: TransitDes
 }
 
 /** Mapa OpenStreetMap z pamięcią podręczną kafelków (wybór przystanku i pozycja pojazdu). */
-internal fun createOsmMap(context: android.content.Context, center: GeoPoint, zoom: Double = 14.0): MapView {
+internal fun createOsmMap(context: Context, center: GeoPoint, zoom: Double = 14.0): MapView {
     Configuration.getInstance().apply {
         userAgentValue = "eLektron/${BuildConfig.VERSION_NAME} (+https://github.com/stasolejnik/elektron)"
         osmdroidBasePath = File(context.cacheDir, "transit_map")

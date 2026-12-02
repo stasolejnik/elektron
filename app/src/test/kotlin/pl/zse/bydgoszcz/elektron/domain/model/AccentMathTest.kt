@@ -3,6 +3,7 @@ package pl.zse.bydgoszcz.elektron.domain.model
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class AccentMathTest {
 
@@ -40,7 +41,7 @@ class AccentMathTest {
             val back = AccentMath.fromHsl(h, s, l)
             // Zaokrąglenia: najwyżej 1 na kanał.
             listOf(16, 8, 0).forEach { sh ->
-                assertTrue(kotlin.math.abs(((c shr sh) and 0xFF) - ((back shr sh) and 0xFF)) <= 1)
+                assertTrue(abs(((c shr sh) and 0xFF) - ((back shr sh) and 0xFF)) <= 1)
             }
         }
     }

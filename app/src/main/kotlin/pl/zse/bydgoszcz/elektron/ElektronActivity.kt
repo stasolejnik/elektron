@@ -50,12 +50,21 @@ import pl.zse.bydgoszcz.elektron.presentation.setup.SetupScreen
 import pl.zse.bydgoszcz.elektron.work.LocalNotificationSink
 import pl.zse.bydgoszcz.elektron.domain.model.LessonLinks
 import java.time.LocalDate
+import pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
+import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
+import pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidNotice
+import pl.zse.bydgoszcz.elektron.work.NoteReminderScheduler
+import android.content.pm.PackageManager
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 
 @AndroidEntryPoint
 class ElektronActivity : ComponentActivity() {
 
     @Inject lateinit var updateRepo: UpdateRepository
-    @Inject lateinit var coordinator: pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
+    @Inject lateinit var coordinator: SyncCoordinator
 
     private val appViewModel: ElektronAppViewModel by viewModels()
     private val pendingDeepLink = MutableStateFlow<String?>(null)
@@ -84,7 +93,7 @@ class ElektronActivity : ComponentActivity() {
             LaunchedEffect(state.isReady, state.selectedClassId, state.groupsConfiguredFor) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && state.isReady &&
                     state.selectedClassId != null && state.groupsConfiguredFor == state.selectedClassId &&
-                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
                     !permissionPrefs.getBoolean("explained", false)) explainNotifications = true
             }
             val operationError by coordinator.operationError.collectAsStateWithLifecycle()
@@ -115,17 +124,17 @@ class ElektronActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalPersonalization provides (personalization ?: Personalization())) {
                     // Po kolei: najpierw raport awarii i "Co nowego", dopiero potem prośba
                     // o powiadomienia (dawniej dwa okna naraz po aktualizacji).
-                    if (explainNotifications && crashReport == null && state.changelogToShow.isEmpty() && !tourPending && !openAndroid) androidx.compose.material3.AlertDialog(
+                    if (explainNotifications && crashReport == null && state.changelogToShow.isEmpty() && !tourPending && !openAndroid) AlertDialog(
                         onDismissRequest = { explainNotifications = false; permissionPrefs.edit().putBoolean("explained", true).apply() },
-                        title = { androidx.compose.material3.Text("Powiadomienia ze szkoły") },
-                        text = { androidx.compose.material3.Text("Możesz otrzymywać powiadomienia o nowych zastępstwach. Powiadomienia o ogłoszeniach oraz przypomnienia o lekcjach i notatkach są domyślnie wyłączone. Możesz je włączyć osobno w ustawieniach.") },
-                        confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                        title = { Text("Powiadomienia ze szkoły") },
+                        text = { Text("Możesz otrzymywać powiadomienia o nowych zastępstwach. Powiadomienia o ogłoszeniach oraz przypomnienia o lekcjach i notatkach są domyślnie wyłączone. Możesz je włączyć osobno w ustawieniach.") },
+                        confirmButton = { TextButton(onClick = {
                             explainNotifications = false; permissionPrefs.edit().putBoolean("explained", true).apply()
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }) { androidx.compose.material3.Text("Zezwól") } },
-                        dismissButton = { androidx.compose.material3.TextButton(onClick = {
+                        }) { Text("Zezwól") } },
+                        dismissButton = { TextButton(onClick = {
                             explainNotifications = false; permissionPrefs.edit().putBoolean("explained", true).apply()
-                        }) { androidx.compose.material3.Text("Później") } }
+                        }) { Text("Później") } }
                     )
                     when {
                         // Start: kółko dopiero, gdy wczytywanie trwa dłużej (zwykle to ułamek sekundy).
@@ -146,12 +155,12 @@ class ElektronActivity : ComponentActivity() {
                     }
 
                     operationError?.let { message ->
-                        androidx.compose.material3.AlertDialog(
+                        AlertDialog(
                             onDismissRequest = coordinator::consumeOperationError,
-                            title = { androidx.compose.material3.Text("Zmiana nie została zakończona") },
-                            text = { androidx.compose.material3.Text(message) },
-                            confirmButton = { androidx.compose.material3.TextButton(onClick = coordinator::consumeOperationError) {
-                                androidx.compose.material3.Text("OK")
+                            title = { Text("Zmiana nie została zakończona") },
+                            text = { Text(message) },
+                            confirmButton = { TextButton(onClick = coordinator::consumeOperationError) {
+                                Text("OK")
                             } }
                         )
                     }
@@ -171,8 +180,8 @@ class ElektronActivity : ComponentActivity() {
                     // Po "Co nowego" i przewodniku, przed prośbą o powiadomienia; nie na ekranach wyboru klasy i grup.
                     if (openAndroid && state.isReady && crashReport == null && state.changelogToShow.isEmpty() && !tourPending &&
                         state.selectedClassId != null && state.groupsConfiguredFor == state.selectedClassId) {
-                        pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidDialog(onDismiss = {
-                            pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidNotice.markShown(this@ElektronActivity)
+                        OpenAndroidDialog(onDismiss = {
+                            OpenAndroidNotice.markShown(this@ElektronActivity)
                             openAndroidDue.value = false
                         })
                     }
@@ -185,17 +194,17 @@ class ElektronActivity : ComponentActivity() {
      * Nowa wersja na GitHubie: przy każdym powrocie do aplikacji (najwyżej co 12 h - limit
      * w UpdateRepository). Dawniej tylko przy starcie procesu, a proces żyje nieraz tygodniami.
      */
-    @javax.inject.Inject lateinit var noteReminders: pl.zse.bydgoszcz.elektron.work.NoteReminderScheduler
+    @Inject lateinit var noteReminders: NoteReminderScheduler
 
     override fun onStart() {
         super.onStart()
         noteReminders.requestReschedule(force = true)
-        openAndroidDue.value = pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidNotice
-            .isDue(this, pl.zse.bydgoszcz.elektron.domain.util.AppClock.today())
+        openAndroidDue.value = OpenAndroidNotice
+            .isDue(this, AppClock.today())
         if (BuildConfig.UPDATE_CHECK) lifecycleScope.launch { updateRepo.check(force = false) }
         // Świeże dane od razu po otwarciu (nie dopiero przy synchronizacji w tle).
         lifecycleScope.launch {
-            pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable { coordinator.syncOnOpen() }
+            runCatchingCancellable { coordinator.syncOnOpen() }
                 .onFailure { Log.w(TAG, "Odświeżenie przy otwarciu nieudane", it) }
         }
     }

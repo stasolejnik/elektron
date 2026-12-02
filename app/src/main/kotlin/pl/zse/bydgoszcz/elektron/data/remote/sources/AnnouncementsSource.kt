@@ -2,6 +2,7 @@ package pl.zse.bydgoszcz.elektron.data.remote.sources
 
 import pl.zse.bydgoszcz.elektron.data.remote.dto.ArchiveItemDto
 import pl.zse.bydgoszcz.elektron.data.remote.dto.RssItemDto
+import java.time.Instant
 
 /**
  * Źródło ogłoszeń (RSS 2.0, UTF-8). Implementacja: ZseRssAnnouncementsSource.
@@ -15,5 +16,5 @@ interface AnnouncementsSource {
     suspend fun fetchArchivePage(page: Int): List<ArchiveItemDto>
 
     /** Data publikacji artykułu (lista archiwum jej nie zawiera). */
-    suspend fun fetchArticleDate(url: String): java.time.Instant?
+    suspend fun fetchArticleDate(url: String): Instant?
 }

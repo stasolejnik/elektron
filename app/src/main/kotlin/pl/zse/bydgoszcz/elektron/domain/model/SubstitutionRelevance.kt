@@ -1,5 +1,8 @@
 package pl.zse.bydgoszcz.elektron.domain.model
 
+import java.time.LocalDateTime
+import java.time.LocalTime
+
 /**
  * Jedno miejsce z logiką "czy to zastępstwo dotyczy tej klasy" — wcześniej ta sama
  * logika (i te same bugi: brak ignoreCase) była skopiowana w SyncWorker,
@@ -16,7 +19,7 @@ object SubstitutionRelevance {
      * domu" była widoczna w zakładce Zastępstwa przez cały dzień lekcji. Bez planu na dziś:
      * false (nic nie chowamy na ślepo).
      */
-    fun todayFinished(todayLessons: List<Lesson>, now: java.time.LocalTime): Boolean {
+    fun todayFinished(todayLessons: List<Lesson>, now: LocalTime): Boolean {
         val end = todayLessons.maxOfOrNull { it.timeTo } ?: return false
         return now >= end
     }
@@ -26,14 +29,14 @@ object SubstitutionRelevance {
      * więc liczą się też lekcje innych grup i innych dni (zastępstwo za lekcję, której
      * użytkownik nie ma po filtrze grup, też ma koniec).
      */
-    fun lessonEnds(lessons: List<Lesson>): Map<Int, java.time.LocalTime> =
+    fun lessonEnds(lessons: List<Lesson>): Map<Int, LocalTime> =
         lessons.groupBy { it.number }.mapValues { (_, l) -> l.maxOf { it.timeTo } }
 
     /**
      * Zastępstwo już minęło (jego lekcja się skończyła) - znika z zakładki Zastępstwa i ze
      * strony głównej; w planie lekcji zostaje. Nieznany koniec lekcji: do końca dnia.
      */
-    fun isOver(sub: Substitution, now: java.time.LocalDateTime, ends: Map<Int, java.time.LocalTime>): Boolean {
+    fun isOver(sub: Substitution, now: LocalDateTime, ends: Map<Int, LocalTime>): Boolean {
         val today = now.toLocalDate()
         return when {
             sub.date < today -> true

@@ -26,6 +26,7 @@ import pl.zse.bydgoszcz.elektron.testutil.TestCoordinator
 import pl.zse.bydgoszcz.elektron.work.NotificationSink
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /** Otwarcie aplikacji pobiera zastępstwa, szybki powrót (w ciągu 2 min) już nie. */
@@ -71,7 +72,7 @@ class SyncOnOpenCoordinatorTest {
             t.coordinator.localDate = { LocalDate.of(2026, 11, 8) }
             assertNotNull(t.coordinator.syncOnOpen(Instant.now().plusSeconds(360)))
             assertEquals(3, fetches)
-            t.coordinator.localTime = { java.time.LocalTime.of(23, 30) }
+            t.coordinator.localTime = { LocalTime.of(23, 30) }
             assertNotNull(t.coordinator.syncOnOpen(Instant.now().plusSeconds(540)))
             assertEquals(4, fetches)
         } finally { db.close() }

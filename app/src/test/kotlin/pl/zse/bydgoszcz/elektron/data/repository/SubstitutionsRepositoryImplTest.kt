@@ -17,6 +17,14 @@ import pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto
 import pl.zse.bydgoszcz.elektron.data.remote.sources.SubstitutionsSource
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import pl.zse.bydgoszcz.elektron.data.local.LessonEntity
+import pl.zse.bydgoszcz.elektron.data.local.LessonGroupEntity
+import pl.zse.bydgoszcz.elektron.data.local.SchoolClassEntity
+import pl.zse.bydgoszcz.elektron.data.local.TeacherEntity
+import pl.zse.bydgoszcz.elektron.data.remote.parser.ZastepstwaParser
+import pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException
+import java.nio.charset.Charset
+import org.jsoup.Jsoup
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -96,9 +104,9 @@ class SubstitutionsRepositoryImplTest {
     }
 
     private fun realPage(html: String): SubstitutionsPage {
-        val doc = org.jsoup.Jsoup.parse(html, "https://zastepstwa.zse.bydgoszcz.pl/")
-        val parsed = pl.zse.bydgoszcz.elektron.data.remote.parser.ZastepstwaParser.parseDetailed(doc)
-        return SubstitutionsPage(pl.zse.bydgoszcz.elektron.data.remote.parser.ZastepstwaParser.pageDates(doc),
+        val doc = Jsoup.parse(html, "https://zastepstwa.zse.bydgoszcz.pl/")
+        val parsed = ZastepstwaParser.parseDetailed(doc)
+        return SubstitutionsPage(ZastepstwaParser.pageDates(doc),
             parsed.items, parsed.incompleteDates)
     }
 
@@ -107,7 +115,7 @@ class SubstitutionsRepositoryImplTest {
         // Zapisana strona z 01.10.2026, potem ta sama strona z celowo uszkodzonym wpisem 1D
         // (nietypowy zapis klasy). Dawniej dzień był czyszczony, a wpis 1D znikał z aplikacji.
         // Data strony przesunięta na dziś - starsze niż 60 dni wpisy repozytorium sprząta.
-        val html = javaClass.getResourceAsStream("/zastepstwa/2026-10-01.html")!!.use { it.readBytes().toString(java.nio.charset.Charset.forName("ISO-8859-2")) }
+        val html = javaClass.getResourceAsStream("/zastepstwa/2026-10-01.html")!!.use { it.readBytes().toString(Charset.forName("ISO-8859-2")) }
             .replace("01.10.2026", today.format(fmt))
         var page = realPage(html)
         val pageSource = object : SubstitutionsSource {
@@ -120,7 +128,7 @@ class SubstitutionsRepositoryImplTest {
         assertEquals(32, repo.getAllFrom(day).count { it.date == day })
 
         page = realPage(html.replace("1 D(2) - Zajęcia Świetlicowe", "1Dg2 - Zajęcia Świetlicowe"))
-        assertTrue(repo.syncAll().exceptionOrNull() is pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException)
+        assertTrue(repo.syncAll().exceptionOrNull() is IncompleteSchoolDataException)
         val after = repo.getAllFrom(day).filter { it.date == day }
         assertEquals(32, after.size)
         assertTrue(after.any { it.classShortName == "1D" && it.lessonNumber == 7 })
@@ -190,13 +198,13 @@ class SubstitutionsRepositoryImplTest {
         val d = today.plusDays(1)
         val lessonId = "o3|${d.toEpochDay()}|3"
         db.teacherDao().upsertAll(listOf(
-            pl.zse.bydgoszcz.elektron.data.local.TeacherEntity("Cz", "D.Czyżewski", "https://plan.zse.bydgoszcz.pl/plany/n9.html"),
-            pl.zse.bydgoszcz.elektron.data.local.TeacherEntity("Ch", "M.Chabowski", "https://plan.zse.bydgoszcz.pl/plany/n1.html")))
-        db.lessonDao().upsertAll(listOf(pl.zse.bydgoszcz.elektron.data.local.LessonEntity(
+            TeacherEntity("Cz", "D.Czyżewski", "https://plan.zse.bydgoszcz.pl/plany/n9.html"),
+            TeacherEntity("Ch", "M.Chabowski", "https://plan.zse.bydgoszcz.pl/plany/n1.html")))
+        db.lessonDao().upsertAll(listOf(LessonEntity(
             lessonId, "o3", "1D 1D PBŚ", d.toEpochDay(), d.dayOfWeek.value, 3, "09:50", "10:35", null)))
         db.lessonGroupDao().upsertAll(listOf(
-            pl.zse.bydgoszcz.elektron.data.local.LessonGroupEntity(lessonId, 0, "wf-1/2", "Ch", null, null, "sg", null, null, null),
-            pl.zse.bydgoszcz.elektron.data.local.LessonGroupEntity(lessonId, 1, "wf-2/2", "Cz", null, null, "sg", null, null, null)))
+            LessonGroupEntity(lessonId, 0, "wf-1/2", "Ch", null, null, "sg", null, null, null),
+            LessonGroupEntity(lessonId, 1, "wf-2/2", "Cz", null, null, "sg", null, null, null)))
         val joined = SubstitutionDto(d.format(fmt), "Dariusz Czyżewski", 3, "", null, "Zajęcia Świetlicowe", null, null, subject = "Wychowanie fizyczne")
         val pageSource = object : SubstitutionsSource {
             override suspend fun fetchSubstitutions() = emptyList<SubstitutionDto>()
@@ -250,10 +258,10 @@ class SubstitutionsRepositoryImplTest {
         // "4A- uczniowe przychodzą do szkoły na 10.45" (strona szkoły, 9.10.2026): wpis bez klasy, klasa w uwagach.
         val d = today.plusDays(1)
         db.schoolClassDao().upsertAll(listOf(
-            pl.zse.bydgoszcz.elektron.data.local.SchoolClassEntity("o17", "4A 4A Ivy", "4A", "https://plan.zse.bydgoszcz.pl/plany/o17.html"),
-            pl.zse.bydgoszcz.elektron.data.local.SchoolClassEntity("o3", "1D 1D PBŚ", "1D", "https://plan.zse.bydgoszcz.pl/plany/o3.html")))
+            SchoolClassEntity("o17", "4A 4A Ivy", "4A", "https://plan.zse.bydgoszcz.pl/plany/o17.html"),
+            SchoolClassEntity("o3", "1D 1D PBŚ", "1D", "https://plan.zse.bydgoszcz.pl/plany/o3.html")))
         // Zapisany plan 1D nie ma tego dnia lekcji 2 - uwagi o 1D nie mogą jej dotyczyć; planu 4A na telefonie nie ma.
-        db.lessonDao().upsertAll(listOf(pl.zse.bydgoszcz.elektron.data.local.LessonEntity(
+        db.lessonDao().upsertAll(listOf(LessonEntity(
             "o3|${d.toEpochDay()}|5", "o3", "1D 1D PBŚ", d.toEpochDay(), d.dayOfWeek.value, 5, "11:40", "12:25", null)))
         val joined = SubstitutionDto(d.format(fmt), "Anna Nowak", 2, "", null, "Zajęcia Świetlicowe", null,
             "4A- uczniowie przychodzą do szkoły na 10.45; 1D bez zmian", subject = "Wychowanie fizyczne")

@@ -41,6 +41,15 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolDayEnd
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotices
+import pl.zse.bydgoszcz.elektron.domain.model.TransitCommute
+import pl.zse.bydgoszcz.elektron.domain.model.TransitDirection
+import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
+import android.util.Log
+import java.time.Duration
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -84,16 +93,16 @@ class DashboardViewModel @Inject constructor(
         val isRefreshing: Boolean = false,
         val lastSyncAt: Instant? = null,
         /** Karta Przejazdów: dojazd rano, powrót po lekcjach; null - nie teraz. */
-        val departureDirection: pl.zse.bydgoszcz.elektron.domain.model.TransitDirection? = null,
+        val departureDirection: TransitDirection? = null,
         val showNextLesson: Boolean = true,
         val showSubstitutions: Boolean = true,
         val showAnnouncements: Boolean = true,
         /** Do końca lekcji dzisiaj (gdy włączone w Ustawieniach); null - wyłączone albo po lekcjach. */
-        val dayEnd: pl.zse.bydgoszcz.elektron.domain.model.SchoolDayEnd.Info? = null,
+        val dayEnd: SchoolDayEnd.Info? = null,
         /** Kolejna lekcja po [nextLesson] tego dnia (gdy włączone w Ustawieniach → Strona główna). */
         val followingLesson: Lesson? = null,
         /** Informacja szkoły dla pokazywanego dnia (dzień, tekst); null - brak, bez pustego miejsca. */
-        val schoolNotice: Pair<LocalDate, pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice>? = null,
+        val schoolNotice: Pair<LocalDate, SchoolNotice>? = null,
         /** Pierwsze dane już są (do tego czasu ekran jest niewidoczny, bez mignięć). */
         val ready: Boolean = false
     )
@@ -122,7 +131,7 @@ class DashboardViewModel @Inject constructor(
         val showNextLesson: Boolean = true,
         val showSubstitutions: Boolean = true,
         val showAnnouncements: Boolean = true,
-        val notices: Map<LocalDate, pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice> = emptyMap(),
+        val notices: Map<LocalDate, SchoolNotice> = emptyMap(),
         val showDayEnd: Boolean = false,
         val showNotices: Boolean = true,
         val showFollowing: Boolean = false
@@ -208,7 +217,7 @@ class DashboardViewModel @Inject constructor(
             LessonClock.Nothing -> null to LessonStatus.None
         }
 
-        val dayLabel = lesson?.date?.let { d: LocalDate -> pl.zse.bydgoszcz.elektron.domain.model.DateTexts.lessonDay(d, today) }
+        val dayLabel = lesson?.date?.let { d: LocalDate -> DateTexts.lessonDay(d, today) }
 
         val countdownMinutes: Long? = (clock as? LessonClock.Before)?.minutesUntil
 
@@ -248,7 +257,7 @@ class DashboardViewModel @Inject constructor(
             nextLesson = lesson,
             nextLessonDayLabel = dayLabel,
             nextLessonStatus = status,
-            staleSince = c.lastSync?.takeIf { java.time.Duration.between(it, Instant.now()).toMinutes() >= 60 },
+            staleSince = c.lastSync?.takeIf { Duration.between(it, Instant.now()).toMinutes() >= 60 },
             availableUpdate = c.update,
             countdownMinutes = countdownMinutes,
             // Postęp: w trakcie lekcji — lekcji; w przerwie — przerwy (do początku następnej lekcji).
@@ -266,7 +275,7 @@ class DashboardViewModel @Inject constructor(
             latestAnnouncements = c.anns.take(3),
             isRefreshing = c.refresh,
             lastSyncAt = c.lastSync,
-            departureDirection = pl.zse.bydgoszcz.elektron.domain.model.TransitCommute.dashboardDirection(lessons.map { lesson ->
+            departureDirection = TransitCommute.dashboardDirection(lessons.map { lesson ->
                 val sub = c.subs.firstOrNull { it.date == lesson.date && it.lessonNumber == lesson.number &&
                     c.classShort != null && SubstitutionRelevance.matchesClass(it, c.classShort) &&
                     LessonGroups.substitutionRelevant(it, c.lessons, c.groups) }
@@ -276,8 +285,8 @@ class DashboardViewModel @Inject constructor(
             showSubstitutions = c.showSubstitutions,
             showAnnouncements = c.showAnnouncements,
             schoolNotice = if (!c.showNotices) null
-                else pl.zse.bydgoszcz.elektron.domain.model.SchoolNotices.forDashboard(c.notices, lessons, nowDt, lesson?.date),
-            dayEnd = if (c.showDayEnd) pl.zse.bydgoszcz.elektron.domain.model.SchoolDayEnd.of(lessons, nowDt) else null,
+                else SchoolNotices.forDashboard(c.notices, lessons, nowDt, lesson?.date),
+            dayEnd = if (c.showDayEnd) SchoolDayEnd.of(lessons, nowDt) else null,
             followingLesson = if (c.showFollowing && lesson != null) LessonClock.following(lessons, lesson) else null
         )
     }
@@ -285,8 +294,8 @@ class DashboardViewModel @Inject constructor(
     fun dismissUpdate(versionName: String) {
         // Błąd zapisu (np. pełny dysk) nie może zamknąć aplikacji - baner wróci przy następnym otwarciu.
         viewModelScope.launch {
-            pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable { updateRepo.dismiss(versionName) }
-                .onFailure { android.util.Log.w("Dashboard", "Nie udało się odłożyć aktualizacji", it) }
+            runCatchingCancellable { updateRepo.dismiss(versionName) }
+                .onFailure { Log.w("Dashboard", "Nie udało się odłożyć aktualizacji", it) }
         }
     }
 

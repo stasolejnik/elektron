@@ -69,23 +69,42 @@ import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
 import pl.zse.bydgoszcz.elektron.presentation.common.SectionTitle
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException
+import pl.zse.bydgoszcz.elektron.domain.model.Lesson
+import pl.zse.bydgoszcz.elektron.domain.model.Rooms
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolDayEnd
+import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
+import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalScreenVisible
+import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
+import pl.zse.bydgoszcz.elektron.presentation.common.SchoolNoticeCard
+import pl.zse.bydgoszcz.elektron.presentation.transit.TransitViewModel
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.Color
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+import androidx.compose.runtime.remember
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     /** Dotknięcie karty najbliższej lekcji - przejście do planu (na dzień startowy). */
     /** Dzień pokazanej lekcji (null - brak lekcji, zwykłe otwarcie planu). */
-    onOpenTimetable: (java.time.LocalDate?) -> Unit = {},
+    onOpenTimetable: (LocalDate?) -> Unit = {},
     /** Dotknięcie zastępstwa - przejście do zakładki Zastępstwa. */
     onOpenSubstitutions: () -> Unit = {},
     onOpenTransit: () -> Unit = {},
     /** Dotknięcie ogłoszenia - podgląd w aplikacji (zakładka Ogłoszenia: ulubione, treść offline). */
     onOpenAnnouncement: (String) -> Unit = {},
-    transitViewModel: pl.zse.bydgoszcz.elektron.presentation.transit.TransitViewModel = hiltViewModel(),
+    transitViewModel: TransitViewModel = hiltViewModel(),
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
-    val visible = pl.zse.bydgoszcz.elektron.presentation.common.LocalScreenVisible.current
-    androidx.compose.runtime.DisposableEffect(viewModel, visible) {
+    val visible = LocalScreenVisible.current
+    DisposableEffect(viewModel, visible) {
         viewModel.setVisible(visible)
         onDispose { viewModel.setVisible(false) }
     }
@@ -129,7 +148,7 @@ fun DashboardScreen(
                     }
                     state.lastSyncError?.let { err ->
                         item(key = "error") {
-                            if (pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException.isWarning(err)) WarningNote(err)
+                            if (IncompleteSchoolDataException.isWarning(err)) WarningNote(err)
                             else ErrorBanner(err, syncing = state.isSyncing) { viewModel.refresh() }
                         }
                     }
@@ -157,9 +176,9 @@ fun DashboardScreen(
                         item(key = "next") {
                             // Dziś święto, przerwa albo ferie: bez tego strona główna pokazywała tylko "Następna lekcja · Jutro".
                             // Po dzisiejszych lekcjach także jutrzejszy dzień wolny ("Jutro wolne · Święto Niepodległości").
-                            val dayOff = androidx.compose.runtime.remember(state.nextLesson, state.nextLessonStatus) {
-                                val today = pl.zse.bydgoszcz.elektron.domain.util.AppClock.today()
-                                val calendar = pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
+                            val dayOff = remember(state.nextLesson, state.nextLessonStatus) {
+                                val today = AppClock.today()
+                                val calendar = SchoolCalendar
                                 calendar.dayOff(today)?.let { "Dziś wolne · $it" }
                                     ?: calendar.dayOff(today.plusDays(1))?.takeIf { state.nextLesson?.date != today }?.let { "Jutro wolne · $it" }
                             }
@@ -216,9 +235,9 @@ fun DashboardScreen(
                     }
                     notice?.let { (day, n) ->
                         item(key = "school_notice") {
-                            pl.zse.bydgoszcz.elektron.presentation.common.SchoolNoticeCard(n,
+                            SchoolNoticeCard(n,
                                 compact = true, modifier = Modifier.animateItem(placementSpec = null),
-                                title = "Informacja szkoły · " + noticeDayLabel(day, pl.zse.bydgoszcz.elektron.domain.util.AppClock.today()))
+                                title = "Informacja szkoły · " + noticeDayLabel(day, AppClock.today()))
                         }
                     }
                     items(anns, key = { "ann_${it.id}" }) { ann ->
@@ -253,9 +272,9 @@ private fun UpdateBanner(update: AppUpdate, onLater: () -> Unit) {
 
 /** Subtelna informacja, z kiedy są dane — gdy ostatni udany sync był ponad godzinę temu. */
 @Composable
-private fun StaleNote(since: java.time.Instant) {
+private fun StaleNote(since: Instant) {
     val zoned = since.atZone(ZoneId.systemDefault())
-    val today = java.time.LocalDate.now()
+    val today = LocalDate.now()
     val day = when (zoned.toLocalDate()) {
         today -> "dziś"
         today.minusDays(1) -> "wczoraj"
@@ -363,7 +382,7 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
                             Spacer(Modifier.height(4.dp))
                             Text(listOfNotNull("${lesson.timeFrom}–${lesson.timeTo}", SubstitutionDisplay.place(sub)).joinToString(" · "),
                                 style = MaterialTheme.typography.bodyLarge, color = onContainer)
-                            Text("Za: " + listOfNotNull(subjectName, pl.zse.bydgoszcz.elektron.domain.model.TeacherNames.display(sub.originalTeacher)).joinToString(" · "),
+                            Text("Za: " + listOfNotNull(subjectName, TeacherNames.display(sub.originalTeacher)).joinToString(" · "),
                                 style = MaterialTheme.typography.bodyMedium, color = onContainer.copy(alpha = 0.8f))
                             SubstitutionDisplay.notes(sub)?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
@@ -375,7 +394,7 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
                             Spacer(Modifier.height(4.dp))
                             // Sala jak wszędzie ("s. 105"); bez sali tylko godziny, nie "sala —".
                             val room = lesson.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }
-                            Text(listOfNotNull("${lesson.timeFrom}–${lesson.timeTo}", room?.let(pl.zse.bydgoszcz.elektron.domain.model.Rooms::label)).joinToString(" · "),
+                            Text(listOfNotNull("${lesson.timeFrom}–${lesson.timeTo}", room?.let(Rooms::label)).joinToString(" · "),
                                 style = MaterialTheme.typography.bodyLarge, color = onContainer)
                             val teacher = lesson.groups.firstOrNull()?.teacherFullName
                                 ?: lesson.groups.firstOrNull()?.teacherCode
@@ -386,7 +405,7 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
                         }
                         // Godziny dnia skróconego z informacji szkoły - z dopiskiem, skąd się wzięły.
                         lesson.shortened?.let { s ->
-                            Text(pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons.label(s) +
+                            Text(ShortenedLessons.label(s) +
                                     (if (s.timesChanged) " · zwykle ${s.regularFrom}–${s.regularTo}" else ""),
                                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = onContainer)
                         }
@@ -427,7 +446,7 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
 
 /** "Do końca lekcji: 2 h 10 min", godzina końca i pasek całego dnia szkolnego. */
 @Composable
-private fun DayEndCard(info: pl.zse.bydgoszcz.elektron.domain.model.SchoolDayEnd.Info) {
+private fun DayEndCard(info: SchoolDayEnd.Info) {
     val colors = MaterialTheme.colorScheme
     ElektronCard(modifier = Modifier.semantics(mergeDescendants = true) {
         contentDescription = "Do końca lekcji ${info.left}, koniec o ${info.end}"
@@ -459,14 +478,14 @@ private fun DayEndCard(info: pl.zse.bydgoszcz.elektron.domain.model.SchoolDayEnd
 
 /** "Potem": kolejna lekcja w jednej linii nazwy i jednej linii godziny z salą (przy zastępstwie - co się zmienia). */
 @Composable
-private fun FollowingLessonCard(lesson: pl.zse.bydgoszcz.elektron.domain.model.Lesson, onClick: () -> Unit) {
+private fun FollowingLessonCard(lesson: Lesson, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val sub = lesson.substitution
     val personal = LocalPersonalization.current
     val subject = lesson.groups.mapNotNull { g -> personal.subjectName(g.subject) }.distinct().joinToString(" / ").ifBlank { null }
     val title = if (sub != null) SubstitutionDisplay.headline(sub) else subject ?: "Lekcja"
     val place = if (sub != null) SubstitutionDisplay.place(sub)
-        else lesson.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }?.let(pl.zse.bydgoszcz.elektron.domain.model.Rooms::label)
+        else lesson.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }?.let(Rooms::label)
     val details = listOfNotNull("${lesson.timeFrom}–${lesson.timeTo}", place, if (sub != null) "zastępstwo" else null).joinToString(" · ")
     ElektronCard(onClick = onClick, modifier = Modifier.semantics(mergeDescendants = true) {
         contentDescription = "Potem: ${lesson.number}. lekcja, $title, $details"
@@ -484,7 +503,7 @@ private fun FollowingLessonCard(lesson: pl.zse.bydgoszcz.elektron.domain.model.L
 }
 
 @Composable
-private fun LessonNumberBadge(number: Int, color: androidx.compose.ui.graphics.Color) {
+private fun LessonNumberBadge(number: Int, color: Color) {
     Surface(shape = RoundedCornerShape(12.dp), color = color.copy(alpha = 0.12f)) {
         Text("$number", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
@@ -520,7 +539,7 @@ private fun SubstitutionRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 val subject = LocalPersonalization.current.subjectName(s.originalSubject)
-                Text("Za: " + listOfNotNull(subject, pl.zse.bydgoszcz.elektron.domain.model.TeacherNames.display(s.originalTeacher)).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                Text("Za: " + listOfNotNull(subject, TeacherNames.display(s.originalTeacher)).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SubstitutionDisplay.notes(s)?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
@@ -550,7 +569,7 @@ private fun AnnouncementRow(a: Announcement, modifier: Modifier = Modifier, onCl
     val fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     val date = a.publishedAt.atZone(ZoneId.systemDefault()).toLocalDate().format(fmt)
     ElektronCard(modifier = modifier, onClick = onClick) {
-        pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls.schoolImage(a.coverImageUrl)?.let { url ->
+        SafeUrls.schoolImage(a.coverImageUrl)?.let { url ->
             // Pełna szerokość, proporcje 16:9, przycięcie — dawniej ContentScale.Fit
             // zostawiał puste pasy po bokach obrazka.
             // Łagodne pojawienie się obrazka + tło zamiast pustego miejsca podczas wczytywania.
@@ -579,8 +598,8 @@ private fun AnnouncementRow(a: Announcement, modifier: Modifier = Modifier, onCl
 }
 
 /** "dziś", "jutro" albo nazwa dnia - dzień informacji szkoły na stronie głównej. */
-internal fun noticeDayLabel(day: java.time.LocalDate, today: java.time.LocalDate): String = when (day) {
+internal fun noticeDayLabel(day: LocalDate, today: LocalDate): String = when (day) {
     today -> "dziś"
     today.plusDays(1) -> "jutro"
-    else -> day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.forLanguageTag("pl-PL"))
+    else -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.forLanguageTag("pl-PL"))
 }

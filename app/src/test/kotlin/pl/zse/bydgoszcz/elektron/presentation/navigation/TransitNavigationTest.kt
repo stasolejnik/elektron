@@ -3,6 +3,7 @@ package pl.zse.bydgoszcz.elektron.presentation.navigation
 import org.junit.Assert.*
 import org.junit.Test
 import pl.zse.bydgoszcz.elektron.presentation.common.bottomDestinationsForTransit
+import pl.zse.bydgoszcz.elektron.presentation.common.visibleBottomDestinations
 
 class TransitNavigationTest {
     @Test fun enabledTabIsBetweenSubstitutionsAndAnnouncementsAndRoutesStayStable() {
@@ -38,9 +39,9 @@ class TransitNavigationTest {
     }
     @Test fun hiddenIconsKeepAllPagesAndSettingsAccessible() {
         val hidden = setOf("dashboard", "timetable", "substitutions", "announcements", "settings")
-        assertEquals(listOf("settings"), pl.zse.bydgoszcz.elektron.presentation.common.visibleBottomDestinations(hidden, false).map { it.route })
+        assertEquals(listOf("settings"), visibleBottomDestinations(hidden, false).map { it.route })
         assertEquals(6, bottomDestinationsForTransit(true).size)
-        assertEquals(listOf("transit", "settings"), pl.zse.bydgoszcz.elektron.presentation.common.visibleBottomDestinations(hidden, true).map { it.route })
+        assertEquals(listOf("transit", "settings"), visibleBottomDestinations(hidden, true).map { it.route })
     }
 
     @Test fun reorderedButtonsAndPagerUseStableRouteKeys() {
@@ -48,7 +49,7 @@ class TransitNavigationTest {
         val pages = bottomDestinationsForTransit(true, order)
         assertEquals(order, pages.map { it.route })
         assertEquals("timetable", destinationPageKey(pages, pages.indexOfFirst { it.route == "timetable" }))
-        val visible = pl.zse.bydgoszcz.elektron.presentation.common.visibleBottomDestinations(setOf("announcements"), false, order)
+        val visible = visibleBottomDestinations(setOf("announcements"), false, order)
         assertEquals(listOf("settings", "dashboard", "timetable", "substitutions"), visible.map { it.route })
         assertEquals(order.filterNot { it == "transit" }, bottomDestinationsForTransit(false, order).map { it.route })
     }

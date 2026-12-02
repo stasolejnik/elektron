@@ -15,13 +15,18 @@ import pl.zse.bydgoszcz.elektron.domain.model.TransitDestination
 import pl.zse.bydgoszcz.elektron.domain.model.TransitPreferences
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.domain.model.NavigationOrder
+import pl.zse.bydgoszcz.elektron.domain.model.rememberTransitStop
+import android.util.Log
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.intPreferencesKey
 
 // Uszkodzony plik (np. przerwany zapis przy pełnej pamięci) - domyślne zamiast trwale wyłączonych
 // Odjazdów i ustawień paska nawigacji (ten sam plik), które naprawiało tylko czyszczenie danych.
 private val Context.transitPreferences by preferencesDataStore(
     name = "school_departures",
-    corruptionHandler = androidx.datastore.core.handlers.ReplaceFileCorruptionHandler { e ->
-        android.util.Log.w("TransitPreferences", "Uszkodzony plik ustawień Odjazdów - przywracam domyślne", e)
+    corruptionHandler = ReplaceFileCorruptionHandler { e ->
+        Log.w("TransitPreferences", "Uszkodzony plik ustawień Odjazdów - przywracam domyślne", e)
         emptyPreferences()
     }
 )
@@ -38,7 +43,7 @@ class TransitPreferencesRepository internal constructor(private val store: DataS
      * brak klucza (aktualizacja z wersji bez tego wyboru) - jak dotąd, "Szkoła" bez pytania.
      */
     private val schoolChosenKey = booleanPreferencesKey("school_stop_chosen")
-    private val arrivalMarginKey = androidx.datastore.preferences.core.intPreferencesKey("arrival_margin_minutes")
+    private val arrivalMarginKey = intPreferencesKey("arrival_margin_minutes")
     private val recentDestinationsKey = stringPreferencesKey("recent_destinations")
     private val recentOriginsKey = stringPreferencesKey("recent_origins")
     private val hiddenTabsKey = stringSetPreferencesKey("hidden_navigation_tabs")
@@ -54,7 +59,7 @@ class TransitPreferencesRepository internal constructor(private val store: DataS
         val origin = decode(it[originKey])
         TransitPreferences(destination, it[enabledKey] ?: false, origin,
             it[transfersKey] == true, history(it[recentDestinationsKey], destination), history(it[recentOriginsKey], origin), it[hiddenTabsKey].orEmpty(), it[dashboardKey] ?: false,
-            pl.zse.bydgoszcz.elektron.domain.model.NavigationOrder.normalize(it[orderKey]?.split(',').orEmpty()),
+            NavigationOrder.normalize(it[orderKey]?.split(',').orEmpty()),
             navigationSlots = MoreMenu.slots(it[orderKey]?.split(',').orEmpty(), it[moreEnabledKey] == true),
             moreContent = MoreMenu.content(it[moreContentKey]?.split(',').orEmpty(), it[moreEnabledKey] == true),
             moreEnabled = it[moreEnabledKey] == true,
@@ -67,7 +72,7 @@ class TransitPreferencesRepository internal constructor(private val store: DataS
         store.edit {
             val previous = history(it[recentDestinationsKey], decode(it[destinationKey]))
             it[destinationKey] = encode(destination).toString()
-            it[recentDestinationsKey] = encodeHistory(pl.zse.bydgoszcz.elektron.domain.model.rememberTransitStop(previous, destination))
+            it[recentDestinationsKey] = encodeHistory(rememberTransitStop(previous, destination))
         }; Unit
     }
     suspend fun selectOrigin(origin: TransitDestination?) = withContext(Dispatchers.IO) {
@@ -79,7 +84,7 @@ class TransitPreferencesRepository internal constructor(private val store: DataS
                 it.remove(originKey)
             } else {
                 it[originKey] = encode(origin).toString()
-                it[recentOriginsKey] = encodeHistory(pl.zse.bydgoszcz.elektron.domain.model.rememberTransitStop(previous, origin))
+                it[recentOriginsKey] = encodeHistory(rememberTransitStop(previous, origin))
             }
         }; Unit
     }
@@ -155,7 +160,7 @@ class TransitPreferencesRepository internal constructor(private val store: DataS
     suspend fun setNavigationLayout(bar: List<String>, content: List<String>) = withContext(Dispatchers.IO) {
         store.edit { prefs ->
             if (prefs[moreEnabledKey] != true) {
-                prefs[orderKey] = pl.zse.bydgoszcz.elektron.domain.model.NavigationOrder.reorderVisible(
+                prefs[orderKey] = NavigationOrder.reorderVisible(
                     prefs[orderKey]?.split(',').orEmpty(), bar).joinToString(",")
                 return@edit
             }
@@ -168,7 +173,7 @@ class TransitPreferencesRepository internal constructor(private val store: DataS
 
     suspend fun setNavigationOrder(visibleOrder: List<String>) = withContext(Dispatchers.IO) {
         store.edit { prefs ->
-            val merged = pl.zse.bydgoszcz.elektron.domain.model.NavigationOrder.reorderVisible(
+            val merged = NavigationOrder.reorderVisible(
                 prefs[orderKey]?.split(',').orEmpty(), visibleOrder)
             prefs[orderKey] = merged.joinToString(",")
         }; Unit

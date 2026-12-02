@@ -54,6 +54,15 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import pl.zse.bydgoszcz.elektron.R
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.content.res.Configuration
+import java.time.temporal.ChronoUnit
+import java.util.Objects
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Widżet "Plan dnia": lekcje dzisiaj (albo najbliższego dnia z lekcjami), bieżąca lub
@@ -66,6 +75,7 @@ class DayPlanWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val load: suspend () -> Pair<WidgetState, WidgetPalette> = {
             val state = WidgetDataLoader.load(context)
+            WidgetDiagnostics.rendered(context, "Plan dnia", widgetDiagSummary(state, AppClock.now()))
             widgetTickAt(state, AppClock.now())?.let {
                 WidgetDataLoader.entryPoint(context).widgetUpdater().scheduleTick(it)
             }
@@ -145,11 +155,11 @@ class DayPlanWidget : GlanceAppWidget() {
             // o tych samych numerach zostawały w starej postaci. Tryb ciemny systemu też: w motywie
             // Auto kolory wybiera launcher, a gotowe wiersze listy zostawały jasne.
             val palette = LocalWidgetPalette.current
-            val night = LocalContext.current.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
-            val now = AppClock.time().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)   // także "zostało X min"
+            val night = LocalContext.current.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            val now = AppClock.time().truncatedTo(ChronoUnit.MINUTES)   // także "zostało X min"
             LazyColumn(GlanceModifier.fillMaxWidth().defaultWeight()) {
                 items(visible, itemId = { lesson ->
-                    dayPlanRowId(lesson.number, java.util.Objects.hash(state.date, lesson, palette,
+                    dayPlanRowId(lesson.number, Objects.hash(state.date, lesson, palette,
                         lesson.number == state.focus.number, state.isToday && lesson.timeTo <= now,
                         state.isToday && state.focusIsNow, now, night))
                 }) { lesson ->
@@ -263,17 +273,17 @@ class DayPlanWidgetReceiver : GlanceAppWidgetReceiver() {
      * z kopii, zmiana języka, akcje Glance) rysuje on, a nie sesja Glance, która nadpisałaby widok swoją pustą listą.
      * Usunięcie i wyłączenie widżetu idą dalej do Glance i sprzątają oba zapisy.
      */
-    override fun onReceive(context: Context, intent: android.content.Intent) {
+    override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         if (action == DayPlanClassic.ACTION_TOGGLE_EARLIER || (DayPlanClassic.enabled(context) && action !in GLANCE_ONLY)) {
             val pending = goAsync()
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            CoroutineScope(Dispatchers.Default).launch {
                 try {
-                    kotlinx.coroutines.withTimeoutOrNull(8_000) {
+                    withTimeoutOrNull(8_000) {
                         if (action == DayPlanClassic.ACTION_TOGGLE_EARLIER) DayPlanClassic.toggleEarlier(context, intent)
                         else DayPlanClassic.updateAll(context)
                     }
-                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { Log.w("DayPlanWidget", "Nie udało się odświeżyć widżetu Plan dnia", e) }
                 finally { pending.finish() }
             }
@@ -289,7 +299,7 @@ class DayPlanWidgetReceiver : GlanceAppWidgetReceiver() {
 
     private companion object {
         /** Zdarzenia, które także przy widżecie bez Glance obsługuje Glance (sprzątanie stanu). */
-        val GLANCE_ONLY = setOf(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_DELETED,
-            android.appwidget.AppWidgetManager.ACTION_APPWIDGET_DISABLED)
+        val GLANCE_ONLY = setOf(AppWidgetManager.ACTION_APPWIDGET_DELETED,
+            AppWidgetManager.ACTION_APPWIDGET_DISABLED)
     }
 }

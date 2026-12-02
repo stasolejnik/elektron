@@ -7,6 +7,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Collections
+import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
+import java.time.LocalDateTime
+import java.time.LocalTime
 
 class TickUpdateTest {
 
@@ -30,9 +33,9 @@ class TickUpdateTest {
         assertEquals(listOf("Następna lekcja", "Plan dnia", "Zastępstwa", "Kafelek"), refreshed.toList())
     }
     @Test fun substitutionsAloneRefreshAtLessonEndAndMidnight() {
-        val now = java.time.LocalDateTime.of(2026, 10, 6, 10, 0)
-        val target = pl.zse.bydgoszcz.elektron.domain.model.LessonTarget(now.toLocalDate(), 3)
-        val end = java.time.LocalTime.of(10, 45)
+        val now = LocalDateTime.of(2026, 10, 6, 10, 0)
+        val target = LessonTarget(now.toLocalDate(), 3)
+        val end = LocalTime.of(10, 45)
         assertEquals(now.toLocalDate().atTime(end), nextSubstitutionChange(now, listOf(target), mapOf(3 to end)))
         assertEquals(now.toLocalDate().plusDays(1).atStartOfDay(), nextSubstitutionChange(now.plusHours(1), listOf(target), mapOf(3 to end)))
     }

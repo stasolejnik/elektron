@@ -66,6 +66,16 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pl.zse.bydgoszcz.elektron.presentation.navigation.ElektronRoutes
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.lerp
+import kotlin.math.abs
 
 /**
  * Krok przewodnika: [target] - element zgłoszony przez [tourTarget] (null - dymek na środku),
@@ -124,7 +134,7 @@ class TourState {
     // Jeden klucz może mieć kilka egzemplarzy (np. strony planu w pagerze) - wybierany ten na ekranie.
     // Zwykła mapa z LayoutCoordinates (nie stan): poza przewodnikiem przewijanie niczego nie zapisuje,
     // a nakładka czyta położenia w każdej klatce, gdy przewodnik trwa.
-    internal val targets = HashMap<Pair<String, Any>, androidx.compose.ui.layout.LayoutCoordinates>()
+    internal val targets = HashMap<Pair<String, Any>, LayoutCoordinates>()
 
     val step: TourStep? get() = if (active) steps.getOrNull(index) else null
     /** Element wskazywany teraz (do przewinięcia list). */
@@ -160,7 +170,7 @@ val LocalTour = staticCompositionLocalOf<TourState?> { null }
 fun Modifier.tourTarget(key: String): Modifier = composed {
     val tour = LocalTour.current ?: return@composed this
     val token = remember { Any() }
-    androidx.compose.runtime.DisposableEffect(tour, key) { onDispose { tour.targets.remove(key to token) } }
+    DisposableEffect(tour, key) { onDispose { tour.targets.remove(key to token) } }
     onGloballyPositioned { tour.targets[key to token] = it }
 }
 
@@ -181,7 +191,7 @@ private class TourGeometry {
     var animIndex = -1
     /** Czas klatki - odczyt stanu odświeżający nakładkę w każdej klatce. */
     var frameTime = 0L
-    val screen get() = Rect(origin, androidx.compose.ui.geometry.Size(width, height))
+    val screen get() = Rect(origin, Size(width, height))
 }
 
 /**
@@ -211,13 +221,13 @@ fun TourOverlay(tour: TourState) {
     var below by remember { mutableStateOf(false) }
     var cardHeight by remember { mutableIntStateOf(0) }
     // Położenia elementów nie są stanem - nakładka odświeża się w każdej klatce, póki przewodnik trwa.
-    var tick by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) { while (true) androidx.compose.runtime.withFrameNanos { tick = it } }
+    var tick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) { while (true) withFrameNanos { tick = it } }
 
     fun targetHole(): Hole? {
         val key = tour.step?.target ?: return null
         val local = tour.rectFor(key, geo.screen)?.translate(-geo.origin) ?: return null
-        return if (kotlin.math.abs(local.width - local.height) < roundTolerance)
+        return if (abs(local.width - local.height) < roundTolerance)
             // Koło ciasno wokół ikony - większe przecinało podpis pod ikoną na pasku.
             Hole(Rect(local.center, maxOf(local.width, local.height) / 2 + roundPad), 1f)
         else Hole(local.inflate(pad), 0f)
@@ -245,7 +255,7 @@ fun TourOverlay(tour: TourState) {
         val hole = when {
             to == null -> from
             from == null -> to
-            else -> Hole(androidx.compose.ui.geometry.lerp(from.rect, to.rect, p), from.round + (to.round - from.round) * p)
+            else -> Hole(lerp(from.rect, to.rect, p), from.round + (to.round - from.round) * p)
         }
         val toY = if (to == null) geo.fromY ?: cardYFor(null, false) else cardYFor(to.takeUnless { missing }, below)
         val y = geo.fromY?.let { it + (toY - it) * p } ?: toY
@@ -313,10 +323,10 @@ private fun TourCard(tour: TourState, step: TourStep, index: Int, below: Boolean
     val caretH = with(density) { 9.dp.toPx() }
     val inset = with(density) { 28.dp.toPx() }
     // Strzałka nad/pod dymkiem, skierowana na środek elementu (w granicach zaokrągleń dymku).
-    fun androidx.compose.ui.graphics.drawscope.DrawScope.caret(up: Boolean) {
+    fun DrawScope.caret(up: Boolean) {
         val x = caretX() ?: return
         val c = (x - left[0]).coerceIn(inset, (left[1] - inset).coerceAtLeast(inset))
-        drawPath(androidx.compose.ui.graphics.Path().apply {
+        drawPath(Path().apply {
             if (up) { moveTo(c - caretW / 2, caretH); lineTo(c, 0f); lineTo(c + caretW / 2, caretH) }
             else { moveTo(c - caretW / 2, 0f); lineTo(c, caretH); lineTo(c + caretW / 2, 0f) }
             close()
@@ -340,7 +350,7 @@ private fun TourCard(tour: TourState, step: TourStep, index: Int, below: Boolean
                     TourDots(index, tour.steps.size, colors.onPrimaryContainer)
                     Spacer(Modifier.weight(1f))
                     if (!last) TextButton(onClick = tour::finish,
-                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = colors.onPrimaryContainer)) { Text("Pomiń") }
+                        colors = ButtonDefaults.textButtonColors(contentColor = colors.onPrimaryContainer)) { Text("Pomiń") }
                     Spacer(Modifier.width(4.dp))
                     Button(onClick = tour::next) { Text(if (last) "Gotowe" else "Dalej") }
                 }

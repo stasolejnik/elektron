@@ -2,6 +2,7 @@ package pl.zse.bydgoszcz.elektron.data.repository
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import pl.zse.bydgoszcz.elektron.data.remote.http.readCancellable
@@ -83,7 +84,7 @@ internal object BusearchProto {
 
     /** Żądanie do `/v2/app/...` i odpowiedź jako [JSONObject]; null przy 304 (bez zmian względem [Request] z If-None-Match). */
     suspend fun fetch(client: OkHttpClient, request: Request, message: Message, maxBytes: Long, what: String,
-        onResponse: (okhttp3.Response) -> Unit = {}): JSONObject? {
+        onResponse: (Response) -> Unit = {}): JSONObject? {
         val bytes = client.newCall(request.newBuilder().header("Accept", CONTENT_TYPE).build()).readCancellable { response ->
             if (response.code == 304) return@readCancellable null
             if (!response.isSuccessful) throw IOException("$what: HTTP ${response.code}")

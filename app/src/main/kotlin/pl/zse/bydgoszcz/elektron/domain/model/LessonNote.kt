@@ -1,8 +1,10 @@
 package pl.zse.bydgoszcz.elektron.domain.model
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 
 /** Notatka należy do terminu lekcji w konkretnej klasie, niezależnie od zmian planu. */
 data class LessonNote(
@@ -48,7 +50,7 @@ object NoteReminders {
     }
     fun plannedAt(note: LessonNote, lesson: Lesson, settings: NoteReminderSettings = NoteReminderSettings()): LocalDateTime {
         val start = LocalDateTime.of(lesson.date, lesson.timeFrom)
-        val created = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(note.revision), java.time.ZoneId.systemDefault())
+        val created = LocalDateTime.ofInstant(Instant.ofEpochMilli(note.revision), ZoneId.systemDefault())
         val evening = lesson.date.minusDays(1).atTime(settings.time)
         val before = start.minusMinutes(settings.minutesBefore.toLong())
         return when {

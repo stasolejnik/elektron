@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.widget
 
+import android.app.AlarmManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
@@ -9,6 +10,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.time.LocalDateTime
 
@@ -17,10 +19,10 @@ import java.time.LocalDateTime
 class WidgetScheduleTest {
     @Test fun laterWidgetCannotPostponeAnEarlierRefresh() = runBlocking<Unit> {
         val app = ApplicationProvider.getApplicationContext<Context>()
-        val alarms = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.AlarmManager::class.java))
+        val alarms = Shadows.shadowOf(app.getSystemService(AlarmManager::class.java))
         val updater = WidgetUpdater(app)
         updater.resetTicks()
-        fun next() = alarms.scheduledAlarms.filter { it.operation?.let { op -> org.robolectric.Shadows.shadowOf(op).savedIntent.component?.className } ==
+        fun next() = alarms.scheduledAlarms.filter { it.operation?.let { op -> Shadows.shadowOf(op).savedIntent.component?.className } ==
             WidgetTickReceiver::class.java.name }.minOf { it.triggerAtTime }
         updater.scheduleTick(LocalDateTime.now().plusMinutes(3)).join()
         val earliest = next()
@@ -29,7 +31,7 @@ class WidgetScheduleTest {
         updater.scheduleTick(LocalDateTime.now().plusMinutes(1)).join()
         assertTrue(next() < earliest)
         // Alarm bez budzenia telefonu.
-        assertTrue(alarms.scheduledAlarms.all { it.type == android.app.AlarmManager.RTC })
+        assertTrue(alarms.scheduledAlarms.all { it.type == AlarmManager.RTC })
         // Po restarcie / aktualizacji (alarmy skasowane) nowy termin jest ustawiany od razu.
         updater.resetTicks()
         updater.scheduleTick(LocalDateTime.now().plusHours(2)).join()

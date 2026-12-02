@@ -3,7 +3,9 @@ package pl.zse.bydgoszcz.elektron.work
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -21,10 +23,10 @@ class NoteReminderReceiver : BroadcastReceiver() {
             try {
                 // goAsync daje ok. 10 s. Nieudane dostarczenie ponowi zlecenie WorkManagera.
                 withTimeoutOrNull(8_000) { ep.noteScheduler().deliver(key, revision) }
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.w("NoteReminders", "Alarm: nie udało się dostarczyć przypomnienia notatki", e)
+                Log.w("NoteReminders", "Alarm: nie udało się dostarczyć przypomnienia notatki", e)
             } finally {
                 pending.finish()
             }

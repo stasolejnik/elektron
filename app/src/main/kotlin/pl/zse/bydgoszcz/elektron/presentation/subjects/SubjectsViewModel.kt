@@ -19,6 +19,9 @@ import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import pl.zse.bydgoszcz.elektron.presentation.common.currentDateFlow
 import pl.zse.bydgoszcz.elektron.widget.WidgetUpdater
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Ustawienia -> Przedmioty: lista przedmiotów z planu wybranej klasy + własne nazwy i kolory. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -45,16 +48,16 @@ class SubjectsViewModel @Inject constructor(
             .distinct()
             .sortedBy { it.lowercase() }
         State(loading = false, items = keys.map { Item(it, styles[it] ?: SubjectStyle()) })
-    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())
 
-    val saveError = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-    val saving = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val saveError = MutableStateFlow<String?>(null)
+    val saving = MutableStateFlow(false)
     fun save(key: String, name: String?, color: Long?, onSaved: () -> Unit = {}) {
         if (saving.value) return
         saving.value = true; saveError.value = null
         viewModelScope.launch {
             try {
-                pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable {
+                runCatchingCancellable {
                     settings.setSubjectStyle(key, SubjectStyle(SubjectStyles.cleanName(name, key), color))
                 }.onSuccess { widgetUpdater.requestUpdate(); onSaved() }
                     .onFailure { saveError.value = "Nie udało się zapisać. Twoje zmiany pozostały; spróbuj ponownie." }

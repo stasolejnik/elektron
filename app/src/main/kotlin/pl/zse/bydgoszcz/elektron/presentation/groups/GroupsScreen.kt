@@ -61,6 +61,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.zse.bydgoszcz.elektron.domain.model.LessonGroups
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronCard
+import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /**
  * Wybór grup zajęciowych.
@@ -99,7 +102,7 @@ fun GroupsScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar(
+            LargeTitleBar(
                 title = "Twoje grupy",
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
@@ -234,7 +237,7 @@ private fun SubjectCard(
     onChoice: (String?) -> Unit
 ) {
     // Własne nazwy przedmiotów (Ustawienia -> Przedmioty) także tutaj; zapis grup po kluczu ze strony szkoły.
-    val personal = pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization.current
+    val personal = LocalPersonalization.current
     ElektronCard {
         Column(Modifier.padding(16.dp)) {
             if (subject.isToggle) {
@@ -260,7 +263,7 @@ private fun SubjectCard(
                 }
             } else {
                 // Tryb kilku grup: włączony przyciskiem albo gdy zapisany wybór ma już kilka grup.
-                var several by androidx.compose.runtime.saveable.rememberSaveable(subject.base) {
+                var several by rememberSaveable(subject.base) {
                     mutableStateOf(selection?.let(LessonGroups::labelsOf).orEmpty().size > 1)
                 }
                 Text(personal.subjectName(subject.base) ?: subject.base, style = MaterialTheme.typography.titleMedium)
@@ -377,7 +380,7 @@ private fun ReligionCard(attending: Boolean?, onSelect: (Boolean) -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DivisionCard(division: LessonGroups.Division, selected: String?, onSelect: (String?) -> Unit) {
-    val personal = pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization.current
+    val personal = LocalPersonalization.current
     ElektronCard {
         Column(Modifier.padding(16.dp)) {
             Text(division.title, style = MaterialTheme.typography.titleMedium)

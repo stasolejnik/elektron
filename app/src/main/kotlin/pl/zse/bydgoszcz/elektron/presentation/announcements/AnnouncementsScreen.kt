@@ -74,6 +74,10 @@ import pl.zse.bydgoszcz.elektron.presentation.common.ElektronCard
 import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
+import pl.zse.bydgoszcz.elektron.presentation.common.SchoolNoticeCard
+import pl.zse.bydgoszcz.elektron.presentation.dashboard.noticeDayLabel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -142,11 +146,11 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
                 }
                 // Informacje szkoły ze strony zastępstw (np. zamiana sal) - nad ogłoszeniami, bez wyszukiwania i ulubionych.
                 if (!state.favoritesOnly && !state.isSearching) {
-                    val today = pl.zse.bydgoszcz.elektron.domain.util.AppClock.today()
+                    val today = AppClock.today()
                     items(notices, key = { "notice_${it.first}" }) { (day, notice) ->
-                        pl.zse.bydgoszcz.elektron.presentation.common.SchoolNoticeCard(notice,
+                        SchoolNoticeCard(notice,
                             modifier = Modifier.animateItem(),
-                            title = "Informacja szkoły · " + pl.zse.bydgoszcz.elektron.presentation.dashboard.noticeDayLabel(day, today))
+                            title = "Informacja szkoły · " + noticeDayLabel(day, today))
                     }
                 }
                 if (state.offline) {
@@ -241,7 +245,7 @@ private fun AnnouncementCard(
     onClick: () -> Unit
 ) {
     ElektronCard(modifier = modifier, onClick = onClick) {
-        pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls.schoolImage(a.coverImageUrl)?.let { url ->
+        SafeUrls.schoolImage(a.coverImageUrl)?.let { url ->
             // Łagodne pojawienie się obrazka + tło zamiast pustego miejsca podczas wczytywania.
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current).data(url).crossfade(250).build(),

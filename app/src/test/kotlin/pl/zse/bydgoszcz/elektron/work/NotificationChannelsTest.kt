@@ -1,13 +1,17 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import android.Manifest
+import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import pl.zse.bydgoszcz.elektron.testutil.FakeSettings
 
@@ -28,13 +32,13 @@ class NotificationChannelsTest {
     }
 
     @Test @Config(sdk = [34])
-    fun classReselectNoticeOpensTheAppOnTheSubstitutionsChannel() = kotlinx.coroutines.runBlocking {
-        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+    fun classReselectNoticeOpensTheAppOnTheSubstitutionsChannel() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         LocalNotificationSink(app, FakeSettings()).postGeneric("Wybierz klasę ponownie", "Lista klas się zmieniła.", "dashboard")
-        val posted = org.robolectric.Shadows.shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.single()
+        val posted = Shadows.shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.single()
         assertEquals(LocalNotificationSink.CHANNEL_SUBSTITUTIONS, posted.channelId)
-        val intent = org.robolectric.Shadows.shadowOf(posted.contentIntent).savedIntent
+        val intent = Shadows.shadowOf(posted.contentIntent).savedIntent
         assertEquals("dashboard", intent.getStringExtra(LocalNotificationSink.EXTRA_DEEP_LINK))
     }
 }

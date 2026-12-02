@@ -21,6 +21,7 @@ import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.domain.model.TransitStops
 
 @Singleton
 class TransitStopCatalog @Inject constructor(@ApplicationContext context: Context, private val client: OkHttpClient) {
@@ -98,7 +99,7 @@ class TransitStopCatalog @Inject constructor(@ApplicationContext context: Contex
 }
 
 internal object TransitStopParser {
-    fun baseName(name: String): String = pl.zse.bydgoszcz.elektron.domain.model.TransitStops.baseName(name)
+    fun baseName(name: String): String = TransitStops.baseName(name)
 
     fun parse(json: String): List<TransitDestination> = group(platforms(json))
     /**
@@ -126,8 +127,8 @@ internal object TransitStopParser {
     fun group(platforms: List<TransitDestination>): List<TransitDestination> {
         // Nazwy różniące się tylko polskimi znakami ("Rondo Fordonskie" - stanowisko linii nocnej obok "Rondo Fordońskie")
         // to jeden przystanek pod nazwą ze znakami; dawniej dwa wpisy w wyborze.
-        val destinations = platforms.groupBy { pl.zse.bydgoszcz.elektron.domain.model.TransitStops.nameKey(it.name) }.flatMap { (_, stops) -> clusters(stops).map { cluster ->
-            val name = pl.zse.bydgoszcz.elektron.domain.model.TransitStops.preferredName(cluster.map { it.name })
+        val destinations = platforms.groupBy { TransitStops.nameKey(it.name) }.flatMap { (_, stops) -> clusters(stops).map { cluster ->
+            val name = TransitStops.preferredName(cluster.map { it.name })
             TransitDestination(name, cluster.flatMap { it.stopIds }, cluster.map { it.latitude }.average(), cluster.map { it.longitude }.average())
         } }.sortedWith(compareBy<TransitDestination> { it.name }.thenBy { SchoolTransit.distance(it.latitude, it.longitude) })
         require(destinations.isNotEmpty()) { "Katalog nie zawiera przystanków" }

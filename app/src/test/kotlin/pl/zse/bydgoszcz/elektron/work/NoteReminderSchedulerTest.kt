@@ -22,6 +22,10 @@ import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import pl.zse.bydgoszcz.elektron.testutil.FakeSettings
 import java.io.File
 import java.time.*
+import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
+import android.app.AlarmManager
+import android.app.Notification
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -61,7 +65,7 @@ class NoteReminderSchedulerTest {
             val wm = WorkManager.getInstance(app)
             val pending = wm.getWorkInfosForUniqueWork(NoteReminderScheduler.WORK_NAME).get().single { !it.state.isFinished }
             // Alarm (punktualny także w trybie Doze) obok zlecenia WorkManagera.
-            val noteAlarms = { shadowOf(app.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms
+            val noteAlarms = { shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
                 .filter { alarm -> alarm.operation?.let { shadowOf(it).savedIntent.component?.className } == NoteReminderReceiver::class.java.name } }
             assertEquals(1, noteAlarms().size)
             scheduler.reschedule(LocalDateTime.now())
@@ -81,7 +85,7 @@ class NoteReminderSchedulerTest {
             val n = mgr.activeNotifications.first().notification
             val intent = shadowOf(n.contentIntent).savedIntent
             assertNotNull(LessonLinks.parseDeepLink(intent.getStringExtra(LessonLinks.EXTRA_LESSON), LocalDate.now()))
-            assertEquals(android.app.Notification.VISIBILITY_PRIVATE, n.visibility)
+            assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
             scheduler.deliver(saved.key, saved.revision, now)
             assertEquals(2, mgr.activeNotifications.size)
             // Zmiana klasy tuż przed alarmem nie wysyła notatki poprzedniej klasy.
@@ -105,7 +109,7 @@ class NoteReminderSchedulerTest {
         val lesson = Lesson("l1", "o3", "1D", day, DayOfWeek.fromIso(day.dayOfWeek.value)!!,
             1, LocalTime.of(9, 0), LocalTime.of(9, 45), emptyList(), null, null)
         var revokeDuringDelivery = true
-        val settings = object : pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository by FakeSettings() {
+        val settings = object : SettingsRepository by FakeSettings() {
             override val subjectStyles: Flow<Map<String, SubjectStyle>> = flow {
                 if (revokeDuringDelivery) shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
                 emit(emptyMap())
@@ -121,7 +125,7 @@ class NoteReminderSchedulerTest {
             // Ten sam klucz co przy dostarczeniu (zależy od planowanego terminu), zlecenie czeka 2 h.
             scheduler.reschedule(now.minusHours(2))
             try { scheduler.deliver(saved.key, saved.revision, now); fail("Delivery failure must be reported") }
-            catch (_: java.io.IOException) { }
+            catch (_: IOException) { }
             assertFalse(repo.notes.first().single().reminded)
             assertEquals(0, app.getSystemService(NotificationManager::class.java).activeNotifications.size)
             revokeDuringDelivery = false

@@ -2,6 +2,7 @@ package pl.zse.bydgoszcz.elektron.work
 
 import android.util.Log
 import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.suspendCancellableCoroutine
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,7 +30,7 @@ class FcmTopicManager @Inject constructor() : PushTopics {
     override suspend fun forget() {
         try {
             val task = FirebaseMessaging.getInstance().deleteToken()
-            kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
+            suspendCancellableCoroutine<Unit> { cont ->
                 task.addOnCompleteListener { if (cont.isActive) cont.resumeWith(Result.success(Unit)) }
             }
         } catch (e: Exception) {

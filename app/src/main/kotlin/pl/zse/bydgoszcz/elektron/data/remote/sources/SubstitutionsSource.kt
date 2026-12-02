@@ -1,6 +1,7 @@
 package pl.zse.bydgoszcz.elektron.data.remote.sources
 
 import pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
 
 /**
  * Źródło zastępstw. Strona zwraca ISO-8859-2 bez poprawnego nagłówka —
@@ -30,5 +31,5 @@ data class SubstitutionsPage(
     /** Wpisy bez klasy (zajęcia łączone kilku klas) - klasę ustala repozytorium z planu. */
     val classless: List<SubstitutionDto> = emptyList(),
     /** Informacje szkoły pod datami ("dd.mm.rrrr" -> informacja). */
-    val notices: Map<String, pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice> = emptyMap()
+    val notices: Map<String, SchoolNotice> = emptyMap()
 )

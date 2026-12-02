@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.launcher
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutManager
@@ -48,7 +49,7 @@ class AppLauncherTest {
     }
 
     @Test fun retiredClearIconSwitchesBackToDefault() {
-        val retired = android.content.ComponentName(context.packageName, "pl.zse.bydgoszcz.elektron.IconClear")
+        val retired = ComponentName(context.packageName, "pl.zse.bydgoszcz.elektron.IconClear")
         val pm = context.packageManager
         pm.setComponentEnabledSetting(retired, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
         pm.setComponentEnabledSetting(AppIcons.component(context, AppIcon.DEFAULT), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)

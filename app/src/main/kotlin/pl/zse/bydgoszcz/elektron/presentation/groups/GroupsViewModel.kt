@@ -25,6 +25,9 @@ import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import pl.zse.bydgoszcz.elektron.presentation.common.currentDateFlow
 import pl.zse.bydgoszcz.elektron.widget.WidgetUpdater
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.model.Lesson
+import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
+import androidx.lifecycle.SavedStateHandle
 
 /**
  * Wybór grup zajęciowych dla wybranej klasy. Przedmioty z podziałem wykrywane są
@@ -38,7 +41,7 @@ class GroupsViewModel @Inject constructor(
     notificationsRepo: NotificationsRepository,
     private val coordinator: SyncCoordinator,
     private val widgetUpdater: WidgetUpdater,
-    private val savedState: androidx.lifecycle.SavedStateHandle = androidx.lifecycle.SavedStateHandle()
+    private val savedState: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
     enum class Status { LOADING, READY, NO_GROUPS, FAILED }
@@ -71,7 +74,7 @@ class GroupsViewModel @Inject constructor(
 
     private data class Inputs(
         val classId: String?,
-        val lessons: List<pl.zse.bydgoszcz.elektron.domain.model.Lesson>,
+        val lessons: List<Lesson>,
         val selections: Map<String, String>
     )
 
@@ -178,7 +181,7 @@ class GroupsViewModel @Inject constructor(
         saving.value = true; saveError.value = null
         viewModelScope.launch {
             try {
-                pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable { commit() }
+                runCatchingCancellable { commit() }
                     .onSuccess { onDone() }
                     .onFailure { saveError.value = "Nie udało się zapisać grup. Twoje zmiany pozostały; spróbuj ponownie." }
             } finally { saving.value = false }

@@ -28,6 +28,21 @@ import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.work.LessonReminderScheduler
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import androidx.compose.ui.unit.DpSize
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Odświeżanie widżetów.
@@ -42,7 +57,7 @@ import javax.inject.Singleton
 class WidgetUpdater @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    private val tickMutex = kotlinx.coroutines.sync.Mutex()
+    private val tickMutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Odśwież widżety w tle (po syncu, zmianie klasy lub grup). */
@@ -60,14 +75,19 @@ class WidgetUpdater @Inject constructor(
 
     suspend fun updateNow() {
         WidgetDataVersion.bump()     // otwarte sesje Glance wczytają dane od nowa
-        refreshWidgetTargets(
+        val results = refreshWidgetTargets(
             { NextLessonWidget().updateAll(context) },
             // Android 17+: Plan dnia bez Glance (DayPlanClassic) - lista Glance była tam pusta.
             { if (DayPlanClassic.enabled(context)) DayPlanClassic.updateAll(context) else DayPlanWidget().updateAll(context) },
             { SubstitutionsWidget().updateAll(context) },
             { TransitWidget().updateAll(context) },
             { NextLessonTileService.requestUpdate(context) }
-        ).forEach { result -> result.onFailure { Log.w(TAG, "Nie udało się odświeżyć jednego z widżetów", it) } }
+        )
+        results.forEach { result -> result.onFailure { Log.w(TAG, "Nie udało się odświeżyć jednego z widżetów", it) } }
+        val failed = results.withIndex().firstOrNull { it.value.isFailure }?.let { (i, r) ->
+            listOf("Następna lekcja", "Plan dnia", "Zastępstwa", "Przejazdy", "Kafelek")[i] + ": " + r.exceptionOrNull()?.javaClass?.simpleName
+        }
+        WidgetDiagnostics.updated(context, failed)
     }
 
     /**
@@ -78,13 +98,13 @@ class WidgetUpdater @Inject constructor(
      * (dane z bazy na telefonie), a zwykła sesja Glance zastępuje go, gdy ruszy. Rozmiar: pionowy ekran.
      */
     suspend fun drawNow() {
-        val glance = androidx.glance.appwidget.GlanceAppWidgetManager(context)
-        val manager = android.appwidget.AppWidgetManager.getInstance(context) ?: return
+        val glance = GlanceAppWidgetManager(context)
+        val manager = AppWidgetManager.getInstance(context) ?: return
         val classicPlan = DayPlanClassic.enabled(context)
         if (classicPlan) runCatchingCancellable { DayPlanClassic.updateAll(context) }
             .onFailure { Log.w(TAG, "Nie udało się od razu narysować widżetu Plan dnia", it) }
         val widgets = listOfNotNull(NextLessonWidget(), DayPlanWidget().takeUnless { classicPlan }, SubstitutionsWidget(), TransitWidget())
-        val started = android.os.SystemClock.elapsedRealtime()
+        val started = SystemClock.elapsedRealtime()
         var drawn = 0
         for (widget in widgets) {
             val ids = runCatchingCancellable { glance.getGlanceIds(widget.javaClass) }.getOrDefault(emptyList())
@@ -96,14 +116,14 @@ class WidgetUpdater @Inject constructor(
                 drawn++
             }.onFailure { Log.w(TAG, "Nie udało się od razu narysować widżetu ${widget.javaClass.simpleName}", it) }
         }
-        if (drawn > 0) Log.i(TAG, "Narysowano od razu $drawn widżetów (${android.os.SystemClock.elapsedRealtime() - started} ms)")
+        if (drawn > 0) Log.i(TAG, "Narysowano od razu $drawn widżetów (${SystemClock.elapsedRealtime() - started} ms)")
     }
 
     /** Rozmiar widżetu na pionowym ekranie (szerokość minimalna, wysokość maksymalna) z opcji launchera. */
-    private fun portraitSize(options: android.os.Bundle): androidx.compose.ui.unit.DpSize? {
-        val width = options.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-        val height = options.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-        return if (width > 0 && height > 0) androidx.compose.ui.unit.DpSize(width.dp, height.dp) else null
+    private fun portraitSize(options: Bundle): DpSize? {
+        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        return if (width > 0 && height > 0) DpSize(width.dp, height.dp) else null
     }
 
     /** Tylko widżet Przejazdy (nowy wynik połączeń) - bez przerysowywania pozostałych. */
@@ -122,10 +142,10 @@ class WidgetUpdater @Inject constructor(
      * z opóźnieniem, a powiadomienie na żywo już wcześniej. Trzy widżety planują osobno; zostaje
      * najwcześniejszy termin, który jeszcze nie minął.
      */
-    fun scheduleTick(at: LocalDateTime): kotlinx.coroutines.Job = scope.launch(Dispatchers.IO) {
+    fun scheduleTick(at: LocalDateTime): Job = scope.launch(Dispatchers.IO) {
         tickMutex.lock()
         try {
-            val zone = java.time.ZoneId.systemDefault()
+            val zone = ZoneId.systemDefault()
             val delay = Duration.between(AppClock.now().atZone(zone), at.atZone(zone)).plusSeconds(1)
                 // Najmniej kilka sekund, nie minuta: odświeżenie na pełną minutę bywa za 20 s, a minimum 1 min
                 // przesuwało je o prawie minutę ("zostało X min" spóźnione względem powiadomienia na żywo).
@@ -135,15 +155,17 @@ class WidgetUpdater @Inject constructor(
             val current = prefs.getLong(KEY_TICK_AT, 0L)
             // Wcześniejszy alarm nadal czeka (jego PendingIntent istnieje) - nie przesuwamy go później.
             if (current > System.currentTimeMillis() && current <= planned && tickPending()) return@launch
-            val am = context.getSystemService(android.app.AlarmManager::class.java) ?: return@launch
+            val am = context.getSystemService(AlarmManager::class.java) ?: return@launch
             val pi = tickIntent()
+            var exact = LessonReminderScheduler.canUseExactAlarms(context)
             try {
-                if (pl.zse.bydgoszcz.elektron.work.LessonReminderScheduler.canUseExactAlarms(context))
-                    am.setExact(android.app.AlarmManager.RTC, planned, pi)
-                else am.set(android.app.AlarmManager.RTC, planned, pi)
+                if (exact) am.setExact(AlarmManager.RTC, planned, pi)
+                else am.set(AlarmManager.RTC, planned, pi)
             } catch (e: SecurityException) {
-                am.set(android.app.AlarmManager.RTC, planned, pi)
+                exact = false
+                am.set(AlarmManager.RTC, planned, pi)
             }
+            WidgetDiagnostics.tickPlanned(context, planned, exact)
             prefs.edit().putLong(KEY_TICK_AT, planned).apply()
             // Zadanie z poprzedniej wersji (WorkManager) - już niepotrzebne.
             if (!prefs.getBoolean(KEY_LEGACY_CANCELLED, false)) {
@@ -153,7 +175,7 @@ class WidgetUpdater @Inject constructor(
             // Odświeżenia co minutę (lekcja, przerwa) bez wpisu - w raporcie tylko dzwonki i dłuższe odstępy.
             if (delay.toMinutes() >= 2) Log.i(TAG, "Odświeżenie widżetów: ${at.toLocalTime().withNano(0)} (za ${delay.toMinutes()} min)")
         } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (e is CancellationException) throw e
             Log.w(TAG, "Nie udało się zaplanować odświeżenia widżetów", e)
         } finally { tickMutex.unlock() }
     }
@@ -166,13 +188,13 @@ class WidgetUpdater @Inject constructor(
     /** Restart, aktualizacja aplikacji, zmiana czasu: system skasował alarmy - termin od nowa. */
     fun resetTicks() = onTickFired()
 
-    private fun tickPending(): Boolean = android.app.PendingIntent.getBroadcast(
-        context, TICK_REQUEST, android.content.Intent(context, WidgetTickReceiver::class.java),
-        android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE) != null
+    private fun tickPending(): Boolean = PendingIntent.getBroadcast(
+        context, TICK_REQUEST, Intent(context, WidgetTickReceiver::class.java),
+        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE) != null
 
-    private fun tickIntent(): android.app.PendingIntent = android.app.PendingIntent.getBroadcast(
-        context, TICK_REQUEST, android.content.Intent(context, WidgetTickReceiver::class.java),
-        android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+    private fun tickIntent(): PendingIntent = PendingIntent.getBroadcast(
+        context, TICK_REQUEST, Intent(context, WidgetTickReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     companion object {
         private const val TAG = "WidgetUpdater"
@@ -190,16 +212,17 @@ class WidgetUpdater @Inject constructor(
  * Odświeżenie z alarmu [WidgetUpdater.scheduleTick]. Glance rysuje widżety w osobnej pracy, więc
  * odbiornik tylko zleca odświeżenie (updateAll) i od razu kończy.
  */
-class WidgetTickReceiver : android.content.BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: android.content.Intent) {
+class WidgetTickReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
         val updater = WidgetDataLoader.entryPoint(context).widgetUpdater()
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 updater.onTickFired()
-                kotlinx.coroutines.withTimeoutOrNull(8_000) { runTickUpdate { updater.updateNow() } }
+                WidgetDiagnostics.tickFired(context)
+                withTimeoutOrNull(8_000) { runTickUpdate { updater.updateNow() } }
             } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e is CancellationException) throw e
                 Log.w("WidgetUpdater", "Nie udało się odświeżyć widżetów z alarmu", e)
             } finally { pending.finish() }
         }

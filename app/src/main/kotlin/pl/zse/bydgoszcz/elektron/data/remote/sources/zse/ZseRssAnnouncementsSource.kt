@@ -16,6 +16,9 @@ import pl.zse.bydgoszcz.elektron.data.remote.sources.AnnouncementsSource
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.domain.model.ArticleContentException
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException
+import java.io.IOException
 
 /**
  * Implementacja AnnouncementsSource dla RSS zse.bydgoszcz.pl (UTF-8, RSS 2.0).
@@ -34,12 +37,12 @@ class ZseRssAnnouncementsSource @Inject constructor(
 
     override suspend fun fetchArticleHtml(url: String): String? = withContext(Dispatchers.IO) {
         // Tylko strony szkoły: adres może przyjść z pusha (wariant gms) - aplikacja nie pobiera dowolnych stron.
-        if (!SchoolEndpoints.isSchoolUrl(url)) throw java.io.IOException("Ogłoszenie spoza strony szkoły")
+        if (!SchoolEndpoints.isSchoolUrl(url)) throw IOException("Ogłoszenie spoza strony szkoły")
         val req = Request.Builder().url(url).get().build()
         client.newCall(req).readCancellable { resp ->
-            if (!resp.isSuccessful) throw java.io.IOException("Ogłoszenie: HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw IOException("Ogłoszenie: HTTP ${resp.code}")
             NewsArticleParser.parse(EncodingAwareBody.asDocument(resp))
-                ?: throw pl.zse.bydgoszcz.elektron.domain.model.ArticleContentException()
+                ?: throw ArticleContentException()
         }
     }
 
@@ -47,7 +50,7 @@ class ZseRssAnnouncementsSource @Inject constructor(
         val url = SchoolEndpoints.School.homePage(page)
         client.newCall(Request.Builder().url(url).get().build()).readCancellable { resp ->
             // Błąd serwera to nie "koniec archiwum" - "Pokaż więcej" pokaże błąd i da się ponowić.
-            if (!resp.isSuccessful) throw java.io.IOException("Archiwum ogłoszeń: HTTP ${resp.code} dla $url")
+            if (!resp.isSuccessful) throw IOException("Archiwum ogłoszeń: HTTP ${resp.code} dla $url")
             NewsArchiveParser.parseList(EncodingAwareBody.asDocument(resp))
         }
     }
@@ -65,10 +68,10 @@ class ZseRssAnnouncementsSource @Inject constructor(
             val req = Request.Builder().url(url).get().build()
             client.newCall(req).readCancellable { resp ->
                 // Błąd serwera to porażka kanału, nie "brak ogłoszeń" (dawniej liczony jako udany sync).
-                if (!resp.isSuccessful) throw java.io.IOException("Ogłoszenia: HTTP ${resp.code} dla $url")
+                if (!resp.isSuccessful) throw IOException("Ogłoszenia: HTTP ${resp.code} dla $url")
                 val doc = EncodingAwareBody.asDocument(resp, xmlMode = true)
                 if (doc.selectFirst("rss > channel") == null) {
-                    throw pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException("ogłoszenia")
+                    throw SchoolPageChangedException("ogłoszenia")
                 }
                 RssParser.parse(doc, source)
             }

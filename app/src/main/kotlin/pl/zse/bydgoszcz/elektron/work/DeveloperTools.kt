@@ -21,6 +21,9 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.data.mapper.ArticleContent
+import java.time.ZoneId
+import org.jsoup.nodes.Entities
 
 /**
  * Tryb dewelopera: symulacje do sprawdzania aplikacji bez
@@ -110,12 +113,12 @@ class DeveloperTools @Inject constructor(
             id = "dev_ann_${System.currentTimeMillis()}",
             title = template?.title ?: title.ifBlank { "Symulowane ogłoszenie" },
             url = template?.url ?: "https://zse.bydgoszcz.pl/",
-            publishedAt = AppClock.now().atZone(java.time.ZoneId.systemDefault()).toInstant(),
+            publishedAt = AppClock.now().atZone(ZoneId.systemDefault()).toInstant(),
             excerpt = template?.excerpt ?: text.ifBlank { null },
             coverImageUrl = template?.coverImageUrl,
             // Ze znacznikiem bieżącej wersji - inaczej otwarcie pobierałoby "nowszą" treść ze strony szkoły.
-            fullHtml = (template?.fullHtml ?: text.takeIf { it.isNotBlank() }?.let { "<p>" + org.jsoup.nodes.Entities.escape(it) + "</p>" })
-                ?.let(pl.zse.bydgoszcz.elektron.data.mapper.ArticleContent::mark),
+            fullHtml = (template?.fullHtml ?: text.takeIf { it.isNotBlank() }?.let { "<p>" + Entities.escape(it) + "</p>" })
+                ?.let(ArticleContent::mark),
             source = AnnouncementSource.RSS_NEWS
         )
         announcementsRepo.upsertOne(ann)

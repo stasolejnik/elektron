@@ -25,6 +25,12 @@ import pl.zse.bydgoszcz.elektron.testutil.FakeSettings
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
+import pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import okhttp3.Protocol
+import okhttp3.Response
+import okio.Buffer
 
 /** Przejazdy: rano dojazd na pierwszą lekcję, ręczna zmiana kierunku, opóźnienia z tablic przystanków. */
 @RunWith(RobolectricTestRunner::class)
@@ -49,9 +55,9 @@ class TransitDirectionTest {
         }, db.schoolClassDao(), db.teacherDao(), db.roomDao(), db.lessonDao(), db.lessonGroupDao(), db.substitutionDao(), db)
         val settings = FakeSettings().apply { classIdFlow.value = "o3" }
         val home = TransitDestination("Dom", listOf("41"), 53.108, 18.045)
-        val bodies = java.util.concurrent.CopyOnWriteArrayList<JSONObject>()
-        val boards = java.util.concurrent.atomic.AtomicInteger()
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val bodies = CopyOnWriteArrayList<JSONObject>()
+        val boards = AtomicInteger()
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
             val json = when {
                 request.url.encodedPath.endsWith("/stops") && request.url.encodedPath.contains("/departures") -> {
@@ -64,7 +70,7 @@ class TransitDirectionTest {
                     """{"stops":[{"id":41,"name":"Dom","lat":53.108,"lon":18.045},{"id":11,"name":"Szkoła","lat":53.1225,"lon":18.0264},{"id":24,"name":"Przy szkole","lat":53.12194,"lon":18.02764}]}"""
                 request.url.host == "routing.openstreetmap.de" -> """{"code":"Ok","sources":[{"distance":0}],"destinations":[{"distance":0}],"durations":[[180]],"distances":[[250]]}"""
                 else -> {
-                    val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                    val buffer = Buffer(); request.body!!.writeTo(buffer)
                     val body = JSONObject(buffer.readUtf8()); bodies += body
                     val w = body.getLong("whenMs")
                     if (body.getJSONObject("from").has("lat"))
@@ -72,7 +78,7 @@ class TransitDirectionTest {
                     else """{"journeys":[{"legs":[{"mode":"transit","line":"6","destination":"Dom","fromStop":{"id":24,"name":"Przy szkole"},"toStop":{"id":41,"name":"Dom"},"departureMs":${w + 60_000L},"arrivalMs":${w + 600_000L}}]}]}"""
                 }
             }
-            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK").body(json.toResponseBody()).build()
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(json.toResponseBody()).build()
         }.build()
         val catalog = TransitStopCatalog(context, client)
         // 7:00 - przed połową dnia lekcji (8:00-14:30), lekcja o 8:00.
@@ -132,7 +138,7 @@ class TransitDirectionTest {
             override suspend fun fetchTimetable(classId: String) = error("offline")
         }, db.schoolClassDao(), db.teacherDao(), db.roomDao(), db.lessonDao(), db.lessonGroupDao(), db.substitutionDao(), db)
         val settings = FakeSettings().apply { classIdFlow.value = "o3" }
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { error("bez sieci") }.build()
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { error("bez sieci") }.build()
         val catalog = TransitStopCatalog(object : ContextWrapper(app) { override fun getCacheDir() = directory }, client)
         // Aplikacja działa w prawdziwym czasie (inny dzień), dopiero potem tryb dewelopera zmienia czas.
         val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), TransitSchoolDay(settings, timetable), null)
@@ -169,19 +175,19 @@ class TransitDirectionTest {
         }, db.schoolClassDao(), db.teacherDao(), db.roomDao(), db.lessonDao(), db.lessonGroupDao(), db.substitutionDao(), db)
         val settings = FakeSettings().apply { classIdFlow.value = "o3" }
         val home = TransitDestination("Dom", listOf("41"), 53.108, 18.045)
-        val plans = java.util.concurrent.atomic.AtomicInteger()
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val plans = AtomicInteger()
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
             val json = if (request.url.encodedPath.endsWith("/stops"))
                 """{"stops":[{"id":41,"name":"Dom","lat":53.108,"lon":18.045},{"id":77,"name":"Daleko","lat":53.2,"lon":18.2},{"id":11,"name":"Szkoła","lat":53.1225,"lon":18.0264}]}"""
             else {
                 plans.incrementAndGet()
-                val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                val buffer = Buffer(); request.body!!.writeTo(buffer)
                 val w = JSONObject(buffer.readUtf8()).getLong("whenMs")
                 // Każda strona: kurs z innego przystanku (odrzucany) i następne okno za 20 min.
                 """{"nextWhenMs":${w + 20 * 60_000L},"journeys":[{"arrivalMs":${w + 20 * 60_000L},"legs":[{"mode":"transit","line":"8","destination":"X","fromStop":{"id":77,"name":"Daleko"},"toStop":{"id":11,"name":"Szkoła"},"departureMs":${w + 60_000L},"arrivalMs":${w + 15 * 60_000L}}]}]}"""
             }
-            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK").body(json.toResponseBody()).build()
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(json.toResponseBody()).build()
         }.build()
         val catalog = TransitStopCatalog(object : ContextWrapper(app) { override fun getCacheDir() = directory }, client)
         AppClock.simulate(day.minusDays(2).atTime(20, 0))   // sobota wieczorem, lekcja w poniedziałek o 8:00
@@ -215,7 +221,7 @@ class TransitDirectionTest {
         val prefs = TransitPreferencesRepository(PreferenceDataStoreFactory.create(scope = ioScope, produceFile = { File(directory, "s.preferences_pb") }))
         val goal = TransitDestination("Dom", listOf("41"), 53.108, 18.045)
         val departure = (System.currentTimeMillis() / 60_000L + 6) * 60_000L
-        val client = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
             val json = when {
                 request.url.encodedPath.contains("/departures") -> {
@@ -226,7 +232,7 @@ class TransitDirectionTest {
                 request.url.host == "routing.openstreetmap.de" -> """{"code":"Ok","sources":[{"distance":0}],"destinations":[{"distance":0}],"durations":[[180]],"distances":[[250]]}"""
                 else -> """{"journeys":[{"legs":[{"mode":"transit","line":"6","destination":"Dom","fromStop":{"id":24,"name":"Przy szkole"},"toStop":{"id":41,"name":"Dom"},"departureMs":$departure,"arrivalMs":${departure + 600_000L}}]}]}"""
             }
-            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK").body(json.toResponseBody()).build()
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(json.toResponseBody()).build()
         }.build()
         val catalog = TransitStopCatalog(context, client)
         val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), null, TransitLiveRepository(client))

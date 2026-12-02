@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import okhttp3.MediaType
+import okhttp3.ResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -28,7 +30,7 @@ internal object BusearchProtoEncoder {
         } ?: return@Interceptor response
         val text = response.body!!.string()
         val bytes = encode(JSONObject(text), message)
-        response.newBuilder().body(okhttp3.ResponseBody.Companion.run { bytes.toResponseBody(okhttp3.MediaType.Companion.run { BusearchProto.CONTENT_TYPE.toMediaType() }) }).build()
+        response.newBuilder().body(ResponseBody.Companion.run { bytes.toResponseBody(MediaType.Companion.run { BusearchProto.CONTENT_TYPE.toMediaType() }) }).build()
     }
 
     fun encode(json: JSONObject, message: BusearchProto.Message): ByteArray = ByteArrayOutputStream().also { write(it, json, message) }.toByteArray()

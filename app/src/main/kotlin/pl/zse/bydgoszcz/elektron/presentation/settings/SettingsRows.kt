@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import pl.zse.bydgoszcz.elektron.presentation.common.pressable
+import androidx.compose.ui.semantics.Role
+import androidx.core.app.NotificationManagerCompat
 
 
 // Wspólne wiersze Ustawień: przełącznik, akcja, linia, stan zgody na powiadomienia.
@@ -57,7 +59,7 @@ internal fun RowLabel(label: String, supporting: String?, color: Color, modifier
 @Composable
 internal fun SwitchRow(label: String, checked: Boolean, enabled: Boolean = true, supporting: String? = null, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().then(Modifier.toggleable(value = checked, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange))
+        Modifier.fillMaxWidth().then(Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange))
             // Obszar dotyku co najmniej 52 dp (dawniej ok. 44 dp: 32 dp przełącznika + marginesy).
             .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -124,10 +126,10 @@ internal fun ActionRow(
 internal fun SystemNotificationStatus() {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    var allowed by remember { mutableStateOf(androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    var allowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
     DisposableEffect(owner, context) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) allowed = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+            if (event == Lifecycle.Event.ON_RESUME) allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }

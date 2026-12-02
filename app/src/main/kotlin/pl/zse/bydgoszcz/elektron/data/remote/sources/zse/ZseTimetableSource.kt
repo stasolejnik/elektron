@@ -13,6 +13,8 @@ import pl.zse.bydgoszcz.elektron.data.remote.parser.OptivumTimetableParser
 import pl.zse.bydgoszcz.elektron.data.remote.sources.TimetableSource
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException
+import java.io.IOException
 
 /**
  * Implementacja TimetableSource dla plan.zse.bydgoszcz.pl (UTF-8, Optivum VULCAN).
@@ -28,11 +30,11 @@ class ZseTimetableSource @Inject constructor(
         val req = Request.Builder().url(url).get().build()
         client.newCall(req).readCancellable { resp ->
             // Błąd serwera to porażka synchronizacji, nie "pusta lista klas" (dawniej liczona jako sukces).
-            if (!resp.isSuccessful) throw java.io.IOException("Lista klas: HTTP ${resp.code} dla $url")
+            if (!resp.isSuccessful) throw IOException("Lista klas: HTTP ${resp.code} dla $url")
             val doc = EncodingAwareBody.asDocument(resp)
             OptivumListaParser.parse(doc, SchoolEndpoints.Timetable.BASE).also { items ->
                 if (items.none { it.kind == ClassListItemDto.Kind.CLASS }) {
-                    throw pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException("lista klas")
+                    throw SchoolPageChangedException("lista klas")
                 }
             }
         }
@@ -44,7 +46,7 @@ class ZseTimetableSource @Inject constructor(
         client.newCall(req).readCancellable { resp ->
             // Błąd serwera to porażka synchronizacji (komunikat w aplikacji), nie pusty plan.
             // Zapisany plan zostaje nietknięty.
-            if (!resp.isSuccessful) throw java.io.IOException("Plan lekcji: HTTP ${resp.code} dla $url")
+            if (!resp.isSuccessful) throw IOException("Plan lekcji: HTTP ${resp.code} dla $url")
             val doc = EncodingAwareBody.asDocument(resp)
             OptivumTimetableParser.parse(doc, classId)
         }

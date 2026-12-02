@@ -56,6 +56,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.DayOfWeek as JavaDayOfWeek
+import pl.zse.bydgoszcz.elektron.domain.model.TimetableLook
+import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
+import androidx.lifecycle.ViewModelStore
 
 /**
  * Dotknięcie zastępstwa: plan na ten dzień i (jednorazowo) szczegóły lekcji, gdy jest w planie.
@@ -123,7 +126,7 @@ class TimetableViewModelTest {
      * Utworzone ViewModele - czyszczone po teście. Bez tego ich korutyny (flowOn(Default)) wracały na Main w trakcie
      * następnego testu, który właśnie ustawiał Main ("Dispatchers.Main is used concurrently with setting it").
      */
-    private val store = androidx.lifecycle.ViewModelStore()
+    private val store = ViewModelStore()
 
     private fun viewModel(): TimetableViewModel {
         val coordinator = TestCoordinator(context, db, settings, Offline, Offline, Offline, Offline).coordinator
@@ -258,8 +261,8 @@ class TimetableViewModelTest {
     }
 
     @Test fun failedSavingOfWeekModeReportsErrorWithoutCrashingTheScreen() = runTest(dispatcher) {
-        val broken = object : pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository by settings {
-            override suspend fun setTimetableLook(value: pl.zse.bydgoszcz.elektron.domain.model.TimetableLook) { throw IOException("Brak miejsca") }
+        val broken = object : SettingsRepository by settings {
+            override suspend fun setTimetableLook(value: TimetableLook) { throw IOException("Brak miejsca") }
         }
         val coordinator = TestCoordinator(context, db, settings, Offline, Offline, Offline, Offline).coordinator
         val vm = TimetableViewModel(broken, repo, coordinator).also { store.put("broken", it) }

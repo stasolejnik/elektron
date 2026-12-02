@@ -5,6 +5,10 @@ import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
 import android.util.Log
 import org.jsoup.nodes.Document
 import pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto
+import java.net.URI
+import org.jsoup.nodes.Element
+import org.jsoup.nodes.Node
+import org.jsoup.nodes.TextNode
 
 /**
  * Parser zastępstw z zastepstwa.zse.bydgoszcz.pl (ISO-8859-2 — wymuszone na poziomie HTTP).
@@ -128,7 +132,7 @@ object ZastepstwaParser {
 
     /** Obrazek tylko z serwerów szkoły, przez https (jak miniatury ogłoszeń); inny adres - pomijany. */
     private fun schoolImage(url: String): String? {
-        val uri = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return null
+        val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return null
         val host = uri.host?.lowercase() ?: return null
         if (uri.scheme?.lowercase() !in setOf("http", "https")) return null
         if (host != "zse.bydgoszcz.pl" && !host.endsWith(".zse.bydgoszcz.pl")) return null
@@ -136,12 +140,12 @@ object ZastepstwaParser {
     }
 
     /** Linie tekstu komórki: <br> i bloki (p, div) dzielą linie, reszta tekstu sklejana spacjami. */
-    private fun cellLines(cell: org.jsoup.nodes.Element): List<String> {
+    private fun cellLines(cell: Element): List<String> {
         val sb = StringBuilder()
-        fun walk(node: org.jsoup.nodes.Node) {
+        fun walk(node: Node) {
             when (node) {
-                is org.jsoup.nodes.TextNode -> sb.append(node.wholeText.replace('\n', ' ').replace('\r', ' '))
-                is org.jsoup.nodes.Element -> {
+                is TextNode -> sb.append(node.wholeText.replace('\n', ' ').replace('\r', ' '))
+                is Element -> {
                     val block = node.tagName().lowercase() in setOf("p", "div", "li")
                     if (node.tagName().equals("br", ignoreCase = true)) sb.append('\n')
                     else {

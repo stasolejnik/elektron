@@ -9,6 +9,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -17,7 +18,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import pl.zse.bydgoszcz.elektron.domain.model.*
 import java.io.File
+import java.io.IOException
+import java.net.UnknownHostException
 import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Odjazdy: kolejność i liczba zapytań, wyniki cząstkowe, zapis ostatniego wyniku. */
 @RunWith(RobolectricTestRunner::class)
@@ -27,14 +31,14 @@ class TransitSmartQueriesTest {
 
     private val depart = System.currentTimeMillis() + 900_000L
 
-    private fun fixture(directory: File, requests: MutableList<Int>): OkHttpClient = OkHttpClient.Builder().addInterceptor(pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+    private fun fixture(directory: File, requests: MutableList<Int>): OkHttpClient = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
         val request = chain.request()
         val json = when {
             request.url.encodedPath.endsWith("/stops") ->
                 """{"stops":[{"id":24,"name":"A","lat":53.12340,"lon":18.02664},{"id":25,"name":"B","lat":53.12360,"lon":18.02664},{"id":26,"name":"C","lat":53.12380,"lon":18.02664}]}"""
             request.url.host == "routing.openstreetmap.de" -> """{"code":"Ok","sources":[{"distance":0}],"destinations":[{"distance":0}],"durations":[[120]],"distances":[[100]]}"""
             else -> {
-                val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                val buffer = Buffer(); request.body!!.writeTo(buffer)
                 val body = JSONObject(buffer.readUtf8())
                 val stop = body.getJSONObject("from").getInt("stopId")
                 val whenMs = body.getLong("whenMs")
@@ -105,7 +109,7 @@ class TransitSmartQueriesTest {
                     """{"stops":[{"id":24,"name":"A","lat":53.12340,"lon":18.02664},{"id":27,"name":"D","lat":53.12970,"lon":18.02664}]}"""
                 request.url.host == "routing.openstreetmap.de" -> """{"code":"Ok","sources":[{"distance":0}],"destinations":[{"distance":0}],"durations":[[120]],"distances":[[100]]}"""
                 else -> {
-                    val buffer = okio.Buffer(); request.body!!.writeTo(buffer)
+                    val buffer = Buffer(); request.body!!.writeTo(buffer)
                     val body = JSONObject(buffer.readUtf8())
                     val stop = body.getJSONObject("from").getInt("stopId")
                     val whenMs = body.getLong("whenMs")
@@ -179,14 +183,14 @@ class TransitSmartQueriesTest {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val directory = File(app.cacheDir, "transit-offline-${System.nanoTime()}").apply { mkdirs() }
         val context = object : ContextWrapper(app) { override fun getCacheDir() = directory }
-        val journeyRequests = java.util.concurrent.atomic.AtomicInteger()
+        val journeyRequests = AtomicInteger()
         // Sześć stanowisk przy szkole; planer nieosiągalny jak bez internetu (UnknownHostException).
         val stops = (1..6).joinToString(",") { """{"id":${20 + it},"name":"S$it","lat":${53.1230 + it * 0.0001},"lon":18.02664}""" }
         val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
             if (!request.url.encodedPath.endsWith("/stops")) {
                 journeyRequests.incrementAndGet()
-                throw java.net.UnknownHostException("Unable to resolve host \"api.busearch.pl\"")
+                throw UnknownHostException("Unable to resolve host \"api.busearch.pl\"")
             }
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                 .body("""{"stops":[$stops]}""".toResponseBody("application/json".toMediaType())).build()
@@ -194,7 +198,7 @@ class TransitSmartQueriesTest {
         try {
             val repo = TransitJourneyRepository(client, TransitStopCatalog(context, client))
             val failure = runCatching { repo.find(target) }.exceptionOrNull()
-            assertTrue("bez sieci - błąd, a nie pusty wynik: $failure", failure is java.io.IOException)
+            assertTrue("bez sieci - błąd, a nie pusty wynik: $failure", failure is IOException)
             // Najwyżej pierwsza tura równoległych zapytań; pozostałe stanowiska bez zapytań (dawniej każde z 6).
             assertTrue("zapytań: ${journeyRequests.get()}", journeyRequests.get() <= TransitJourneyRepository.PARALLEL_REQUESTS)
         } finally {

@@ -13,6 +13,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
+import java.io.IOException
 
 class HttpRegressionTest {
     @get:Rule val temp = TemporaryFolder()
@@ -22,7 +23,7 @@ class HttpRegressionTest {
         val url = "http://127.0.0.1:${server.localPort}/"
         private val worker = thread(isDaemon = true) {
             while (!server.isClosed) {
-                val socket = try { server.accept() } catch (_: java.io.IOException) { break }
+                val socket = try { server.accept() } catch (_: IOException) { break }
                 socket.use {
                     it.soTimeout = 5000
                     val reader = it.getInputStream().bufferedReader()

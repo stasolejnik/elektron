@@ -9,6 +9,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler
+import java.time.Duration
 
 /** Treść powiadomienia na żywo w każdym stanie dnia i harmonogram granic. */
 class LiveLessonTest {
@@ -158,7 +160,7 @@ class LiveLessonTest {
         val friday = LocalDate.of(2026, 10, 23).atTime(12, 0)
         val boundary = LiveLesson.nextChange(week.map { it.copy(date = if (it.date == day) LocalDate.of(2026, 10, 23) else it.date) }, friday)!!
         assertEquals(LocalDate.of(2026, 10, 26).atTime(7, 45), boundary)
-        val hours = java.time.Duration.between(friday.atZone(zone), boundary.atZone(zone)).toMinutes() / 60.0
+        val hours = Duration.between(friday.atZone(zone), boundary.atZone(zone)).toMinutes() / 60.0
         assertEquals("o godzinę dłużej niż różnica zegarów (cofnięcie czasu)", 68.75, hours, 0.001)
     }
 
@@ -217,12 +219,12 @@ class LiveLessonTest {
     }
 
     @Test fun shortCriticalTextOnlyOnColorOsAndHyperOsPhones() {
-        assertTrue(pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.usesShortCriticalText("Xiaomi"))
-        assertTrue(pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.usesShortCriticalText("POCO"))
-        assertTrue(pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.usesShortCriticalText("realme"))
-        assertTrue(pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.usesShortCriticalText("OPPO"))
-        assertTrue(pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.usesShortCriticalText("OnePlus"))
-        assertFalse(pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.usesShortCriticalText("Google"))
-        assertFalse(pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.usesShortCriticalText(null))
+        assertTrue(LiveLessonScheduler.usesShortCriticalText("Xiaomi"))
+        assertTrue(LiveLessonScheduler.usesShortCriticalText("POCO"))
+        assertTrue(LiveLessonScheduler.usesShortCriticalText("realme"))
+        assertTrue(LiveLessonScheduler.usesShortCriticalText("OPPO"))
+        assertTrue(LiveLessonScheduler.usesShortCriticalText("OnePlus"))
+        assertFalse(LiveLessonScheduler.usesShortCriticalText("Google"))
+        assertFalse(LiveLessonScheduler.usesShortCriticalText(null))
     }
 }

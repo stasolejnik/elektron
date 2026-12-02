@@ -15,6 +15,10 @@ import pl.zse.bydgoszcz.elektron.domain.model.VehicleStop
 import pl.zse.bydgoszcz.elektron.domain.model.VehicleTrack
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import kotlin.math.abs
+import kotlin.math.ceil
 
 /**
  * Tablica odjazdów przystanku z BUSearch (te same dane co planer, bez nowego serwera): opóźnienia
@@ -47,7 +51,7 @@ class TransitLiveRepository @Inject constructor(private val client: OkHttpClient
      * o jego godzinie z rozkładu do ostatniego, z "shape". Wysyłane są tylko przystanki kursu (dane publiczne).
      * null - planer nie znalazł tego kursu (wtedy mapa łączy przystanki prostymi odcinkami).
      */
-    suspend fun tripShape(line: String, stops: List<VehicleStop>, now: java.time.ZonedDateTime = java.time.ZonedDateTime.now()): List<Pair<Double, Double>>? =
+    suspend fun tripShape(line: String, stops: List<VehicleStop>, now: ZonedDateTime = ZonedDateTime.now()): List<Pair<Double, Double>>? =
         withContext(Dispatchers.IO) {
             val first = stops.firstOrNull() ?: return@withContext null
             val last = stops.lastOrNull() ?: return@withContext null
@@ -93,7 +97,7 @@ class TransitLiveRepository @Inject constructor(private val client: OkHttpClient
                 val legs = journeys.getJSONObject(i).optJSONArray("legs") ?: continue
                 val transit = (0 until legs.length()).map { legs.getJSONObject(it) }.filter { it.optString("mode") == "transit" }
                 val leg = transit.singleOrNull() ?: continue
-                if (!leg.optString("line").equals(line, ignoreCase = true) || kotlin.math.abs(leg.optLong("departureMs") - departureMs) > 120_000L) continue
+                if (!leg.optString("line").equals(line, ignoreCase = true) || abs(leg.optLong("departureMs") - departureMs) > 120_000L) continue
                 val shape = leg.optJSONArray("shape") ?: continue
                 val points = (0 until minOf(shape.length(), 5_000)).mapNotNull { j ->
                     shape.optJSONArray(j)?.let { p -> (p.optDouble(0) to p.optDouble(1)).takeIf { it.first in -90.0..90.0 && it.second in -180.0..180.0 } }
@@ -111,8 +115,8 @@ class TransitLiveRepository @Inject constructor(private val client: OkHttpClient
             return (0 until array.length()).mapNotNull { i -> runCatching {
                 val o = array.getJSONObject(i)
                 VehicleStop(o.getString("id"), o.optString("baseName").ifBlank { o.getString("name") }, o.getDouble("lat"), o.getDouble("lon"),
-                    o.optBoolean("passed"), o.optDouble("etaMinutes").takeIf { it.isFinite() && it >= 0 }?.let { kotlin.math.ceil(it).toInt() },
-                    runCatching { java.time.LocalTime.parse(o.getString("plannedTime")) }.getOrNull())
+                    o.optBoolean("passed"), o.optDouble("etaMinutes").takeIf { it.isFinite() && it >= 0 }?.let { ceil(it).toInt() },
+                    runCatching { LocalTime.parse(o.getString("plannedTime")) }.getOrNull())
             }.getOrNull() }
         }
 

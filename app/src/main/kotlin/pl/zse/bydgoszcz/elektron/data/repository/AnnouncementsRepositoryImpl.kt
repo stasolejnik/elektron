@@ -27,6 +27,12 @@ import pl.zse.bydgoszcz.elektron.domain.repository.NotificationsRepository
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.domain.model.ArticleContentException
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
 
 @Singleton
 class AnnouncementsRepositoryImpl @Inject constructor(
@@ -39,7 +45,7 @@ class AnnouncementsRepositoryImpl @Inject constructor(
 ) : AnnouncementsRepository {
     internal constructor(source: AnnouncementsSource, dao: AnnouncementDao, db: AppDatabase) :
         this(source, dao, db, FavoriteAnnouncementsStore(null))
-    private val favoritesMutex = kotlinx.coroutines.sync.Mutex()
+    private val favoritesMutex = Mutex()
     private var favoritesReady = false
     private suspend fun restoreFavorites() = favoritesMutex.withLock {
         if (!favoritesReady) {
@@ -62,7 +68,7 @@ class AnnouncementsRepositoryImpl @Inject constructor(
             .onFailure { Log.w(TAG, "Nie udało się odtworzyć trwałego zapisu ulubionych; zachowuję bazę", it) }
     }
     private suspend fun persistFavorites() = favoritesMutex.withLock {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { favoritesStore.write(dao.getFavorites()) }
+        withContext(NonCancellable) { favoritesStore.write(dao.getFavorites()) }
     }
 
 
@@ -78,7 +84,7 @@ class AnnouncementsRepositoryImpl @Inject constructor(
             // Dawniej sync kończył się sukcesem bez danych i aplikacja uznawała ogłoszenia za
             // aktualne. Zapisane ogłoszenia zostają nietknięte.
             if (newsResult.isFailure && latestResult.isFailure) {
-                throw newsResult.exceptionOrNull() ?: java.io.IOException("Ogłoszenia: brak połączenia")
+                throw newsResult.exceptionOrNull() ?: IOException("Ogłoszenia: brak połączenia")
             }
             val news = newsResult.getOrElse { Log.w(TAG, "RSS_NEWS padł", it); emptyList() }
             val latest = latestResult.getOrElse { Log.w(TAG, "RSS_LATEST padł", it); emptyList() }
@@ -127,7 +133,7 @@ class AnnouncementsRepositoryImpl @Inject constructor(
     override suspend fun toggleFavorite(id: String) = withContext(Dispatchers.IO) {
         restoreFavorites()
         favoritesMutex.withLock {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+            withContext(NonCancellable) {
                 db.withTransaction {
                     dao.toggleFavorite(id)
                     // A failed durable write must roll back the visible bookmark change.
@@ -140,7 +146,7 @@ class AnnouncementsRepositoryImpl @Inject constructor(
     override suspend fun clearFavorites(): Int = withContext(Dispatchers.IO) {
         restoreFavorites()
         favoritesMutex.withLock {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+            withContext(NonCancellable) {
                 db.withTransaction {
                     val count = dao.clearFavorites()
                     favoritesStore.write(emptyList())
@@ -150,7 +156,7 @@ class AnnouncementsRepositoryImpl @Inject constructor(
         }
     }
 
-    private val articleMutex = kotlinx.coroutines.sync.Mutex()
+    private val articleMutex = Mutex()
 
     override suspend fun loadFullArticle(id: String): Result<Unit> = loadArticle(id, force = false)
     override suspend fun refreshFullArticle(id: String): Result<Unit> = loadArticle(id, force = true)
@@ -158,7 +164,7 @@ class AnnouncementsRepositoryImpl @Inject constructor(
         runCatchingCancellable {
             restoreFavorites()
             articleMutex.withLock {
-                val current = dao.getById(id) ?: throw java.io.IOException("Brak zapisanego ogłoszenia")
+                val current = dao.getById(id) ?: throw IOException("Brak zapisanego ogłoszenia")
                 val saved = !current.fullHtml.isNullOrBlank()
                 // Treść zapisana starszą wersją aplikacji (np. ucięta) - pobieramy od nowa, ale bez
                 // internetu zostaje zapisana wersja i nie ma komunikatu o błędzie.
@@ -166,14 +172,14 @@ class AnnouncementsRepositoryImpl @Inject constructor(
                 if (!force && saved && !outdated) return@withLock
                 val html = try {
                     source.fetchArticleHtml(current.url)
-                } catch (e: kotlinx.coroutines.CancellationException) {
+                } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     if (outdated && !force) return@withLock else throw e
                 }
                 if (html.isNullOrBlank()) {
                     if (outdated && !force) return@withLock
-                    throw pl.zse.bydgoszcz.elektron.domain.model.ArticleContentException()
+                    throw ArticleContentException()
                 }
                 dao.updateArticle(id, ArticleContent.mark(html))
                 if (dao.getById(id)?.isFavorite == true) persistFavorites()
@@ -209,8 +215,8 @@ class AnnouncementsRepositoryImpl @Inject constructor(
 
     // Następna strona archiwum do pobrania (w pamięci procesu; po restarcie zaczynamy od pierwszej).
     private var nextArchivePage: Int? = null
-    private val archiveMutex = kotlinx.coroutines.sync.Mutex()
-    override val archiveGeneration = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    private val archiveMutex = Mutex()
+    override val archiveGeneration = MutableStateFlow(0L)
     override suspend fun resetArchive(clear: suspend () -> Unit) = archiveMutex.withLock {
         clear()
         nextArchivePage = null

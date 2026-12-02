@@ -1,5 +1,8 @@
 package pl.zse.bydgoszcz.elektron.domain.model
 
+import java.text.Normalizer
+import java.util.Locale
+
 /** A destination is a stop complex, including platforms for both directions. */
 data class TransitDestination(val name: String, val stopIds: List<String>, val latitude: Double, val longitude: Double) {
     init {
@@ -72,8 +75,8 @@ internal object TransitStops {
      * Klucz nazwy przystanku bez polskich znaków i wielkości liter: katalog BUSearch ma część stanowisk
      * zapisanych bez znaków ("Rondo Fordonskie" obok "Rondo Fordońskie", "Przyłeki - Cicha") - to ten sam przystanek.
      */
-    fun nameKey(name: String): String = java.text.Normalizer.normalize(baseName(name).replace('ł', 'l').replace('Ł', 'L'),
-        java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace(Regex("\\s+"), " ").lowercase(java.util.Locale.ROOT)
+    fun nameKey(name: String): String = Normalizer.normalize(baseName(name).replace('ł', 'l').replace('Ł', 'L'),
+        Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
 
     /** Z wariantów jednej nazwy ten z polskimi znakami ("Rondo Fordońskie", nie "Rondo Fordonskie"). */
     fun preferredName(names: Collection<String>): String =

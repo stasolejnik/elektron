@@ -17,13 +17,27 @@ import java.io.IOException
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import javax.inject.Inject
 import javax.inject.Singleton
+import android.content.Context
+import android.util.AtomicFile
+import android.util.Log
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.net.UnknownHostException
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlin.math.abs
+import kotlinx.coroutines.coroutineScope
 
 @Singleton
 class TransitJourneyRepository internal constructor(private val client: OkHttpClient, private val catalog: TransitStopCatalog,
-    private val walking: TransitWalkingRepository, private val cacheFile: java.io.File?) {
+    private val walking: TransitWalkingRepository, private val cacheFile: File?) {
     @Inject constructor(client: OkHttpClient, catalog: TransitStopCatalog, walking: TransitWalkingRepository,
-        @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context) :
-        this(client, catalog, walking, java.io.File(context.cacheDir, "transit_last_result.json"))
+        @ApplicationContext context: Context) :
+        this(client, catalog, walking, File(context.cacheDir, "transit_last_result.json"))
     internal constructor(client: OkHttpClient, catalog: TransitStopCatalog) : this(client, catalog, TransitWalkingRepository(client), null)
     data class Result(val destinationKey: String, val journeys: List<TransitJourney>, val fetchedAt: Long, val originKey: String? = null, val nextWhenMs: Long? = null, val allowTransfers: Boolean = false, val boardingStops: List<TransitDestination> = emptyList(), val platformCursors: Map<String, Long>? = null, val partialFailure: Boolean = false,
         /** false - wynik cząstkowy (część stanowisk jeszcze się sprawdza); pokazywany, ale nie do ponownego użycia. */
@@ -40,7 +54,7 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
             destinationKey == key && originKey == origin && allowTransfers == transfers && this.direction == direction &&
             nowMs - fetchedAt in 0 until (if (partialFailure) RETRY_PARTIAL_MS else REUSE_MS) &&
             // Dojazd szukany od innej pory (np. wieczorem na jutro, a teraz na najbliższą lekcję) - od nowa.
-            (fromMs == null || searchFromMs == null || kotlin.math.abs(fromMs - searchFromMs) <= REUSE_MS + 5 * 60_000L) &&
+            (fromMs == null || searchFromMs == null || abs(fromMs - searchFromMs) <= REUSE_MS + 5 * 60_000L) &&
             (journeys.isEmpty() || journeys.any { it.departureMs > nowMs })
         companion object {
             const val REUSE_MS = 10 * 60_000L
@@ -111,12 +125,12 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
                 partialFailure = batches.any { it.failed }, complete = complete)
         }
         val published = mutableListOf<Batch>()
-        val publishLock = kotlinx.coroutines.sync.Mutex()
+        val publishLock = Mutex()
         // Brak sieci (nazwa serwera nie do znalezienia): pozostałe stanowiska bez zapytań. Dawniej bez internetu
         // każde z kilkudziesięciu stanowisk czekało ~1,5 s na ten sam błąd i komunikat pojawiał się po ok. 20 s.
-        val unreachable = java.util.concurrent.atomic.AtomicBoolean(false)
-        suspend fun query(points: List<JSONObject>): List<Batch> = kotlinx.coroutines.coroutineScope {
-            val permits = kotlinx.coroutines.sync.Semaphore(PARALLEL_REQUESTS)
+        val unreachable = AtomicBoolean(false)
+        suspend fun query(points: List<JSONObject>): List<Batch> = coroutineScope {
+            val permits = Semaphore(PARALLEL_REQUESTS)
             // Each platform has its own search window. Finished platforms must not be
             // fetched again, and later windows must not restart at another platform's cursor.
             points.filter { afterMs == null || platformCursors == null || it.optString("stopId") in platformCursors }.map { from -> async {
@@ -145,7 +159,7 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
                         }
                         Batch(platform, trips.toList(), cursor)
                     }.getOrElse { error ->
-                        if (error is java.net.UnknownHostException) unreachable.set(true)
+                        if (error is UnknownHostException) unreachable.set(true)
                         Batch(platform, emptyList(), null, failed = true)
                     }
                 }
@@ -189,7 +203,7 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
         val whenMs = afterMs ?: fromMs
         // Dojście z wybranego przystanku do szkoły równolegle z zapytaniem do planera (dawniej najpierw
         // trasa piesza - pierwsze wyszukiwanie czekało na nią przed planerem).
-        kotlinx.coroutines.coroutineScope {
+        coroutineScope {
         val targetWalkAsync = async {
             schoolStop?.let { stop ->
                 val path = walking.cachedFromSchool(listOf(stop))[stop.stopIds.first()]
@@ -215,12 +229,12 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
         }
     }
 
-    private val cacheLock = kotlinx.coroutines.sync.Mutex()
+    private val cacheLock = Mutex()
 
     /** Zapisano nowy wynik (czas zapisu) - widżet Przejazdy przerysowuje się bez osobnego zapytania. */
-    private val _saved = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 1,
-        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
-    val saved: kotlinx.coroutines.flow.SharedFlow<Long> = _saved
+    private val _saved = MutableSharedFlow<Long>(extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val saved: SharedFlow<Long> = _saved
 
     /**
      * Ostatni pełny wynik (rozkład się nie zmienia z minuty na minutę) - po ponownym uruchomieniu
@@ -231,12 +245,12 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
         if (!result.complete) return
         withContext(Dispatchers.IO) { cacheLock.withLock {
             runCatching {
-                val atomic = android.util.AtomicFile(file)
+                val atomic = AtomicFile(file)
                 val output = atomic.startWrite()
                 try { output.write(TransitResultCodec.encode(result).toByteArray(Charsets.UTF_8)); atomic.finishWrite(output) }
                 catch (e: Exception) { atomic.failWrite(output); throw e }
                 _saved.tryEmit(result.fetchedAt)
-            }.onFailure { android.util.Log.w("TransitJourneys", "Nie udało się zapisać ostatnich połączeń", it) }
+            }.onFailure { Log.w("TransitJourneys", "Nie udało się zapisać ostatnich połączeń", it) }
         } }
     }
 
@@ -247,7 +261,7 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
         return withContext(Dispatchers.IO) { cacheLock.withLock {
             runCatching {
                 if (!file.exists()) return@runCatching null
-                val text = android.util.AtomicFile(file).openRead().use { input ->
+                val text = AtomicFile(file).openRead().use { input ->
                     val bytes = input.readBytes()
                     require(bytes.size <= 1_000_000)
                     String(bytes, Charsets.UTF_8)

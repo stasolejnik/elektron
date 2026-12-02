@@ -12,17 +12,23 @@ import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import pl.zse.bydgoszcz.elektron.work.NoteReminderScheduler
 import pl.zse.bydgoszcz.elektron.widget.WidgetUpdater
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
+import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
+import pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler
+import androidx.lifecycle.SavedStateHandle
+import java.time.LocalDate
+import kotlinx.coroutines.Job
 
 @HiltViewModel
 class LessonNotesViewModel @Inject constructor(
     private val repository: LessonNotesRepository,
     private val scheduler: NoteReminderScheduler,
     private val widgetUpdater: WidgetUpdater,
-    private val savedState: androidx.lifecycle.SavedStateHandle,
-    private val timetable: pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository,
-    private val settings: pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository,
+    private val savedState: SavedStateHandle,
+    private val timetable: TimetableRepository,
+    private val settings: SettingsRepository,
     /** Powiadomienie na żywo pokazuje notatkę trwającej albo następnej lekcji. */
-    private val liveLessons: pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler? = null
+    private val liveLessons: LiveLessonScheduler? = null
 ) : ViewModel() {
     data class State(val notes: List<LessonNote> = emptyList(), val enabled: Boolean = false,
         val timing: NoteReminderSettings = NoteReminderSettings(),
@@ -35,7 +41,7 @@ class LessonNotesViewModel @Inject constructor(
     val editorText = MutableStateFlow(savedState.get<String>("editor_text").orEmpty())
     val editorAvailable = MutableStateFlow(false)
     val orphanedDraft = MutableStateFlow(false)
-    private var editorJob: kotlinx.coroutines.Job? = null
+    private var editorJob: Job? = null
     private fun observeEditor(lesson: Lesson) {
         editorJob?.cancel()
         editorJob = viewModelScope.launch {
@@ -56,7 +62,7 @@ class LessonNotesViewModel @Inject constructor(
     }
     init {
         val classId = savedState.get<String>("editor_class")
-        val date = savedState.get<Long>("editor_date")?.let(java.time.LocalDate::ofEpochDay)
+        val date = savedState.get<Long>("editor_date")?.let(LocalDate::ofEpochDay)
         val number = savedState.get<Int>("editor_number")
         if (classId != null && date != null && number != null) viewModelScope.launch {
             runCatchingCancellable { timetable.getLessonsOnce(classId, date, date).firstOrNull { it.number == number } }

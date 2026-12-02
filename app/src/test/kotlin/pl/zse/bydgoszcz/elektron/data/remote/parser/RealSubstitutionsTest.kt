@@ -1,10 +1,12 @@
 package pl.zse.bydgoszcz.elektron.data.remote.parser
 
 import org.jsoup.Jsoup
+import org.junit.Assert
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto
+import java.nio.charset.Charset
 
 /**
  * Regresja na prawdziwej stronie zastępstw z 01.10.2026 (test/resources/zastepstwa).
@@ -70,7 +72,7 @@ class RealSubstitutionsTest {
     @Test
     fun unreadableEntryMarksDayIncomplete() {
         // Celowo uszkodzony wpis (nietypowy zapis klasy, którego nie obejmuje DESC_RE).
-        val html = javaClass.getResourceAsStream("/zastepstwa/2026-10-01.html")!!.use { it.readBytes().toString(java.nio.charset.Charset.forName("ISO-8859-2")) }
+        val html = javaClass.getResourceAsStream("/zastepstwa/2026-10-01.html")!!.use { it.readBytes().toString(Charset.forName("ISO-8859-2")) }
         val broken = html.replace("1 D(2) - Zajęcia Świetlicowe", "1Dg2 - Zajęcia Świetlicowe")
         assertTrue(broken != html)
         val result = ZastepstwaParser.parseDetailed(Jsoup.parse(broken, "https://zastepstwa.zse.bydgoszcz.pl/"))
@@ -81,7 +83,7 @@ class RealSubstitutionsTest {
     fun joinedLessonWithoutClassIsRecognizedAndDoesNotMarkTheDayIncomplete() {
         // 9.10.2026: "Wychowanie fizyczne - Zajęcia Świetlicowe" (zajęcia łączone, bez klasy) - dawniej
         // dzień "niekompletny" i stały błąd na stronie głównej.
-        val html = javaClass.getResourceAsStream("/zastepstwa/2026-10-01.html")!!.use { it.readBytes().toString(java.nio.charset.Charset.forName("ISO-8859-2")) }
+        val html = javaClass.getResourceAsStream("/zastepstwa/2026-10-01.html")!!.use { it.readBytes().toString(Charset.forName("ISO-8859-2")) }
         val joined = html.replace("1 D(2) - Zajęcia Świetlicowe", "Wychowanie fizyczne - Zajęcia Świetlicowe")
         assertTrue(joined != html)
         val result = ZastepstwaParser.parseDetailed(Jsoup.parse(joined, "https://zastepstwa.zse.bydgoszcz.pl/"))
@@ -110,12 +112,12 @@ class RealSubstitutionsTest {
 
     @Test
     fun truncatedResponseIsRecognisedByMissingFooter() {
-        val html = javaClass.getResourceAsStream("/zastepstwa/2026-10-01.html")!!.use { String(it.readBytes(), java.nio.charset.Charset.forName("ISO-8859-2")) }
+        val html = javaClass.getResourceAsStream("/zastepstwa/2026-10-01.html")!!.use { String(it.readBytes(), Charset.forName("ISO-8859-2")) }
         val whole = Jsoup.parse(html, "https://zastepstwa.zse.bydgoszcz.pl/")
         assertTrue(ZastepstwaParser.hasFooter(whole))
         // Odpowiedź urwana w połowie tabeli: dzień jest rozpoznany, ale bez stopki - nie może zastąpić zapisanych wpisów.
         val cut = Jsoup.parse(html.substring(0, html.length / 2), "https://zastepstwa.zse.bydgoszcz.pl/")
         assertTrue(ZastepstwaParser.pageDates(cut).isNotEmpty())
-        org.junit.Assert.assertFalse(ZastepstwaParser.hasFooter(cut))
+        Assert.assertFalse(ZastepstwaParser.hasFooter(cut))
     }
 }

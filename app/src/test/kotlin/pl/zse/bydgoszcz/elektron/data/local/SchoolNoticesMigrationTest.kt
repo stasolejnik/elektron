@@ -1,6 +1,7 @@
 package pl.zse.bydgoszcz.elektron.data.local
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
@@ -60,7 +61,7 @@ class SchoolNoticesMigrationTest {
      * Baza aplikacji w dawnej wersji [version] wprost ze schematu (app/schemas), z wpisem Rooma
      * o tej wersji - jak u użytkownika przed aktualizacją. [fill] dopisuje dane.
      */
-    private fun oldDatabase(ctx: Context, name: String, version: Int, fill: android.database.sqlite.SQLiteDatabase.() -> Unit) {
+    private fun oldDatabase(ctx: Context, name: String, version: Int, fill: SQLiteDatabase.() -> Unit) {
         val schema = JSONObject(javaClass.getResource("/pl.zse.bydgoszcz.elektron.data.local.AppDatabase/$version.json")!!.readText())
             .getJSONObject("database")
         ctx.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { old ->

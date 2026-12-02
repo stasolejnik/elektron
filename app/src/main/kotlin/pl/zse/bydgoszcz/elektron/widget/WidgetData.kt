@@ -36,6 +36,21 @@ import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import pl.zse.bydgoszcz.elektron.data.repository.TransitJourneyRepository
+import pl.zse.bydgoszcz.elektron.data.repository.TransitPreferencesRepository
+import pl.zse.bydgoszcz.elektron.data.repository.TransitSchoolDay
+import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolDayEnd
+import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
+import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
+import pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
+import pl.zse.bydgoszcz.elektron.domain.util.LogOnChange
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Dostęp do repozytoriów z widżetów (Glance nie wspiera wstrzykiwania przez konstruktor). */
 @EntryPoint
@@ -46,10 +61,10 @@ interface WidgetEntryPoint {
     fun substitutions(): SubstitutionsRepository
     fun widgetUpdater(): WidgetUpdater
     fun lessonNotes(): LessonNotesRepository
-    fun syncCoordinator(): pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
-    fun transitPreferences(): pl.zse.bydgoszcz.elektron.data.repository.TransitPreferencesRepository
-    fun transitJourneys(): pl.zse.bydgoszcz.elektron.data.repository.TransitJourneyRepository
-    fun transitSchoolDay(): pl.zse.bydgoszcz.elektron.data.repository.TransitSchoolDay
+    fun syncCoordinator(): SyncCoordinator
+    fun transitPreferences(): TransitPreferencesRepository
+    fun transitJourneys(): TransitJourneyRepository
+    fun transitSchoolDay(): TransitSchoolDay
     fun transitWidgetRefresher(): TransitWidgetRefresher
 }
 
@@ -158,7 +173,7 @@ object WidgetTargets {
 
 object WidgetDataLoader {
 
-    private val subsLog = pl.zse.bydgoszcz.elektron.domain.util.LogOnChange()
+    private val subsLog = LogOnChange()
 
     fun entryPoint(context: Context): WidgetEntryPoint =
         EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
@@ -170,11 +185,11 @@ object WidgetDataLoader {
         val dynamic = runCatchingCancellable { ep.settings().dynamicColor.first() }.getOrDefault(false)
         val opacity = runCatchingCancellable { ep.settings().widgetLook.first().opacity }.getOrDefault(100)
         val accent = runCatchingCancellable { ep.settings().accent.first() }.getOrDefault(AccentSetting())
-        val look = runCatchingCancellable { ep.settings().look.first() }.getOrDefault(pl.zse.bydgoszcz.elektron.domain.model.LookSetting())
+        val look = runCatchingCancellable { ep.settings().look.first() }.getOrDefault(LookSetting())
         // Odczyt kolorów tapety to wywołanie usługi systemowej - poza wątkiem głównym i z limitem czasu.
         val wallpaper = if (mode == ThemeMode.SYSTEM && opacity < WidgetWallpaper.OPACITY)
-            kotlinx.coroutines.withTimeoutOrNull(1_000) {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { WidgetWallpaper.supportsDarkText(context) }
+            withTimeoutOrNull(1_000) {
+                withContext(Dispatchers.IO) { WidgetWallpaper.supportsDarkText(context) }
             } else null
         return WidgetPalettes.create(context, WidgetWallpaper.effectiveMode(mode, opacity, wallpaper), dynamic, opacity, accent, look)
     }
@@ -250,7 +265,7 @@ object WidgetDataLoader {
                 it <= now && Duration.between(it, focusLesson.timeFrom).toMinutes() <= LessonClock.BREAK_MAX_MINUTES
             } else null
         val countdownFrom = day.atTime(focusLesson.timeFrom).minusMinutes(LessonClock.COUNTDOWN_MINUTES)
-        val dayEnd = if (showDayEnd) pl.zse.bydgoszcz.elektron.domain.model.SchoolDayEnd.of(lessons, nowDt)?.end else null
+        val dayEnd = if (showDayEnd) SchoolDayEnd.of(lessons, nowDt)?.end else null
         val refreshAt = when {
             focusIsNow || breakFrom != null -> minOf(nextChangeAt, nextFullMinute(nowDt))
             isToday && nowDt >= countdownFrom -> minOf(nextChangeAt, nextFullMinute(nowDt))
@@ -320,8 +335,8 @@ object WidgetDataLoader {
         val summary = "${subs.size} zastępstw: ${subs.joinToString { "${it.target.date}/${it.target.lessonNumber}" }}"
         if (subsLog.changed(summary)) Log.i("SubstitutionsWidget", "Stan: $summary")
         val lastSuccess = runCatchingCancellable {
-            ep.syncCoordinator().observeSourceLastSuccess(pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome.SUBSTITUTIONS).first()
-        }.getOrNull()?.let { LocalDateTime.ofInstant(it, java.time.ZoneId.systemDefault()) }
+            ep.syncCoordinator().observeSourceLastSuccess(SyncOutcome.SUBSTITUTIONS).first()
+        }.getOrNull()?.let { LocalDateTime.ofInstant(it, ZoneId.systemDefault()) }
         val freshness = SubstitutionsFreshness.of(lastSuccess, nowDt)
         val refreshAt = listOfNotNull(nextSubstitutionChange(nowDt, subs.map { it.target }, ends), freshness.staleAt).min()
         return SubsWidgetState.Ready(ClassNames.clean(short), subs, refreshAt, checked = freshness.label)
@@ -346,7 +361,7 @@ object WidgetDataLoader {
                 // Lekcja z uwag w tytule ("edukacja zdrowotna") - pod nią zastępca (dawniej brakowało go w widżecie);
                 // inaczej "Za: <nieobecny>" jak w aplikacji (bez "Zastępstwo za Dagmara Wróblewska" - nazwisk się nie odmienia).
                 detail = if (SubstitutionDisplay.lesson(sub) != null) sub.substituteTeacher?.trim()
-                    else pl.zse.bydgoszcz.elektron.domain.model.TeacherNames.display(sub.originalTeacher).takeIf { it.isNotEmpty() }?.let { "Za: $it" },
+                    else TeacherNames.display(sub.originalTeacher).takeIf { it.isNotEmpty() }?.let { "Za: $it" },
                 room = info.takeIf { isRoom },
                 timeFrom = l.timeFrom, timeTo = l.timeTo,
                 isSubstitution = true,
@@ -388,6 +403,19 @@ internal fun widgetTimeStatus(state: WidgetState.Ready, now: LocalTime): String?
             "Za ${LessonClock.minutesCeil(now, lesson.timeFrom)} min"
         else -> null
     }
+}
+
+/** Krótki opis stanu widżetu planu do diagnostyki ("Dziś, lekcja 3 trwa, Do końca lekcji: …, odświeżenie 10:31"). */
+internal fun widgetDiagSummary(state: WidgetState, now: LocalDateTime): String = when (state) {
+    is WidgetState.Ready -> listOfNotNull(
+        state.dayLabel,
+        state.lessons.getOrNull(state.focusIndex)?.let { "lekcja ${it.number}" + if (state.focusIsNow) " trwa" else "" },
+        widgetDayEnd(state, now.toLocalTime()),
+        "odświeżenie ${state.refreshAt.toLocalTime().withNano(0)}"
+    ).joinToString(", ")
+    is WidgetState.NoLessons -> "brak lekcji"
+    WidgetState.NoClass -> "brak klasy"
+    WidgetState.Failed -> "błąd odczytu"
 }
 
 /** "Do końca lekcji: 2 h 10 min · do 14:25" w chwili [now]; null - wyłączone albo po lekcjach. */
@@ -442,7 +470,7 @@ internal const val LIVE_REFRESH_MINUTES = 1L
  * o 10:31:40 zmieniał liczbę dopiero o 10:32:40, prawie minutę po powiadomieniu na żywo.
  */
 internal fun nextFullMinute(now: LocalDateTime): LocalDateTime =
-    now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES).plusMinutes(LIVE_REFRESH_MINUTES)
+    now.truncatedTo(ChronoUnit.MINUTES).plusMinutes(LIVE_REFRESH_MINUTES)
 
 /** Ponowienie odczytu po błędzie - bez tego widżet czekał na 30-minutowe zabezpieczenie systemu albo synchronizację. */
 internal const val WIDGET_RETRY_MINUTES = 15L
@@ -469,8 +497,8 @@ internal fun subsWidgetTickAt(state: SubsWidgetState, now: LocalDateTime): Local
 internal object SubstitutionsFreshness {
     const val STALE_HOURS = 3L
     data class Result(val label: String?, val staleAt: LocalDateTime?)
-    private val TIME = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-    private val DATE = java.time.format.DateTimeFormatter.ofPattern("dd.MM")
+    private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+    private val DATE = DateTimeFormatter.ofPattern("dd.MM")
 
     fun of(lastSuccess: LocalDateTime?, now: LocalDateTime): Result {
         if (lastSuccess == null) return Result("Zastępstw jeszcze nie sprawdzono", null)

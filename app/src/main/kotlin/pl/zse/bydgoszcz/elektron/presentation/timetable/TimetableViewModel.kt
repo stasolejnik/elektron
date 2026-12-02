@@ -43,6 +43,10 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.model.CalendarExport
+import pl.zse.bydgoszcz.elektron.domain.model.SyncErrors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 
 /**
  * Plan lekcji jako strony (HorizontalPager): każda strona to dzień szkolny albo tydzień.
@@ -138,7 +142,7 @@ class TimetableViewModel @Inject constructor(
                         }
                     } finally { _syncingWeek.value = null }
                 }
-                }.onFailure { _refreshMessage.value = pl.zse.bydgoszcz.elektron.domain.model.SyncErrors.userMessage(it) }
+                }.onFailure { _refreshMessage.value = SyncErrors.userMessage(it) }
             }
             .launchIn(viewModelScope)
     }
@@ -177,9 +181,9 @@ class TimetableViewModel @Inject constructor(
      * Plan wybranej klasy z grupami użytkownika na zakres [range] (od dziś). Tygodnie zapisane w bazie - z bazy,
      * dalsze - z ostatniego zapisanego tygodnia; bez dni wolnych. null - brak wybranej klasy albo zapisanego planu.
      */
-    suspend fun calendarLessons(range: pl.zse.bydgoszcz.elektron.domain.model.CalendarExport.Range): CalendarLessons? =
-        kotlinx.coroutines.withContext(Dispatchers.Default) {
-            val export = pl.zse.bydgoszcz.elektron.domain.model.CalendarExport
+    suspend fun calendarLessons(range: CalendarExport.Range): CalendarLessons? =
+        withContext(Dispatchers.Default) {
+            val export = CalendarExport
             val cid = settings.selectedClassId.first() ?: return@withContext null
             val today = AppClock.today()
             val from = export.startDate(today)
@@ -232,8 +236,8 @@ class TimetableViewModel @Inject constructor(
                 )
                 // Komunikat na ekranie planu (raz); przerwane zmianą klasy - bez komunikatu.
                 if (!outcome.interrupted) _refreshMessage.value = SyncOutcome.errorMessage(outcome.failures)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { _refreshMessage.value = pl.zse.bydgoszcz.elektron.domain.model.SyncErrors.userMessage(e) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _refreshMessage.value = SyncErrors.userMessage(e) }
             finally {
                 refreshing.value = false
             }

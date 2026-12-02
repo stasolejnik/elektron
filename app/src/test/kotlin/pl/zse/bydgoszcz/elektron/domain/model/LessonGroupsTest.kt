@@ -153,8 +153,8 @@ class LessonGroupsTest {
     }
 
     @Test fun severalGroupsOfOneSubjectAreShownTogether() {
-        fun lesson(n: Int, vararg subjects: String) = Lesson("l$n", "o3", "1D", java.time.LocalDate.of(2026, 10, 19), DayOfWeek.PONIEDZIALEK, n,
-            java.time.LocalTime.of(8, 0).plusHours(n.toLong()), java.time.LocalTime.of(8, 45).plusHours(n.toLong()),
+        fun lesson(n: Int, vararg subjects: String) = Lesson("l$n", "o3", "1D", LocalDate.of(2026, 10, 19), DayOfWeek.PONIEDZIALEK, n,
+            LocalTime.of(8, 0).plusHours(n.toLong()), LocalTime.of(8, 45).plusHours(n.toLong()),
             subjects.map { LessonGroup(it, null, null, null, null, null, null, null) }, null, null)
         val plan = listOf(lesson(1, "ang-1/3", "niem-1/3"), lesson(2, "ang-2/3"), lesson(3, "ang-3/3"))
         val both = mapOf("ang" to "1/3,2/3")
@@ -185,8 +185,8 @@ class LessonGroupsTest {
     }
 
     @Test fun severalGroupsAreStaleOnlyWhenNoneIsLeft() {
-        fun l(subject: String) = Lesson("x", "o3", "1D", java.time.LocalDate.of(2026, 10, 19), DayOfWeek.PONIEDZIALEK, 1,
-            java.time.LocalTime.of(8, 0), java.time.LocalTime.of(8, 45), listOf(LessonGroup(subject, null, null, null, null, null, null, null)), null, null)
+        fun l(subject: String) = Lesson("x", "o3", "1D", LocalDate.of(2026, 10, 19), DayOfWeek.PONIEDZIALEK, 1,
+            LocalTime.of(8, 0), LocalTime.of(8, 45), listOf(LessonGroup(subject, null, null, null, null, null, null, null)), null, null)
         val plan = listOf(l("ang-1/2"), l("ang-2/2"))
         assertTrue(LessonGroups.staleSelections(plan, mapOf("ang" to "1/2,3/3")).isEmpty())
         assertEquals(setOf("ang"), LessonGroups.staleSelections(plan, mapOf("ang" to "1/3,3/3")))

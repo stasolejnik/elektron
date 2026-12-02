@@ -77,6 +77,6 @@ class TransitApiV2Test {
         assertTrue(nearby.any { it.rides.last().toName == "Skłodowskiej-Curie - Jurasza" && it.schoolArrivalMs != null })
         assertTrue(nearby.any { it.rides.single().line == "5" })
         // Inny klucz wyniku niż sam przystanek - bez pomieszania z zapisanym wynikiem.
-        assertTrue(pl.zse.bydgoszcz.elektron.domain.model.TransitStops.originKey(target, true) != target.key)
+        assertTrue(TransitStops.originKey(target, true) != target.key)
     }
 }

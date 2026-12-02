@@ -20,6 +20,13 @@ import pl.zse.bydgoszcz.elektron.domain.repository.SubstitutionsRepository
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.data.local.SchoolNoticeEntity
+import pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto
+import pl.zse.bydgoszcz.elektron.data.remote.parser.ZastepstwaParser
+import pl.zse.bydgoszcz.elektron.domain.model.ClassNames
+import pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
+import java.time.format.DateTimeFormatter
 
 @Singleton
 class SubstitutionsRepositoryImpl @Inject constructor(
@@ -77,7 +84,7 @@ class SubstitutionsRepositoryImpl @Inject constructor(
                 // Informacja szkoły: dzień ze strony dostaje jej obecny tekst - usunięty ze strony znika.
                 val notices = page.notices.mapNotNull { (raw, notice) ->
                     runCatching { LocalDate.parse(raw, PL_DATE) }.getOrNull()?.toEpochDay()?.let { day ->
-                        day to pl.zse.bydgoszcz.elektron.data.local.SchoolNoticeEntity(day, notice.text, notice.images.joinToString("\n"), notice.updated)
+                        day to SchoolNoticeEntity(day, notice.text, notice.images.joinToString("\n"), notice.updated)
                     }
                 }.toMap()
                 val noticeDao = db.schoolNoticeDao()
@@ -115,37 +122,37 @@ class SubstitutionsRepositoryImpl @Inject constructor(
             }
             dao.deleteOlderThan(LocalDate.now().minusDays(60).toEpochDay())
             db.schoolNoticeDao().deleteOlderThan(LocalDate.now().minusDays(60).toEpochDay())
-            if (page.incompleteDates.isNotEmpty()) throw pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException()
+            if (page.incompleteDates.isNotEmpty()) throw IncompleteSchoolDataException()
         }
     }
 
     /** Wpisy bez klasy dopasowane do lekcji zapisanego planu (ten sam dzień, numer i nauczyciel grupy). */
     /** Wynik: przypisane wpisy i dni bez zapisanego planu albo listy nauczycieli (nie dało się ich ocenić). */
-    private suspend fun resolveClassless(entries: List<pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto>):
-        Pair<List<pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto>, Set<Long>> {
+    private suspend fun resolveClassless(entries: List<SubstitutionDto>):
+        Pair<List<SubstitutionDto>, Set<Long>> {
         val days = entries.mapNotNull { runCatching { LocalDate.parse(it.dateRaw, PL_DATE) }.getOrNull()?.toEpochDay() }
-        if (days.isEmpty()) return emptyList<pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto>() to emptySet()
+        if (days.isEmpty()) return emptyList<SubstitutionDto>() to emptySet()
         val lessonDao = db.lessonDao()
         val lessons = lessonDao.classIds().flatMap { lessonDao.getForRange(it, days.min(), days.max()) }
         val teachers = db.teacherDao().getAll().associate { it.code to it.fullName }
         val daysWithPlan = lessons.mapTo(HashSet()) { it.dateEpochDay }
-        fun day(dto: pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto) =
+        fun day(dto: SubstitutionDto) =
             runCatching { LocalDate.parse(dto.dateRaw, PL_DATE) }.getOrNull()?.toEpochDay()
         // Dni z wpisem, którego nie dało się przypisać, a brak planu albo listy nauczycieli mógł być
         // przyczyną. Inne dni zastępowane normalnie (odwołane zastępstwa znikają).
-        fun noPlan(unresolved: List<pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto>): Set<Long> =
+        fun noPlan(unresolved: List<SubstitutionDto>): Set<Long> =
             unresolved.mapNotNullTo(HashSet()) { e -> day(e)?.takeIf { teachers.isEmpty() || it !in daysWithPlan } }
-        if (lessons.isEmpty()) return emptyList<pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto>() to noPlan(entries)
+        if (lessons.isEmpty()) return emptyList<SubstitutionDto>() to noPlan(entries)
         val groups = db.lessonGroupDao().getForLessons(lessons.map { it.id }).groupBy { it.lessonId }
         val slots = lessons.flatMap { lesson ->
             val dateRaw = LocalDate.ofEpochDay(lesson.dateEpochDay).format(PL_DATE)
-            val classShort = pl.zse.bydgoszcz.elektron.domain.model.ClassNames.shortName(lesson.className)
+            val classShort = ClassNames.shortName(lesson.className)
             groups[lesson.id].orEmpty().map { g ->
-                pl.zse.bydgoszcz.elektron.data.mapper.ClasslessSubstitutions.Slot(dateRaw, lesson.number, classShort, g.subject,
+                ClasslessSubstitutions.Slot(dateRaw, lesson.number, classShort, g.subject,
                     g.teacherCode?.let(teachers::get) ?: g.teacherFullName, g.classRef)
             }
         }
-        val resolved = pl.zse.bydgoszcz.elektron.data.mapper.ClasslessSubstitutions.resolve(entries, slots, teachers.values)
+        val resolved = ClasslessSubstitutions.resolve(entries, slots, teachers.values)
             .also { Log.i(TAG, "Zastępstwa bez klasy: ${entries.size}, przypisane: ${it.size}") }
         val assigned = resolved.mapTo(HashSet()) { Triple(it.dateRaw, it.lessonNumber, it.originalTeacher) }
         return resolved to noPlan(entries.filter { Triple(it.dateRaw, it.lessonNumber, it.originalTeacher) !in assigned })
@@ -155,8 +162,8 @@ class SubstitutionsRepositoryImpl @Inject constructor(
      * Wpisy bez klasy z klasą w uwagach szkoły (ClasslessSubstitutions.fromNotes). Klasy - z listy szkoły; dla klasy
      * z zapisanym planem tylko wtedy, gdy ma tego dnia lekcję o tym numerze (inaczej uwagi mogły dotyczyć innej klasy).
      */
-    private suspend fun notesAssignments(unassigned: List<pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto>):
-        List<pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto> {
+    private suspend fun notesAssignments(unassigned: List<SubstitutionDto>):
+        List<SubstitutionDto> {
         if (unassigned.all { it.notes.isNullOrBlank() }) return emptyList()
         val classes = db.schoolClassDao().getAll()
         val idByShort = classes.associate { it.shortName.uppercase() to it.id }
@@ -174,17 +181,17 @@ class SubstitutionsRepositoryImpl @Inject constructor(
     }
 
     /** Ta sama lekcja tego samego nieobecnego nauczyciela - jeden wpis na stronie szkoły. */
-    private fun slot(e: pl.zse.bydgoszcz.elektron.data.local.SubstitutionEntity) =
+    private fun slot(e: SubstitutionEntity) =
         listOf(e.lessonNumber, e.classShortName.uppercase(), e.groupNumber ?: 0, e.originalTeacher)
 
     override suspend fun deleteSimulated(): Int = withContext(Dispatchers.IO) { dao.deleteDevEntries() }
 
-    override fun observeNotices(day: LocalDate): Flow<Map<LocalDate, pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice>> =
+    override fun observeNotices(day: LocalDate): Flow<Map<LocalDate, SchoolNotice>> =
         db.schoolNoticeDao().observeFrom(day.toEpochDay())
             .map { list -> list.associate { e ->
-                LocalDate.ofEpochDay(e.dateEpochDay) to pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice(
+                LocalDate.ofEpochDay(e.dateEpochDay) to SchoolNotice(
                     // Zapis z 1.0.1 mógł zawierać linie publikacji w treści - czyszczone przy odczycie.
-                    e.text.lines().filterNot(pl.zse.bydgoszcz.elektron.data.remote.parser.ZastepstwaParser::isPublicationLine)
+                    e.text.lines().filterNot(ZastepstwaParser::isPublicationLine)
                         .joinToString("\n").trim(),
                     e.images.lines().filter { it.isNotBlank() }, e.updated)
             } }
@@ -223,6 +230,6 @@ class SubstitutionsRepositoryImpl @Inject constructor(
 
     companion object {
         private const val TAG = "SubstitutionsRepositoryImpl"
-        private val PL_DATE = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
+        private val PL_DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     }
 }

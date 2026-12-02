@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.domain.model
 
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -49,8 +50,8 @@ object LiveLesson {
     ) {
         /** Postęp odcinka 0..1 w chwili [now]. */
         fun progress(now: LocalDateTime): Float {
-            val total = java.time.Duration.between(progressFrom, countdownTo).seconds.coerceAtLeast(1)
-            return java.time.Duration.between(progressFrom, now).seconds.coerceIn(0, total).toFloat() / total
+            val total = Duration.between(progressFrom, countdownTo).seconds.coerceAtLeast(1)
+            return Duration.between(progressFrom, now).seconds.coerceIn(0, total).toFloat() / total
         }
     }
 
@@ -84,7 +85,7 @@ object LiveLesson {
                 // Etykieta odliczania (tytuł stoi tuż przy chronometrze): co zacznie się po tej lekcji.
                 val title = when {
                     next == null -> "Do końca lekcji"
-                    java.time.Duration.between(l.timeTo, next.timeFrom).toMinutes() > LessonClock.BREAK_MAX_MINUTES -> "Do okienka"
+                    Duration.between(l.timeTo, next.timeFrom).toMinutes() > LessonClock.BREAK_MAX_MINUTES -> "Do okienka"
                     else -> "Do przerwy"
                 }
                 val lines = buildList {
@@ -165,7 +166,7 @@ object LiveLesson {
 
     /** Pełne minuty do [Content.countdownTo], w górę (12:30 zostało = 13), najmniej 1. */
     fun minutesLeft(content: Content, now: LocalDateTime): Long {
-        val seconds = java.time.Duration.between(now, content.countdownTo).seconds.coerceAtLeast(0)
+        val seconds = Duration.between(now, content.countdownTo).seconds.coerceAtLeast(0)
         return ((seconds + 59) / 60).coerceAtLeast(1)
     }
 

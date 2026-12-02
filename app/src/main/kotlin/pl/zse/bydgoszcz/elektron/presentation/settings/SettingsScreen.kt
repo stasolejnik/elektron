@@ -33,6 +33,22 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.foundation.background
 import androidx.compose.animation.togetherWith
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalScreenVisible
+import pl.zse.bydgoszcz.elektron.presentation.timetable.LessonNotesLibrary
+import pl.zse.bydgoszcz.elektron.presentation.timetable.LessonNotesViewModel
+import pl.zse.bydgoszcz.elektron.presentation.transit.StopPicker
+import pl.zse.bydgoszcz.elektron.presentation.transit.TransitViewModel
+import pl.zse.bydgoszcz.elektron.presentation.transit.TransitVisibilitySection
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.runtime.saveable.rememberSaveable
 
 internal const val REPO_URL = "https://github.com/stasolejnik/elektron"
 internal const val PRIVACY_URL = "https://github.com/stasolejnik/elektron/blob/main/PRYWATNOSC.md"
@@ -51,20 +67,20 @@ fun SettingsScreen(
     onOpenGroups: () -> Unit = {},
     onOpenSubjects: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
-    transitViewModel: pl.zse.bydgoszcz.elektron.presentation.transit.TransitViewModel = hiltViewModel(),
+    transitViewModel: TransitViewModel = hiltViewModel(),
     /** Zakładka Ustawienia jest na ekranie (po przejściu do innej zakładki otwarta podstrona się zamyka). */
     shown: Boolean = true
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val transitSettings by transitViewModel.settings.collectAsStateWithLifecycle()
-    var transitPicker by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
-    if (transitPicker != 0) pl.zse.bydgoszcz.elektron.presentation.transit.StopPicker(transitViewModel, origin = transitPicker == 2) { transitPicker = 0 }
+    var transitPicker by rememberSaveable { mutableIntStateOf(0) }
+    if (transitPicker != 0) StopPicker(transitViewModel, origin = transitPicker == 2) { transitPicker = 0 }
     // Tryb dewelopera.
     val devMode by viewModel.devMode.collectAsStateWithLifecycle()
-    val notesViewModel: pl.zse.bydgoszcz.elektron.presentation.timetable.LessonNotesViewModel = hiltViewModel()
+    val notesViewModel: LessonNotesViewModel = hiltViewModel()
     val notesState by notesViewModel.state.collectAsStateWithLifecycle()
-    var showNotes by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    if (showNotes) pl.zse.bydgoszcz.elektron.presentation.timetable.LessonNotesLibrary(
+    var showNotes by rememberSaveable { mutableStateOf(false) }
+    if (showNotes) LessonNotesLibrary(
         notesState.notes.filter { it.classId == state.selectedClassId }, notesViewModel) { showNotes = false }
     val noteError by notesViewModel.settingsError.collectAsStateWithLifecycle()
     val settingError by viewModel.settingError.collectAsStateWithLifecycle()
@@ -96,24 +112,24 @@ fun SettingsScreen(
 
     // Otwarta kategoria (null - lista kategorii). Wstecz wraca do listy - tylko na widocznej zakładce,
     // inaczej przechwytywałoby cofanie na sąsiedniej (pager trzyma ją w pamięci).
-    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     // Po wyjściu z Ustawień do innej zakładki wracają od głównej listy (dawniej od ostatnio otwartej podstrony).
     LaunchedEffect(shown) { if (!shown) page = null }
     LaunchedEffect(devMode) { if (page == SettingsPage.DEV && !devMode) page = null }
-    val visible = pl.zse.bydgoszcz.elektron.presentation.common.LocalScreenVisible.current
-    androidx.activity.compose.BackHandler(enabled = page != null && visible) { page = null }
+    val visible = LocalScreenVisible.current
+    BackHandler(enabled = page != null && visible) { page = null }
 
     // Lista kategorii pamięta przewinięcie i zwinięty tytuł - po powrocie ze strony kategorii jest tam, gdzie była.
-    val homeList = androidx.compose.foundation.lazy.rememberLazyListState()
-    val homeBar = androidx.compose.material3.rememberTopAppBarState()
-    androidx.compose.animation.AnimatedContent(
+    val homeList = rememberLazyListState()
+    val homeBar = rememberTopAppBarState()
+    AnimatedContent(
         targetState = page,
         transitionSpec = {
             val forward = targetState != null
-            (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(260)) { if (forward) it / 3 else -it / 3 } +
-                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200))) togetherWith
-                (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(260)) { if (forward) -it / 3 else it / 3 } +
-                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)))
+            (slideInHorizontally(tween(260)) { if (forward) it / 3 else -it / 3 } +
+                fadeIn(tween(200))) togetherWith
+                (slideOutHorizontally(tween(260)) { if (forward) -it / 3 else it / 3 } +
+                    fadeOut(tween(160)))
         },
         label = "settings-page"
     ) { current ->
@@ -224,7 +240,7 @@ fun SettingsScreen(
                         onArrivalMargin = transitViewModel::setArrivalMargin,
                         onPick = { origin -> transitViewModel.query.value = ""; transitPicker = if (origin) 2 else 1 })
                 }
-                SettingsPage.BAR -> item(key = "bar") { pl.zse.bydgoszcz.elektron.presentation.transit.TransitVisibilitySection(transitViewModel) }
+                SettingsPage.BAR -> item(key = "bar") { TransitVisibilitySection(transitViewModel) }
                 SettingsPage.WIDGETS -> item(key = "widgets") { WidgetsSection(state.widgetLook) { viewModel.setWidgetLook(it) } }
                 SettingsPage.BACKGROUND -> item(key = "background") { BackgroundSection() }
                 SettingsPage.UPDATES -> item(key = "updates") { UpdatesSection(state, viewModel) }

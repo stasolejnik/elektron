@@ -17,6 +17,15 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.zse.bydgoszcz.elektron.presentation.common.*
+import pl.zse.bydgoszcz.elektron.domain.model.TransitDestination
+import pl.zse.bydgoszcz.elektron.presentation.announcements.SearchText
+import pl.zse.bydgoszcz.elektron.presentation.settings.RowDivider
+import pl.zse.bydgoszcz.elektron.presentation.settings.SwitchRow
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 @Composable
 fun TransitVisibilitySection(viewModel: TransitViewModel) {
@@ -25,19 +34,19 @@ fun TransitVisibilitySection(viewModel: TransitViewModel) {
     val error by viewModel.settingsError.collectAsStateWithLifecycle()
     // Wszystkie zakładki poza Ustawieniami, także Przejazdy (ten sam przełącznik co w sekcji Przejazdy -
     // dawniej brakowało jej tutaj, choć była na pasku).
-    GroupedSection("Pasek nawigacji", icon = androidx.compose.material.icons.Icons.Outlined.SpaceDashboard,
+    GroupedSection("Pasek nawigacji", icon = Icons.Outlined.SpaceDashboard,
         footer = "Przytrzymaj ikonę na dolnym pasku i przeciągnij ją, aby zmienić kolejność" +
             (if (state.preferences.moreEnabled) " albo upuść ją na „Więcej”." else ".") +
             " Ukryte ikony nie usuwają pozostałych sekcji z przesuwanych ekranów.") {
         // "Więcej" na prawym końcu paska: Przejazdy, Ogłoszenia i Ustawienia w rozwijanym panelu (jak folder).
-        pl.zse.bydgoszcz.elektron.presentation.settings.SwitchRow("Przycisk „Więcej”", state.preferences.moreEnabled,
+        SwitchRow("Przycisk „Więcej”", state.preferences.moreEnabled,
             enabled = state.ready && !state.failed && !saving,
             supporting = "Część ikon w rozwijanym panelu na prawym końcu paska - przeciągaj je jak w folderze") { viewModel.setMoreEnabled(it) }
-        pl.zse.bydgoszcz.elektron.presentation.settings.RowDivider()
+        RowDivider()
         bottomDestinationsForTransit(true).filter { it.route != "settings" }.forEachIndexed { index, destination ->
-            if (index > 0) pl.zse.bydgoszcz.elektron.presentation.settings.RowDivider()
+            if (index > 0) RowDivider()
             val checked = if (destination.route == "transit") state.preferences.visible else destination.route !in state.preferences.hiddenTabs
-            pl.zse.bydgoszcz.elektron.presentation.settings.SwitchRow(destination.label, checked,
+            SwitchRow(destination.label, checked,
                 enabled = state.ready && !state.failed && !saving) { viewModel.setTabVisible(destination.route, it) }
         }
         if (state.failed) Text("Nie udało się odczytać ustawień paska.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
@@ -62,33 +71,33 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
     val recent = remember(settings.preferences, mapStops, query, origin) {
         val history = if (origin) settings.preferences.recentOrigins else settings.preferences.recentDestinations
         val available = mapStops.associateBy { it.key }
-        val words = pl.zse.bydgoszcz.elektron.presentation.announcements.SearchText.normalize(query).split(' ').filter { it.isNotBlank() }
+        val words = SearchText.normalize(query).split(' ').filter { it.isNotBlank() }
         history.map { available[it.key] ?: it }.filter { stop ->
-            val name = pl.zse.bydgoszcz.elektron.presentation.announcements.SearchText.normalize(stop.name)
+            val name = SearchText.normalize(stop.name)
             words.all { it in name }
         }.take(5)
     }
     val results = mapStops.filterNot { candidate -> recent.any { it.key == candidate.key } }.take(80)
     // "Szkoła" na liście, gdy wyszukiwanie jest puste albo pasuje do tej nazwy.
     val schoolMatches = remember(query) {
-        val words = pl.zse.bydgoszcz.elektron.presentation.announcements.SearchText.normalize(query).split(' ').filter { it.isNotBlank() }
-        val name = pl.zse.bydgoszcz.elektron.presentation.announcements.SearchText.normalize("Szkoła najbliższe przystanki")
+        val words = SearchText.normalize(query).split(' ').filter { it.isNotBlank() }
+        val name = SearchText.normalize("Szkoła najbliższe przystanki")
         words.all { it in name }
     }
-    val choose: (pl.zse.bydgoszcz.elektron.domain.model.TransitDestination) -> Unit = {
+    val choose: (TransitDestination) -> Unit = {
         if (origin) viewModel.selectOrigin(it, onDismiss) else viewModel.select(it, onDismiss)
     }
     var mapMode by rememberSaveable { mutableStateOf(false) }
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    val pickerOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    val pickerOwner = LocalLifecycleOwner.current
     DisposableEffect(viewModel, pickerOwner) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) viewModel.loadStops()
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) viewModel.cancelLoad()
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) viewModel.loadStops()
+            if (event == Lifecycle.Event.ON_STOP) viewModel.cancelLoad()
         }
         pickerOwner.lifecycle.addObserver(observer)
-        if (pickerOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) viewModel.loadStops()
+        if (pickerOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) viewModel.loadStops()
         onDispose { pickerOwner.lifecycle.removeObserver(observer); viewModel.cancelLoad() }
     }
     Dialog(onDismissRequest = { if (!saving) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {

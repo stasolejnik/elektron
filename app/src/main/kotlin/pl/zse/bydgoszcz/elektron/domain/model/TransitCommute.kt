@@ -1,8 +1,10 @@
 package pl.zse.bydgoszcz.elektron.domain.model
 
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import kotlin.math.abs
 
 /** Kierunek Przejazdów: rano z Twojego przystanku do szkoły, po lekcjach ze szkoły. */
 enum class TransitDirection { TO_SCHOOL, FROM_SCHOOL }
@@ -20,14 +22,14 @@ object TransitCommute {
 
     data class Target(val lesson: Lesson, val start: LocalDateTime)
 
-    private fun held(lessons: List<Lesson>, date: java.time.LocalDate) =
+    private fun held(lessons: List<Lesson>, date: LocalDate) =
         lessons.filter { it.date == date && SubstitutionDisplay.takesPlace(it) }
 
     /**
      * Przełączenie z dojazdu na powrót w połowie dnia lekcji: środek między początkiem pierwszej
      * a końcem ostatniej lekcji. Dzień bez lekcji - południe.
      */
-    fun switchTime(lessons: List<Lesson>, date: java.time.LocalDate): LocalTime {
+    fun switchTime(lessons: List<Lesson>, date: LocalDate): LocalTime {
         val day = held(lessons, date)
         if (day.isEmpty()) return LocalTime.NOON
         val start = day.minOf { it.timeFrom }
@@ -118,7 +120,7 @@ data class VehiclePosition(val vehicleId: String, val line: String, val tram: Bo
 /** Przystanek na trasie pojazdu: [passed] - już minięty, [etaMinutes] - za ile tam będzie. */
 data class VehicleStop(val id: String, val name: String, val latitude: Double, val longitude: Double, val passed: Boolean, val etaMinutes: Int?,
     /** Godzina z rozkładu (do pobrania przebiegu trasy kursu). */
-    val plannedTime: java.time.LocalTime? = null)
+    val plannedTime: LocalTime? = null)
 
 /** Pozycja i przystanki pojazdu z jednego odświeżenia. */
 data class VehicleTrack(val position: VehiclePosition, val stops: List<VehicleStop>, val fetchedAtMs: Long) {
@@ -145,7 +147,7 @@ object TransitLive {
      */
     fun match(ride: TransitRide, board: List<LiveDeparture>): LiveStatus? =
         board.asSequence().filter { it.live && it.delayMinutes != null && it.line.equals(ride.line, ignoreCase = true) }
-            .map { it to kotlin.math.abs(it.atMs - it.delayMinutes!! * 60_000L - ride.departureMs) }
+            .map { it to abs(it.atMs - it.delayMinutes!! * 60_000L - ride.departureMs) }
             .filter { it.second <= 90_000L }
             .minByOrNull { it.second }
             ?.first?.let { LiveStatus(it.delayMinutes!!, ride.departureMs + it.delayMinutes * 60_000L, it.vehicleId) }

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.OfflinePin
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +56,7 @@ internal fun AnnouncementArticleSheet(
     }
     val blocks = parsed.value?.takeIf { it.isNotEmpty() }
     val images = remember(blocks) { blocks?.let(ArticleBlocks::images).orEmpty() }
-    var viewerIndex by rememberSaveable(article.id) { androidx.compose.runtime.mutableIntStateOf(-1) }
+    var viewerIndex by rememberSaveable(article.id) { mutableIntStateOf(-1) }
     if (viewerIndex in images.indices) ArticleImageViewer(images, viewerIndex) { viewerIndex = -1 }
 
     ModalBottomSheet(
@@ -71,7 +72,7 @@ internal fun AnnouncementArticleSheet(
             item(key = "header") { ArticleHeader(article, offline = !article.fullHtml.isNullOrBlank(), onFavorite) }
             if (blocks != null) {
                 // Bez okładki: zdjęcia są w treści, w swoim miejscu. Okładka tylko, gdy treść nie ma zdjęć.
-                if (images.isEmpty()) pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls.schoolImage(article.coverImageUrl)?.let { cover ->
+                if (images.isEmpty()) SafeUrls.schoolImage(article.coverImageUrl)?.let { cover ->
                     item(key = "cover") { CoverImage(cover) }
                 }
                 itemsIndexed(blocks, key = { index, _ -> "b$index" }, contentType = { _, block -> block::class }) { index, block ->
@@ -92,7 +93,7 @@ internal fun AnnouncementArticleSheet(
             } else {
                 item(key = "fallback") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls.schoolImage(article.coverImageUrl)?.let { CoverImage(it) }
+                        SafeUrls.schoolImage(article.coverImageUrl)?.let { CoverImage(it) }
                         article.excerpt?.let {
                             SelectionContainer { Text(it, style = ArticleBlockViews.bodyStyle(), color = colors.onSurface) }
                         }

@@ -24,6 +24,11 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.key
+import pl.zse.bydgoszcz.elektron.presentation.schoolplans.LocalSchoolPlans
+import pl.zse.bydgoszcz.elektron.presentation.schoolplans.SchoolPlansLauncher
+import pl.zse.bydgoszcz.elektron.presentation.schoolplans.SchoolPlansScreen
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.pager.PagerDefaults
@@ -55,6 +60,29 @@ import pl.zse.bydgoszcz.elektron.domain.model.LessonLinks
 import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
 import java.time.LocalDate
 import kotlin.math.abs
+import pl.zse.bydgoszcz.elektron.domain.model.MoreMenu
+import pl.zse.bydgoszcz.elektron.presentation.announcements.AnnouncementsViewModel
+import pl.zse.bydgoszcz.elektron.presentation.common.DockState
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronNavigationRail
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalScreenVisible
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalTour
+import pl.zse.bydgoszcz.elektron.presentation.common.MAX_CONTENT_WIDTH
+import pl.zse.bydgoszcz.elektron.presentation.common.TourOverlay
+import pl.zse.bydgoszcz.elektron.presentation.common.TourState
+import pl.zse.bydgoszcz.elektron.presentation.common.bottomDestination
+import pl.zse.bydgoszcz.elektron.presentation.common.tourSteps
+import pl.zse.bydgoszcz.elektron.presentation.common.useNavigationRail
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
+import kotlinx.coroutines.NonCancellable
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.rememberUpdatedState
 
 /**
  * Główny układ aplikacji: sekcje jako strony poziomego pagera — przesunięcie palcem
@@ -78,8 +106,8 @@ fun ElektronNavHost(
     // Restore pager indices only after knowing whether the extra tab exists.
     // Otherwise a rotation on Odjazdy can restore the Ogłoszenia page instead.
     if (!transitSettings.ready) {
-        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-            androidx.compose.material3.CircularProgressIndicator()
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
         }
         return
     }
@@ -88,12 +116,12 @@ fun ElektronNavHost(
     val available: (String) -> Boolean = { it != ElektronRoutes.TRANSIT || navPrefs.visible }
     val slots = if (navPrefs.moreEnabled) navPrefs.navigationSlots else navPrefs.navigationOrder
     val moreContent = navPrefs.moreContent
-    val shownOnBar: (String) -> Boolean = { it == pl.zse.bydgoszcz.elektron.domain.model.MoreMenu.ROUTE || it == ElektronRoutes.SETTINGS || it !in navPrefs.hiddenTabs }
-    val bottomDestinations = pl.zse.bydgoszcz.elektron.domain.model.MoreMenu.pages(slots, moreContent, available)
-        .mapNotNull { pl.zse.bydgoszcz.elektron.presentation.common.bottomDestination(it) }
-    val barRoutes = pl.zse.bydgoszcz.elektron.domain.model.MoreMenu.bar(slots, moreContent, available).filter(shownOnBar)
+    val shownOnBar: (String) -> Boolean = { it == MoreMenu.ROUTE || it == ElektronRoutes.SETTINGS || it !in navPrefs.hiddenTabs }
+    val bottomDestinations = MoreMenu.pages(slots, moreContent, available)
+        .mapNotNull { bottomDestination(it) }
+    val barRoutes = MoreMenu.bar(slots, moreContent, available).filter(shownOnBar)
     val panelRoutes = moreContent.filter { available(it) && shownOnBar(it) }
-    val dock = remember { pl.zse.bydgoszcz.elektron.presentation.common.DockState(barRoutes, panelRoutes) }
+    val dock = remember { DockState(barRoutes, panelRoutes) }
     LaunchedEffect(barRoutes, panelRoutes) { dock.sync(barRoutes, panelRoutes) }
     // Strona startowa tylko przy pierwszym utworzeniu (stan pagera jest zapisywany, więc obrót
     // ekranu czy powrót z tła nie przeskakują z powrotem).
@@ -104,7 +132,7 @@ fun ElektronNavHost(
     val startPage = bottomDestinations.indexOfFirst { it.route == initialRoute }.coerceAtLeast(0)
     // Pager may still invoke callbacks from the previous composition while page count changes.
     // Count and keys must read the same current list, with safe access for retained pages.
-    val currentDestinations by androidx.compose.runtime.rememberUpdatedState(bottomDestinations)
+    val currentDestinations by rememberUpdatedState(bottomDestinations)
     val pagerState = rememberPagerState(initialPage = startPage) { currentDestinations.size }
     val previousDestinations = remember { mutableStateOf(bottomDestinations) }
     var reorderRoute by remember { mutableStateOf<String?>(null) }
@@ -124,7 +152,9 @@ fun ElektronNavHost(
     }
     var showGroups by rememberSaveable { mutableStateOf(false) }
     var showSubjects by rememberSaveable { mutableStateOf(false) }
-    val overlayOpen = showGroups || showSubjects
+    // Plany szkoły (warstwa jak "Twoje grupy"): SchoolPlansLauncher.LIST - lista, inaczej id planu do otwarcia.
+    var schoolPlans by rememberSaveable { mutableStateOf<String?>(null) }
+    val overlayOpen = showGroups || showSubjects || schoolPlans != null
 
     // Zmiana sekcji: do sąsiedniej - przesunięcie; do dalszej - krótkie przenikanie.
     // Dawniej do dalszej sekcji pager skakał najpierw na stronę obok celu i stamtąd się
@@ -138,7 +168,7 @@ fun ElektronNavHost(
                 pagerState.scrollToPage(index)
                 sectionAlpha.animateTo(1f, tween(160))
             } finally {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { sectionAlpha.snapTo(1f) }
+                withContext(NonCancellable) { sectionAlpha.snapTo(1f) }
             }
         } else {
             pagerState.animateScrollToPage(
@@ -150,7 +180,7 @@ fun ElektronNavHost(
     // Dzień startowy planu: liczony przy wyjściu z zakładki planu (w tle - po powrocie plan
     // już stoi na właściwym dniu) i przy wejściu do niej (mógł minąć koniec lekcji).
     val timetableViewModel: TimetableViewModel = hiltViewModel()
-    val announcementsViewModel: pl.zse.bydgoszcz.elektron.presentation.announcements.AnnouncementsViewModel = hiltViewModel()
+    val announcementsViewModel: AnnouncementsViewModel = hiltViewModel()
     LaunchedEffect(pagerState) {
         var last = previousDestinations.value.getOrNull(pagerState.settledPage)?.route
         snapshotFlow {
@@ -182,6 +212,7 @@ fun ElektronNavHost(
             if (route != null) {
                 showGroups = false
                 showSubjects = false
+                schoolPlans = null
                 val lesson = LessonLinks.parseDeepLink(link, AppClock.today())
                 if (lesson != null) openLesson(lesson) else goTo(route)
             }
@@ -193,7 +224,8 @@ fun ElektronNavHost(
     BackHandler(enabled = !overlayOpen && currentDestinations.getOrNull(pagerState.currentPage)?.route != ElektronRoutes.DASHBOARD) {
         goTo(ElektronRoutes.DASHBOARD)
     }
-    BackHandler(enabled = overlayOpen) { showGroups = false; showSubjects = false }
+    // Plany szkoły mają własne Wstecz (poprzedni plan, listy) - tu tylko "Twoje grupy" i "Przedmioty".
+    BackHandler(enabled = showGroups || showSubjects) { showGroups = false; showSubjects = false }
     // Otwarty panel "Więcej" zamyka się pierwszy.
     BackHandler(enabled = dock.open && !overlayOpen) { dock.open = false }
     val currentRoute = bottomDestinations.getOrNull(pagerState.targetPage)?.route
@@ -208,15 +240,15 @@ fun ElektronNavHost(
     }
 
     // Przewodnik po prawdziwej aplikacji: kroki zależą od pasku i Przejazdów, przechodzi po zakładkach sam.
-    val tour = remember { pl.zse.bydgoszcz.elektron.presentation.common.TourState() }
-    val latestTourFinished by androidx.compose.runtime.rememberUpdatedState(onTourFinished)
+    val tour = remember { TourState() }
+    val latestTourFinished by rememberUpdatedState(onTourFinished)
     tour.stepsProvider = {
-        pl.zse.bydgoszcz.elektron.presentation.common.tourSteps(
-            moreEnabled = navPrefs.moreEnabled && pl.zse.bydgoszcz.elektron.domain.model.MoreMenu.ROUTE in barRoutes && panelRoutes.isNotEmpty(),
+        tourSteps(
+            moreEnabled = navPrefs.moreEnabled && MoreMenu.ROUTE in barRoutes && panelRoutes.isNotEmpty(),
             transitVisible = navPrefs.visible, onBar = { it in barRoutes })
     }
     // Krok przewodnika przetrwa obrót ekranu (-1 - przewodnik nie trwa).
-    var savedTourStep by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(-1) }
+    var savedTourStep by rememberSaveable { mutableIntStateOf(-1) }
     // Przewodnik przewija zakładki (bez przenikania dalszych - pod przyciemnieniem wyglądało jak mignięcie).
     val slideTo: (String) -> Unit = { route ->
         val index = bottomDestinations.indexOfFirst { it.route == route }
@@ -228,33 +260,40 @@ fun ElektronNavHost(
     LaunchedEffect(autoTour) {
         if (tour.active) return@LaunchedEffect
         if (savedTourStep >= 0) tour.start(savedTourStep)
-        else if (autoTour) { kotlinx.coroutines.delay(600); tour.start() }
+        else if (autoTour) { delay(600); tour.start() }
     }
     LaunchedEffect(tour.active, tour.index) {
         savedTourStep = if (tour.active) tour.index else -1
         val step = tour.step ?: return@LaunchedEffect
-        showGroups = false; showSubjects = false
+        showGroups = false; showSubjects = false; schoolPlans = null
         dock.open = step.openMore
         step.route?.let(slideTo)
     }
 
     val navigationError by transitViewModel.navigationError.collectAsStateWithLifecycle()
-    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(navigationError) {
         navigationError?.let { snackbar.showSnackbar(it); transitViewModel.navigationError.value = null }
     }
-    androidx.compose.runtime.CompositionLocalProvider(pl.zse.bydgoszcz.elektron.presentation.common.LocalTour provides tour) {
+    CompositionLocalProvider(LocalTour provides tour,
+        LocalSchoolPlans provides SchoolPlansLauncher(schoolPlans != null) { schoolPlans = it }) {
     Box(Modifier.fillMaxSize()) {
         // Szerokie okno (poziomo, tablet): pasek boczny zamiast dolnego, treść wyśrodkowana z ograniczoną szerokością.
-        val rail = pl.zse.bydgoszcz.elektron.presentation.common.useNavigationRail()
+        val rail = useNavigationRail()
+        // Plany szkoły w pełni na ekranie (po animacji wejścia): treść pod nimi nie jest rysowana - klatki przewijania
+        // planów nie przerysowują zasłoniętych zakładek.
+        val plansVisible = remember { MutableTransitionState(false) }
+        plansVisible.targetState = schoolPlans != null
+        val behindCovered = plansVisible.isIdle && plansVisible.currentState
         Scaffold(
-            snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
+            modifier = Modifier.drawWithContent { if (!behindCovered) drawContent() },
+            snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 if (!rail) ElektronBottomBar(currentRoute, goTo, dock, commitLayout)
             }
         ) { padding ->
-          androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
-          if (rail) pl.zse.bydgoszcz.elektron.presentation.common.ElektronNavigationRail(
+          Row(Modifier.fillMaxSize()) {
+          if (rail) ElektronNavigationRail(
               bottomDestinations.filter { shownOnBar(it.route) }, currentRoute, goTo)
           Box(Modifier.weight(1f).fillMaxHeight().padding(padding).consumeWindowInsets(padding)) {
             HorizontalPager(
@@ -272,13 +311,13 @@ fun ElektronNavHost(
                 // (pasek nawigacji) liczyłoby się podwójnie.
                 modifier = Modifier.fillMaxSize().graphicsLayer { alpha = sectionAlpha.value }
             ) { page ->
-                androidx.compose.runtime.CompositionLocalProvider(
-                    pl.zse.bydgoszcz.elektron.presentation.common.LocalScreenVisible provides
+                CompositionLocalProvider(
+                    LocalScreenVisible provides
                         (pagerState.settledPage == page && !overlayOpen)
                 ) {
                 // Na szerokim ekranie treść nie rozciąga się na całą szerokość (karty po 2400 px były nieczytelne).
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Box(Modifier.widthIn(max = pl.zse.bydgoszcz.elektron.presentation.common.MAX_CONTENT_WIDTH).fillMaxSize()) {
+                Box(Modifier.widthIn(max = MAX_CONTENT_WIDTH).fillMaxSize()) {
                 when (currentDestinations.getOrNull(page)?.route) {
                     ElektronRoutes.DASHBOARD -> DashboardScreen(
                         onOpenTimetable = { day -> day?.let(timetableViewModel::openDay); goTo(ElektronRoutes.TIMETABLE) },
@@ -341,7 +380,25 @@ fun ElektronNavHost(
                 SubjectsScreen(onClose = { showSubjects = false })
             }
         }
-        pl.zse.bydgoszcz.elektron.presentation.common.TourOverlay(tour)
+
+        // Ostatni cel zostaje na czas animacji zamykania (stan jest już null).
+        var shownPlans by remember { mutableStateOf<String?>(null) }
+        if (schoolPlans != null) shownPlans = schoolPlans
+        AnimatedVisibility(
+            visibleState = plansVisible,
+            enter = slideInHorizontally(tween(280)) { it } + fadeIn(tween(200)),
+            exit = slideOutHorizontally(tween(240)) { it } + fadeOut(tween(200))
+        ) {
+            // Jak wyżej - warstwa przechwytuje dotyk.
+            Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitPointerEventScope { while (true) awaitPointerEvent() }
+            }) {
+                key(shownPlans) {
+                    SchoolPlansScreen(initialId = shownPlans?.takeIf { it != SchoolPlansLauncher.LIST }) { schoolPlans = null }
+                }
+            }
+        }
+        TourOverlay(tour)
     }
     }
 }

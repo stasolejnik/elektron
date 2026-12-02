@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import pl.zse.bydgoszcz.elektron.domain.repository.ThemeMode
@@ -33,7 +34,7 @@ class SettingsWriteFailureTest {
             { repo.setSelectedClassId("o3") },
             { repo.setGroupSelection("o3", "ang", "1/2") }
         )) {
-            try { write(); org.junit.Assert.fail("Expected IOException") }
+            try { write(); Assert.fail("Expected IOException") }
             catch (_: IOException) { }
         }
         assertEquals(3, store.attempts)
@@ -42,11 +43,11 @@ class SettingsWriteFailureTest {
     @Test fun groupChoicesFailAsOneWriteAndReportFailure() = runBlocking {
         val store = FullDiskStore()
         val repo = SettingsRepositoryImpl(store)
-        try { repo.saveGroupChoices("o3", mapOf("ang" to "1/2", "wf" to "2/2")); org.junit.Assert.fail("Expected failure") }
+        try { repo.saveGroupChoices("o3", mapOf("ang" to "1/2", "wf" to "2/2")); Assert.fail("Expected failure") }
         catch (_: IOException) { }
         assertEquals(1, store.attempts)
         assertEquals(emptyMap<String, String>(), repo.groupSelections("o3").first())
-        org.junit.Assert.assertNull(repo.groupsConfiguredFor.first())
+        Assert.assertNull(repo.groupsConfiguredFor.first())
     }
 
 }

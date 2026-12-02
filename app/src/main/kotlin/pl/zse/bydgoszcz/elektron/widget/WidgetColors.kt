@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.glance.unit.ColorProvider
 import pl.zse.bydgoszcz.elektron.domain.repository.ThemeMode
 import androidx.glance.color.ColorProvider as DayNightColorProvider
+import pl.zse.bydgoszcz.elektron.domain.model.BaseLooks
+import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColors
 
 /**
  * Kolory widżetu wyliczone z ustawień aplikacji:
@@ -68,11 +71,11 @@ object WidgetPalettes {
         dynamic: Boolean,
         opacity: Int = 100,
         accent: AccentSetting = AccentSetting(),
-        look: pl.zse.bydgoszcz.elektron.domain.model.LookSetting = pl.zse.bydgoszcz.elektron.domain.model.LookSetting()
+        look: LookSetting = LookSetting()
     ): WidgetPalette {
         // Główny wygląd aplikacji: tło widżetu jak karty, drugorzędny tekst jak w aplikacji.
-        val dayLook = pl.zse.bydgoszcz.elektron.domain.model.BaseLooks.light(look)
-        val nightLook = pl.zse.bydgoszcz.elektron.domain.model.BaseLooks.dark(look)
+        val dayLook = BaseLooks.light(look)
+        val nightLook = BaseLooks.dark(look)
         val dayAccent = Accents.light(accent)
         val nightAccent = Accents.dark(accent)
         val bgAlpha = opacity.coerceIn(0, 100) / 100f
@@ -102,8 +105,8 @@ object WidgetPalettes {
             ThemeMode.SYSTEM -> DayNightColorProvider(day = day, night = night)
         }
         // Kolor zastępstw z Ustawień -> Wygląd; null przy "Domyślny" (jak dotąd: paleta albo tapeta).
-        val subDay = pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColors.light(accent.substitution, accent.substitutionCustom)
-        val subNight = pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColors.dark(accent.substitution, accent.substitutionCustom)
+        val subDay = SubstitutionColors.light(accent.substitution, accent.substitutionCustom)
+        val subNight = SubstitutionColors.dark(accent.substitution, accent.substitutionCustom)
 
         return WidgetPalette(
             background = role(dayLook.card, nightLook.card, bgAlpha) { it.surface },

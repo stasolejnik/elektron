@@ -22,6 +22,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * Informacja szkoły ze strony zastępstw (np. o oddawaniu krwi). Zawsze w całości, z obrazkami - bez zwijania.
@@ -30,10 +34,10 @@ import androidx.compose.ui.unit.dp
  * dotknięcie otwiera obrazek w pełnym rozmiarze.
  */
 @Composable
-fun SchoolNoticeCard(notice: pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice,
+fun SchoolNoticeCard(notice: SchoolNotice,
     modifier: Modifier = Modifier, compact: Boolean = false, title: String = "Informacja szkoły") {
     val text = notice.displayText
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val onColor = MaterialTheme.colorScheme.onSecondaryContainer
     ElektronCard(modifier = modifier, containerColor = MaterialTheme.colorScheme.secondaryContainer) {
         // Ikona w wierszu tytułu, treść na całą szerokość karty (dawniej wcięta pod ikoną i większa).
@@ -55,9 +59,9 @@ fun SchoolNoticeCard(notice: pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
                 coil.compose.AsyncImage(
                     model = url,
                     contentDescription = "Obrazek z informacji szkoły. Otwórz w pełnym rozmiarze",
-                    contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+                    contentScale = ContentScale.FillWidth,
                     modifier = Modifier.padding(top = 8.dp).fillMaxWidth()
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable { SafeUrls.open(context, url) }
                 )
             }

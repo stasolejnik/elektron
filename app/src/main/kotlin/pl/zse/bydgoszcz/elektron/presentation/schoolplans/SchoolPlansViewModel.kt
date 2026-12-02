@@ -30,6 +30,10 @@ import java.time.LocalTime
 import java.text.Collator
 import java.util.Locale
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.model.Substitution
+import android.os.SystemClock
+import android.util.Log
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Plany nauczycieli i sal oraz wolne sale. Listy nauczycieli i sal pochodzą z listy planów zapisanej przy
@@ -75,13 +79,13 @@ class SchoolPlansViewModel @Inject constructor(
         scheduleJob?.cancel()
         scheduleJob = viewModelScope.launch {
             val state = runCatchingCancellable { schedules.get(id, force) }
-                .fold({ ScheduleState.Ready(it) }, { previous?.copy(refreshing = false) ?: ScheduleState.Failed(SyncErrors.userMessage(it)) })
+                .fold({ ScheduleState.Ready(it) }, { previous?.copy(refreshing = false) ?: ScheduleState.Failed(errorMessage(it)) })
             if (_schedule.value?.first == id) _schedule.value = id to state
         }
     }
 
     /** Zastępstwa wszystkich klas z dnia [date] - do planu nauczyciela / sali. */
-    fun substitutions(date: LocalDate): kotlinx.coroutines.flow.Flow<List<pl.zse.bydgoszcz.elektron.domain.model.Substitution>> =
+    fun substitutions(date: LocalDate): Flow<List<Substitution>> =
         substitutions.observeForDay(date)
 
     fun close() {
@@ -102,7 +106,11 @@ class SchoolPlansViewModel @Inject constructor(
         val fetchedAt: Long? = null,
         val offline: Boolean = false,
         val error: String? = null,
-        val dayOff: String? = null
+        val dayOff: String? = null,
+        /** Część stron sal ma nowy układ - wynik z zapisanych planów albo niepełny. */
+        val pageChanged: Boolean = false,
+        /** Wynik z zapisanych planów, a w tle trwa sprawdzanie, czy plany sal się zmieniły. */
+        val refreshing: Boolean = false
     )
 
     private val _free = MutableStateFlow(FreeState())
@@ -115,7 +123,9 @@ class SchoolPlansViewModel @Inject constructor(
         if (freeJob?.isActive == true) return
         // Powrót do zakładki: plany sal już wczytane (świeże) - bez ponownego ładowania i migającego postępu.
         val loaded = batch
-        if (!force && loaded != null && loaded.schedules.isNotEmpty() &&
+        // Lista dni z dzisiejszej daty - aplikacja otwarta przez północ nie zostaje przy wczorajszym "Dziś".
+        val daysCurrent = _free.value.days.firstOrNull() == nextSchoolDays(AppClock.today()).first()
+        if (!force && loaded != null && loaded.schedules.isNotEmpty() && daysCurrent &&
             System.currentTimeMillis() - (loaded.oldest ?: 0L) < SchoolSchedulesRepository.MAX_AGE_MS && _free.value.date in _free.value.days) {
             viewModelScope.launch { recompute() }
             return
@@ -125,6 +135,7 @@ class SchoolPlansViewModel @Inject constructor(
             _free.value = _free.value.copy(days = days, date = days.first())
         }
         freeJob = viewModelScope.launch {
+            val started = SystemClock.elapsedRealtime()
             roomList = runCatchingCancellable { timetable.observeRooms().first() }.getOrDefault(emptyList())
                 .filter { ID.matches(it.id) }
             val ids = roomList.map { it.id }
@@ -132,30 +143,49 @@ class SchoolPlansViewModel @Inject constructor(
                 _free.value = _free.value.copy(error = "Brak listy sal. Odśwież plan lekcji i spróbuj ponownie.")
                 return@launch
             }
-            _free.value = _free.value.copy(progress = 0 to ids.size, error = null)
+            // Zapisane plany sal (choćby sprzed tygodnia) - wynik od razu, a odświeżenie idzie w tle bez paska postępu.
+            // Plany sal zmieniają się kilka razy w roku, a pełne pobranie 72 stron trwało ok. 5 s przy każdym otwarciu.
+            val cached = if (force) null else runCatchingCancellable { schedules.cachedAll(ids) }.getOrNull()
+                ?.takeIf { it.schedules.size * 10 >= ids.size * 9 }
+            if (cached != null) {
+                show(cached, refreshing = true)
+                Log.i(TAG, "Wolne sale z zapisanych planów po ${SystemClock.elapsedRealtime() - started} ms")
+            } else _free.value = _free.value.copy(progress = 0 to ids.size, error = null)
             val loaded = runCatchingCancellable {
-                schedules.getAll(ids, force) { done, total -> _free.value = _free.value.copy(progress = done to total) }
+                schedules.getAll(ids, force) { done, total -> if (cached == null) _free.value = _free.value.copy(progress = done to total) }
             }.getOrElse { e ->
-                _free.value = _free.value.copy(progress = null, error = SyncErrors.userMessage(e))
+                _free.value = if (cached != null) _free.value.copy(refreshing = false)
+                    else _free.value.copy(progress = null, error = SyncErrors.userMessage(e))
                 return@launch
             }
-            batch = loaded
             if (loaded.schedules.isEmpty()) {
-                _free.value = _free.value.copy(progress = null, error = "Nie udało się pobrać planów sal. Sprawdź połączenie z internetem.")
+                _free.value = if (cached != null) _free.value.copy(refreshing = false, offline = true)
+                    else _free.value.copy(progress = null, error = if (loaded.pageChanged) PAGE_CHANGED
+                        else "Nie udało się pobrać planów sal. Sprawdź połączenie z internetem.")
                 return@launch
             }
-            val bells = loaded.schedules.values.flatMap { it.schedule.bells.entries }
-                .groupBy({ it.key }, { it.value }).mapValues { (_, v) -> v.first() }.toSortedMap()
-            var state = _free.value
-            // Dziś po ostatniej lekcji - od razu następny dzień nauki.
-            val lastEnd = bells.values.maxOfOrNull { it.second }
-            if (state.number == null && state.date == AppClock.today() && lastEnd != null && AppClock.time() >= lastEnd)
-                state.days.getOrNull(1)?.let { state = state.copy(date = it) }
-            val number = state.number?.takeIf { it in bells } ?: defaultNumber(state.date ?: AppClock.today(), bells)
-            _free.value = state.copy(progress = null, bells = bells, number = number,
-                fetchedAt = loaded.oldest, offline = loaded.offline)
-            recompute()
+            show(loaded)
+            Log.i(TAG, "Wolne sale: plany sal sprawdzone po ${SystemClock.elapsedRealtime() - started} ms")
         }
+    }
+
+    /**
+     * Wynik z zestawu planów sal: godziny lekcji, domyślny dzień i lekcja, wolne sale. [refreshing] - wynik z zapisanych
+     * planów, a sprawdzanie trwa (w tym samym stanie, żeby stopka nie mignęła "Plany pobrane").
+     */
+    private suspend fun show(loaded: SchoolSchedulesRepository.Batch, refreshing: Boolean = false) {
+        batch = loaded
+        val bells = loaded.schedules.values.flatMap { it.schedule.bells.entries }
+            .groupBy({ it.key }, { it.value }).mapValues { (_, v) -> v.first() }.toSortedMap()
+        var state = _free.value
+        // Dziś po ostatniej lekcji - od razu następny dzień nauki.
+        val lastEnd = bells.values.maxOfOrNull { it.second }
+        if (state.number == null && state.date == AppClock.today() && lastEnd != null && AppClock.time() >= lastEnd)
+            state.days.getOrNull(1)?.let { state = state.copy(date = it) }
+        val number = state.number?.takeIf { it in bells } ?: defaultNumber(state.date ?: AppClock.today(), bells)
+        _free.value = state.copy(progress = null, bells = bells, number = number, refreshing = refreshing,
+            fetchedAt = loaded.oldest, offline = loaded.offline, pageChanged = loaded.pageChanged)
+        recompute()
     }
 
     fun selectDay(date: LocalDate) {
@@ -183,6 +213,14 @@ class SchoolPlansViewModel @Inject constructor(
     }
 
     companion object {
+        private const val TAG = "SchoolPlans"
+
+        /** Strony planów nauczycieli i sal w nowym układzie (parser ich nie zna). */
+        const val PAGE_CHANGED = "Strona szkoły z planami nauczycieli i sal zmieniła wygląd. Poprawka pojawi się w aktualizacji aplikacji."
+
+        internal fun errorMessage(e: Throwable): String =
+            if (e is pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException) PAGE_CHANGED else SyncErrors.userMessage(e)
+
         private val ID = Regex("^[ns]\\d{1,4}$")
         private val URL_ID = Regex("([ns]\\d{1,4})\\.html")
 

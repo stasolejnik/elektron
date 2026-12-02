@@ -18,13 +18,14 @@ import pl.zse.bydgoszcz.elektron.domain.model.SchoolClass
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import pl.zse.bydgoszcz.elektron.domain.usecase.ClassSelection
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 
 @HiltViewModel
 class SetupViewModel @Inject constructor(
     timetableRepo: TimetableRepository,
     private val classSelection: ClassSelection,
     private val coordinator: SyncCoordinator,
-    settings: pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
+    settings: SettingsRepository
 ) : ViewModel() {
 
     /** Nazwa klasy sprzed zmiany listy klas na stronie szkoły (nowy rok szkolny); null - pierwszy wybór. */

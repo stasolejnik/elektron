@@ -22,6 +22,10 @@ import pl.zse.bydgoszcz.elektron.presentation.common.*
 import pl.zse.bydgoszcz.elektron.presentation.transit.TransitViewModel
 import pl.zse.bydgoszcz.elektron.presentation.transit.JourneyCard
 import pl.zse.bydgoszcz.elektron.presentation.transit.formatTransitTime
+import pl.zse.bydgoszcz.elektron.presentation.transit.TransitScreen
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /**
  * Karta Przejazdów na stronie głównej: rano najbliższy dojazd do szkoły, po lekcjach najbliższy
@@ -34,11 +38,11 @@ internal fun DashboardDeparture(viewModel: TransitViewModel, direction: TransitD
     val commute by viewModel.commute.collectAsStateWithLifecycle()
     if (direction == null || !settings.ready || settings.failed || !settings.preferences.showOnDashboard) return
     if (commute.direction != direction) return
-    var showDetails by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showDetails by rememberSaveable { mutableStateOf(false) }
     val openDetails: () -> Unit = { if (settings.preferences.visible) onOpen() else showDetails = true }
-    if (showDetails) androidx.compose.ui.window.Dialog(onDismissRequest = { showDetails = false },
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        pl.zse.bydgoszcz.elektron.presentation.transit.TransitScreen(viewModel, onClose = { showDetails = false })
+    if (showDetails) Dialog(onDismissRequest = { showDetails = false },
+        properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        TransitScreen(viewModel, onClose = { showDetails = false })
     }
     val toSchool = direction == TransitDirection.TO_SCHOOL
     SectionTitle(if (toSchool) "Dojazd do szkoły" else "Powrót ze szkoły", Modifier.padding(bottom = 10.dp), Icons.Filled.DirectionsTransit)

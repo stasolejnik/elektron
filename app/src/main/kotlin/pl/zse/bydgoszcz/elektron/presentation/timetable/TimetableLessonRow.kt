@@ -1,0 +1,219 @@
+package pl.zse.bydgoszcz.elektron.presentation.timetable
+
+import pl.zse.bydgoszcz.elektron.domain.model.Rooms
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.combinedClickable
+import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
+import pl.zse.bydgoszcz.elektron.domain.model.LessonClock
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.BorderStroke
+import pl.zse.bydgoszcz.elektron.domain.model.JointGroups
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import pl.zse.bydgoszcz.elektron.domain.model.LessonGroups
+import androidx.compose.foundation.layout.widthIn
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import pl.zse.bydgoszcz.elektron.domain.model.Lesson
+import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
+import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.platform.LocalDensity
+
+/** Mała plakietka grupy przy nazwie przedmiotu, np. "Grupa 2". */
+@Composable
+private fun GroupBadge(text: String) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.padding(start = 6.dp)
+    ) {
+        Text(text, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+    }
+}
+
+private val INITIAL_SPACE = Regex("^(\\p{Lu}\\.) ")
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modifier, userNote: LessonNote? = null, onLongClick: (() -> Unit)? = null, onClick: (() -> Unit)? = null) {
+    val sub = lesson.substitution
+    val bg = if (sub != null) MaterialTheme.colorScheme.tertiaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerHighest
+    val fg = if (sub != null) MaterialTheme.colorScheme.onTertiaryContainer
+        else MaterialTheme.colorScheme.onSurface
+    val originalSubject = lesson.groups.firstOrNull()?.subject
+    val personal = LocalPersonalization.current
+    val look = personal.look
+    // Kolor przedmiotu (Ustawienia -> Przedmioty): pasek przy lewej krawędzi karty i numer lekcji.
+    val subjectColor = if (sub == null) personal.subjectColor(originalSubject) else null
+
+    // Trwająca lekcja (tylko dzisiejsze karty mają zegar): obramowanie, "zostało X min"
+    // i pasek postępu - jak na stronie głównej i w widżecie.
+    val now = if (lesson.date == AppClock.today()) rememberNow().value.toLocalTime() else null
+    val ongoing = now != null && LessonClock.isOngoing(lesson, now)
+    val accent = MaterialTheme.colorScheme.primary
+    // Wyróżnienia (obramowanie, pasek postępu, "zostało", plakietki, notatka) w kolorze karty:
+    // na pomarańczowej karcie zastępstwa akcent aplikacji (np. turkus) gryzł się z tłem.
+    val emphasis = if (sub != null) fg else accent
+    // Trwającą lekcję widać po obramowaniu, pasku i "zostało X min" - bez powtórzonego "Trwa teraz".
+    val shownBadge = badge?.takeUnless { ongoing }
+    // Duża czcionka systemowa (od 150%): godziny pod przedmiotem zamiast w kolumnie po prawej, a przedmiot oraz sala
+    // i nauczyciel do 2 linii na całą szerokość karty. Kolumna godzin zabierała wtedy ok. 40% szerokości i z nauczyciela
+    // zostawało "M. K…".
+    val large = LocalDensity.current.fontScale >= 1.5f
+    val lines = if (large) 2 else 1
+    val timeColor = if (sub != null) fg.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+    @Composable fun Times(alignment: Alignment.Horizontal, modifier: Modifier = Modifier) = Column(modifier, horizontalAlignment = alignment) {
+        // Obie godziny w jednej linii, np. "08:00–08:45".
+        Text("${lesson.timeFrom}–${lesson.timeTo}",
+            style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false,
+            color = timeColor)
+        val left = if (ongoing) now?.let { LessonClock.minutesCeil(it, lesson.timeTo) } else null
+        if (left != null) {
+            Text("zostało $left min",
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, softWrap = false,
+                color = emphasis, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
+
+    Card(modifier = modifier.fillMaxWidth().padding(vertical = 1.dp)
+            .then(if (onClick != null) Modifier.clip(MaterialTheme.shapes.large).combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Dodaj lub edytuj notatkę") else Modifier)
+            .semantics(mergeDescendants = true) {},
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = bg),
+        border = if (ongoing) BorderStroke(2.dp, emphasis) else null) {
+      Column {
+        Row(
+            Modifier
+                .drawBehind {
+                    subjectColor?.let { drawRect(it, size = Size(5.dp.toPx(), size.height)) }
+                }
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("${lesson.number}",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (sub != null) fg else subjectColor ?: MaterialTheme.colorScheme.primary,
+                modifier = Modifier.widthIn(min = 28.dp),
+                textAlign = TextAlign.Center)
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                if (sub != null) {
+                    // Zastępstwo w widoku dnia: najpierw lekcja na zastępstwie ("edukacja zdrowotna") albo informacja
+                    // szkoły ("Zajęcia w auli"), pod nią nauczyciel; bez nich - nauczyciel, który zastępuje, i sala.
+                    Text(SubstitutionDisplay.headline(sub, infoFirst = true), style = MaterialTheme.typography.titleMedium, color = fg,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    SubstitutionDisplay.place(sub, infoFirst = true)?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = fg)
+                    }
+                    val forLine = buildString {
+                        append("Za: ")
+                        personal.subjectName(originalSubject)?.let { append("$it · ") }
+                        append(TeacherNames.display(sub.originalTeacher))
+                    }
+                    Text(forLine, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.8f))
+                    // Uwagi ze strony zastępstw ("za ostatnią lekcję", "historia").
+                    SubstitutionDisplay.notes(sub)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = fg,
+                            fontWeight = FontWeight.Medium)
+                    }
+                    if (sub.fromNotes) Text(SubstitutionDisplay.FROM_NOTES_LABEL, style = MaterialTheme.typography.bodySmall,
+                        color = fg.copy(alpha = 0.8f))
+                } else {
+                    // Każda grupa: pogrubiona nazwa przedmiotu (bez sufiksu grupy z Optivum)
+                    // + plakietka grupy, pod spodem sala i nauczyciel szarą czcionką.
+                    lesson.groups.forEachIndexed { i, g ->
+                        if (i > 0) Spacer(Modifier.height(3.dp))
+                        val parsed = LessonGroups.parse(g.subject)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(personal.subjectName(g.subject) ?: "Lekcja",
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = lines, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false))
+                            parsed?.label?.let { GroupBadge(LessonGroups.displayLabel(it)) }
+                        }
+                        // Zajęcia łączone ("wf-j2 #1AF") nie mają na stronie nauczyciela -
+                        // zamiast niego "łączona z 1A".
+                        val teacherOrJoint = (g.teacherFullName ?: g.teacherCode)
+                            ?: JointGroups.describe(g.classRef, lesson.className)
+                        val meta = listOfNotNull(
+                            g.room?.takeIf { look.showRoom }?.let { Rooms.label(it) },
+                            // Inicjał przyklejony do nazwiska: "J. Siepniewska-Stańczyk" nie łamie się po "J.".
+                            teacherOrJoint?.takeIf { look.showTeacher }?.replace(INITIAL_SPACE, "$1\u00A0")
+                        ).joinToString(" · ")
+                        if (meta.isNotBlank()) {
+                            Text(meta, style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = lines, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    // "Nauczyciel nieobecny" ze strony planu - jak informacje o zastępstwach, nie jak błąd.
+                    lesson.note?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Medium)
+                    }
+                }
+                // Skrócone lekcje / zawieszone zajęcia z informacji szkoły: krótki dopisek, wyjaśnienie w nagłówku dnia.
+                lesson.shortened?.let(ShortenedLessons::rowLabel)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
+                        color = if (sub != null) fg.copy(alpha = 0.8f) else MaterialTheme.colorScheme.tertiary)
+                }
+                userNote?.let {
+                    Text("Notatka: ${it.text}", style = MaterialTheme.typography.bodySmall,
+                        color = emphasis, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                shownBadge?.let {
+                    Text(it,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = emphasis,
+                        modifier = Modifier.padding(top = 2.dp))
+                }
+                if (large) Times(Alignment.Start, Modifier.padding(top = 2.dp))
+            }
+            // Szerokość według treści (min. 52 dp). Dawniej sztywne 52 dp: przy większej czcionce
+            // systemowej godziny były ucinane ("09:5…").
+            if (!large) Times(Alignment.End, Modifier.widthIn(min = 52.dp).padding(start = 8.dp))
+        }
+        if (ongoing) {
+            LinearProgressIndicator(
+                progress = { LessonClock.progress(lesson.timeFrom, lesson.timeTo, now) },
+                modifier = Modifier.fillMaxWidth().height(4.dp),
+                color = emphasis,
+                trackColor = emphasis.copy(alpha = 0.15f),
+                drawStopIndicator = {},
+                gapSize = 0.dp
+            )
+        }
+      }
+    }
+}

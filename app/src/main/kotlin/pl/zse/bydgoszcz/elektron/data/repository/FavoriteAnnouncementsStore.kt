@@ -2,6 +2,7 @@ package pl.zse.bydgoszcz.elektron.data.repository
 
 import android.content.Context
 import android.util.AtomicFile
+import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,7 +26,7 @@ class FavoriteAnnouncementsStore internal constructor(private val file: File?) {
         // Uszkodzony plik nie może na stałe blokować ogłoszeń (synchronizacja, push, artykuł czytają go na początku):
         // zostaje odłożony obok (do ręcznego odzyskania), a ulubione odtwarzają się z bazy.
         val array = try { JSONArray(text) } catch (error: org.json.JSONException) {
-            android.util.Log.w("FavoriteAnnouncements", "Uszkodzony plik ulubionych - odkładam go i odtwarzam z bazy", error)
+            Log.w("FavoriteAnnouncements", "Uszkodzony plik ulubionych - odkładam go i odtwarzam z bazy", error)
             runCatching { file.renameTo(File(file.path + ".corrupt")); File(file.path + ".bak").delete() }
             return@withContext null
         }

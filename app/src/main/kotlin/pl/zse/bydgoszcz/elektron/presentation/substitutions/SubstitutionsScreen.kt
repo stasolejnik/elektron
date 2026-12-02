@@ -55,6 +55,20 @@ import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronCard
 import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
+import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
+import pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException
+import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalScreenVisible
+import pl.zse.bydgoszcz.elektron.presentation.common.SchoolNoticeCard
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import java.time.LocalDateTime
+import java.time.ZoneId
+import androidx.compose.runtime.remember
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,8 +77,8 @@ fun SubstitutionsScreen(
     onOpenLesson: (LessonTarget) -> Unit = {},
     viewModel: SubstitutionsViewModel = hiltViewModel()
 ) {
-    val visible = pl.zse.bydgoszcz.elektron.presentation.common.LocalScreenVisible.current
-    androidx.compose.runtime.DisposableEffect(viewModel, visible) {
+    val visible = LocalScreenVisible.current
+    DisposableEffect(viewModel, visible) {
         viewModel.setVisible(visible)
         onDispose { viewModel.setVisible(false) }
     }
@@ -73,8 +87,8 @@ fun SubstitutionsScreen(
     val lastSuccess by viewModel.lastSuccess.collectAsStateWithLifecycle()
     val wasLoaded by viewModel.wasLoaded.collectAsStateWithLifecycle()
     val refreshMessage by viewModel.refreshMessage.collectAsStateWithLifecycle()
-    val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
-    androidx.compose.runtime.LaunchedEffect(refreshMessage) {
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(refreshMessage) {
         refreshMessage?.let { snackbar.showSnackbar(it); viewModel.refreshMessage.value = null }
     }
     val groups by viewModel.days.collectAsStateWithLifecycle()
@@ -100,7 +114,7 @@ fun SubstitutionsScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = { LargeTitleBar(title = "Zastępstwa", scrollBehavior = scrollBehavior, actions = {
             IconButton(onClick = { share(visibleItems) }, enabled = visibleItems.isNotEmpty(), colors = IconButtonDefaults.iconButtonColors(
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
@@ -122,16 +136,16 @@ fun SubstitutionsScreen(
             ) {
                 lastError?.let { error -> item(key = "sync_error") {
                     // Niepełne dane szkoły - ostrzeżenie (lista jest aktualna, brakuje nietypowych wpisów).
-                    val warning = pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException.isWarning(error)
+                    val warning = IncompleteSchoolDataException.isWarning(error)
                     Text(error + if (wasLoaded && !warning) " Wyświetlam zapisane dane." else "",
                         color = if (warning) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                        style = if (warning) MaterialTheme.typography.bodyMedium else androidx.compose.material3.LocalTextStyle.current,
+                        style = if (warning) MaterialTheme.typography.bodyMedium else LocalTextStyle.current,
                         modifier = Modifier.padding(top = 12.dp))
                 } }
                 lastSuccess?.let { at -> item(key = "freshness") {
                     // Jak "Sprawdzono 12:50" w Przejazdach (dawniej "Zastępstwa sprawdzono: 3.11, 12:49" w zakładce Zastępstwa).
-                    Text("Sprawdzono " + pl.zse.bydgoszcz.elektron.domain.model.DateTexts.past(
-                        java.time.LocalDateTime.ofInstant(at, java.time.ZoneId.systemDefault()), pl.zse.bydgoszcz.elektron.domain.util.AppClock.today()),
+                    Text("Sprawdzono " + DateTexts.past(
+                        LocalDateTime.ofInstant(at, ZoneId.systemDefault()), AppClock.today()),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } }
                 if (groups.isEmpty() && isLoading && !isRefreshing) {
@@ -184,7 +198,7 @@ fun SubstitutionsScreen(
                     }
                     group.notice?.takeIf { it.hasContent }?.let { notice ->
                         item(key = "notice_${group.date}") {
-                            pl.zse.bydgoszcz.elektron.presentation.common.SchoolNoticeCard(notice)
+                            SchoolNoticeCard(notice)
                         }
                     }
                     if (group.items.isEmpty()) item(key = "none_${group.date}") {
@@ -278,7 +292,7 @@ private fun SubstitutionRow(
                 val forLine = buildString {
                     append("Za: ")
                     LocalPersonalization.current.subjectName(s.originalSubject)?.let { append("$it · ") }
-                    append(pl.zse.bydgoszcz.elektron.domain.model.TeacherNames.display(s.originalTeacher))
+                    append(TeacherNames.display(s.originalTeacher))
                     s.groupNumber?.let { append(" · grupa $it") }
                 }
                 Text(forLine, style = MaterialTheme.typography.bodySmall,

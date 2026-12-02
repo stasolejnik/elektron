@@ -1,7 +1,9 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.AtomicFile
+import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -27,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.delay
 
 /**
  * Plany nauczycieli i sal ze strony planu szkoły, pobierane na żądanie (podgląd i wolne sale).
@@ -41,7 +44,11 @@ class SchoolSchedulesRepository @Inject constructor(
     private val client: OkHttpClient
 ) {
     /** Plan z chwilą pobrania strony; [offline] - zapisany starszy plan, bo pobranie się nie udało. */
-    data class Loaded(val schedule: SchoolSchedule, val fetchedAt: Long, val offline: Boolean)
+    data class Loaded(
+        val schedule: SchoolSchedule, val fetchedAt: Long, val offline: Boolean,
+        /** Zapisany plan, bo nowa strona ma układ, którego parser nie zna ([offline] też true). */
+        val pageChanged: Boolean = false
+    )
 
     private val dir = File(context.cacheDir, "schedules")
     private val memory = ConcurrentHashMap<String, Loaded>()
@@ -59,13 +66,14 @@ class SchoolSchedulesRepository @Inject constructor(
             if (!force && stored != null && now - stored.fetchedAt < MAX_AGE_MS) return@withLock stored.also { memory[id] = it }
             // Jedna ponowna próba: serwer szkoły zrywa czasem ponownie użyte połączenie ("unexpected end of stream"),
             // zwłaszcza po serii pobrań planów sal.
-            val fresh = runCatchingCancellable { download(id, now) }.recoverCatching { e ->
+            val fresh = runCatchingCancellable { download(id, now, stored) }.recoverCatching { e ->
                 if (e !is IOException || e.message?.startsWith("Plan $id: HTTP") == true) throw e
-                kotlinx.coroutines.delay(RETRY_DELAY_MS)
-                download(id, now)
+                delay(RETRY_DELAY_MS)
+                download(id, now, stored)
             }
             fresh.getOrNull()?.let { return@withLock it.also { memory[id] = it } }
-            stored?.copy(offline = true)?.also { memory[id] = it } ?: throw fresh.exceptionOrNull()!!
+            val error = fresh.exceptionOrNull()!!
+            stored?.copy(offline = true, pageChanged = error is SchoolPageChangedException)?.also { memory[id] = it } ?: throw error
         }
     }
 
@@ -79,24 +87,45 @@ class SchoolSchedulesRepository @Inject constructor(
             val done = AtomicInteger()
             val results = ids.distinct().map { id ->
                 async {
-                    gate.withPermit { runCatchingCancellable { get(id, force) }.getOrNull() }
+                    gate.withPermit { runCatchingCancellable { get(id, force) } }
                         .also { onProgress(done.incrementAndGet(), ids.size) }
                 }
             }.awaitAll()
-            val loaded = results.filterNotNull()
-            Batch(loaded.associateBy { it.schedule.id }, ids.distinct().size - loaded.size)
+            val loaded = results.mapNotNull { it.getOrNull() }
+            Batch(loaded.associateBy { it.schedule.id }, ids.distinct().size - loaded.size,
+                pageChanged = loaded.any { it.pageChanged } || results.any { it.exceptionOrNull() is SchoolPageChangedException })
         }
 
-    data class Batch(val schedules: Map<String, Loaded>, val failed: Int) {
+    /**
+     * Zapisane plany [ids] bez sieci, w dowolnym wieku (wolne sale od razu, odświeżenie w tle). Brak zapisu - pomijany.
+     */
+    suspend fun cachedAll(ids: List<String>): Batch = withContext(Dispatchers.IO) {
+        val started = SystemClock.elapsedRealtime()
+        val loaded = ids.distinct().filter { ID.matches(it) }.mapNotNull { id -> memory[id] ?: readStored(id)?.also { memory[id] = it } }
+        Log.i(TAG, "Zapisane plany: ${loaded.size} z ${ids.size} w ${SystemClock.elapsedRealtime() - started} ms")
+        Batch(loaded.associateBy { it.schedule.id }, ids.distinct().size - loaded.size)
+    }
+
+    data class Batch(val schedules: Map<String, Loaded>, val failed: Int, val pageChanged: Boolean = false) {
         /** Najstarsze pobranie w zestawie (do podpisu "plany z dnia ..."). */
         val oldest: Long? get() = schedules.values.minOfOrNull { it.fetchedAt }
         val offline: Boolean get() = schedules.values.any { it.offline }
     }
 
-    private suspend fun download(id: String, now: Long): Loaded = withContext(Dispatchers.IO) {
+    /**
+     * Pobranie strony planu. Z zapisaną kopią [stored] - zapytanie warunkowe (ETag): niezmieniona strona przychodzi
+     * jako 304 bez treści (plany zmieniają się kilka razy w roku, a wolne sale pytają o 72 strony).
+     */
+    private suspend fun download(id: String, now: Long, stored: Loaded? = null): Loaded = withContext(Dispatchers.IO) {
         val url = if (id.startsWith("n")) SchoolEndpoints.Timetable.teacherPlan(id) else SchoolEndpoints.Timetable.roomPlan(id)
-        val bytes = client.newCall(Request.Builder().url(url).get().build()).readCancellable { resp ->
+        val etagFile = File(dir, "$id.etag")
+        val etag = stored?.let { runCatching { etagFile.takeIf(File::isFile)?.readText()?.trim() }.getOrNull() }?.takeIf { it.isNotEmpty() && it.length < 200 }
+        val request = Request.Builder().url(url).get().apply { etag?.let { header("If-None-Match", it) } }.build()
+        var newEtag: String? = null
+        val bytes = client.newCall(request).readCancellable { resp ->
+            if (resp.code == 304 && stored != null) return@readCancellable null
             if (!resp.isSuccessful) throw IOException("Plan $id: HTTP ${resp.code}")
+            newEtag = resp.header("ETag")
             val body = resp.body ?: throw IOException("Plan $id: pusta odpowiedź")
             if (body.contentLength() > MAX_BYTES) throw IOException("Plan $id: za duża strona")
             body.source().use { source ->
@@ -105,11 +134,17 @@ class SchoolSchedulesRepository @Inject constructor(
                 source.buffer.readByteArray()
             }
         }
+        if (bytes == null) {
+            // 304 - strona bez zmian: zapisana kopia jest aktualna od teraz.
+            File(dir, "$id.html").setLastModified(now)
+            return@withContext stored!!.copy(fetchedAt = now, offline = false, pageChanged = false)
+        }
         val schedule = parse(id, bytes) ?: throw SchoolPageChangedException("plan $id")
         dir.mkdirs()
         val file = AtomicFile(File(dir, "$id.html"))
         val out = file.startWrite()
         try { out.write(bytes); file.finishWrite(out) } catch (e: IOException) { file.failWrite(out); throw e }
+        runCatching { if (newEtag != null) etagFile.writeText(newEtag!!) else etagFile.delete() }
         Loaded(schedule, now, offline = false)
     }
 
@@ -123,6 +158,7 @@ class SchoolSchedulesRepository @Inject constructor(
         OptivumScheduleParser.parse(Jsoup.parse(String(bytes, Charsets.UTF_8), SchoolEndpoints.Timetable.BASE + "plany/"), id)
 
     companion object {
+        private const val TAG = "SchoolSchedules"
         private val ID = Regex("^[ns]\\d{1,4}$")
         const val MAX_AGE_MS = 24 * 60 * 60 * 1000L
         private const val PARALLEL = 6

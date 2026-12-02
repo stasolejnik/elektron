@@ -3,7 +3,6 @@ package pl.zse.bydgoszcz.elektron.presentation.settings
 import androidx.compose.ui.semantics.contentDescription
 import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Slider
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolClass
 import androidx.compose.ui.semantics.semantics
@@ -78,6 +77,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import pl.zse.bydgoszcz.elektron.work.LessonReminderScheduler
 import java.time.LocalTime
+import pl.zse.bydgoszcz.elektron.BuildConfig
+import pl.zse.bydgoszcz.elektron.domain.model.TransitPreferences
+import pl.zse.bydgoszcz.elektron.presentation.transit.TransitViewModel
+import pl.zse.bydgoszcz.elektron.widget.DayPlanWidgetReceiver
+import pl.zse.bydgoszcz.elektron.widget.NextLessonWidgetReceiver
+import pl.zse.bydgoszcz.elektron.widget.SubstitutionsWidgetReceiver
+import pl.zse.bydgoszcz.elektron.widget.TransitWidgetReceiver
+import pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler
+import pl.zse.bydgoszcz.elektron.work.LocalNotificationSink
+import android.Manifest
+import android.app.NotificationManager
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.util.Log
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.runtime.saveable.rememberSaveable
 
 // Sekcje Ustawień dodane w 0.6: ekran startowy, przypomnienia, ciche godziny, widżety.
 
@@ -124,7 +142,7 @@ internal fun HomeSection(current: StartScreen, transitTab: Boolean, onChange: (S
  */
 @Composable
 internal fun TransitSection(
-    settings: pl.zse.bydgoszcz.elektron.presentation.transit.TransitViewModel.Settings,
+    settings: TransitViewModel.Settings,
     saving: Boolean, error: String?,
     onTab: (Boolean) -> Unit, onCard: (Boolean) -> Unit, onTransfers: (Boolean) -> Unit,
     onPick: (origin: Boolean) -> Unit, onNearby: (Boolean) -> Unit = {},
@@ -135,8 +153,8 @@ internal fun TransitSection(
     val ready = settings.ready && !settings.failed && !saving
     var choosingMargin by rememberSaveable { mutableStateOf(false) }
     if (choosingMargin) ChoiceDialog("Ile przed lekcją",
-        pl.zse.bydgoszcz.elektron.domain.model.TransitPreferences.ARRIVAL_MARGINS.map { it to "$it min przed lekcją" },
-        prefs.arrivalMarginMinutes ?: pl.zse.bydgoszcz.elektron.domain.model.TransitPreferences.DEFAULT_ARRIVAL_MARGIN,
+        TransitPreferences.ARRIVAL_MARGINS.map { it to "$it min przed lekcją" },
+        prefs.arrivalMarginMinutes ?: TransitPreferences.DEFAULT_ARRIVAL_MARGIN,
         onSelect = { onArrivalMargin(it); choosingMargin = false }, onDismiss = { choosingMargin = false })
     GroupedSection("Przejazdy", icon = Icons.Outlined.DirectionsBus,
         footer = "Autobusy i tramwaje (BUSearch): rano dojazd do szkoły, od połowy dnia lekcji powrót." +
@@ -166,7 +184,7 @@ internal fun TransitSection(
             SwitchRow("Kursy na czas przed lekcją", margin != null, enabled = ready,
                 supporting = if (margin == null) "Dojazd do szkoły od najbliższego kursu"
                     else "Dojazd do szkoły od kursu, który jest na miejscu najbliżej $margin min przed lekcją",
-                onChange = { onArrivalMargin(if (it) pl.zse.bydgoszcz.elektron.domain.model.TransitPreferences.DEFAULT_ARRIVAL_MARGIN else null) })
+                onChange = { onArrivalMargin(if (it) TransitPreferences.DEFAULT_ARRIVAL_MARGIN else null) })
             if (margin != null) {
                 RowDivider()
                 ValueRow("Ile przed lekcją", "$margin min", enabled = ready) { choosingMargin = true }
@@ -191,27 +209,27 @@ internal fun NotificationsSection(
     var picking by rememberSaveable { mutableStateOf<Boolean?>(null) }   // true = od, false = do
     val ctx = LocalContext.current
     // Zgoda na powiadomienia i kanał "Na żywo" - sprawdzane przy każdym powrocie z ustawień systemu.
-    var liveAllowed by remember { mutableStateOf(pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.canPost(ctx)) }
+    var liveAllowed by remember { mutableStateOf(LiveLessonScheduler.canPost(ctx)) }
     var liveDenied by remember { mutableStateOf(false) }
     var liveExact by remember { mutableStateOf(LessonReminderScheduler.canUseExactAlarms(ctx)) }
-    var livePromoted by remember { mutableStateOf(pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.canPostPromoted(ctx)) }
+    var livePromoted by remember { mutableStateOf(LiveLessonScheduler.canPostPromoted(ctx)) }
     OnResume {
-        livePromoted = pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.canPostPromoted(ctx)
-        liveAllowed = pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.canPost(ctx)
+        livePromoted = LiveLessonScheduler.canPostPromoted(ctx)
+        liveAllowed = LiveLessonScheduler.canPost(ctx)
         liveExact = LessonReminderScheduler.canUseExactAlarms(ctx)
         onLiveResume()
     }
-    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    val permission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
     ) { granted ->
-        liveAllowed = pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.canPost(ctx)
+        liveAllowed = LiveLessonScheduler.canPost(ctx)
         liveDenied = !granted
         if (granted) onLive(true)
     }
     // Powiadomienie o nowej wersji (tylko wersja z GitHuba): bez zgody zostaje baner na stronie głównej.
     var updatesDenied by remember { mutableStateOf(false) }
-    val updatesPermission = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    val updatesPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
     ) { granted -> updatesDenied = !granted; if (granted) onUpdates(true) }
     GroupedSection("Powiadomienia", icon = Icons.Outlined.Notifications) {
         SystemNotificationStatus()
@@ -223,14 +241,14 @@ internal fun NotificationsSection(
         SwitchRow("Nowe ogłoszenia", announcements, supporting = "Wpisy na stronie szkoły", onChange = onAnnouncements)
         RowDivider()
         SwitchRow("Informacje szkoły", notices, supporting = "Dopisane na stronie zastępstw, np. skrócone lekcje albo apel", onChange = onNotices)
-        if (pl.zse.bydgoszcz.elektron.BuildConfig.UPDATE_CHECK) {
+        if (BuildConfig.UPDATE_CHECK) {
             RowDivider()
             SwitchRow("Nowa wersja aplikacji", updates,
                 supporting = "Sprawdzanie w tle najwyżej co 12 godzin, jedno powiadomienie na wersję") { enable ->
                 val needsPermission = enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) !=
-                        android.content.pm.PackageManager.PERMISSION_GRANTED
-                if (needsPermission) updatesPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) else onUpdates(enable)
+                    ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                if (needsPermission) updatesPermission.launch(Manifest.permission.POST_NOTIFICATIONS) else onUpdates(enable)
             }
             if (updatesDenied) Text("Bez zgody na powiadomienia o nowej wersji dowiesz się z baneru na stronie głównej.",
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -241,9 +259,9 @@ internal fun NotificationsSection(
             supporting = "W dni lekcyjne: co trwa, ile zostało i co dalej. Ciche, więc działa też w ciche godziny"
         ) { enable ->
             val needsPermission = enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) !=
-                    android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (needsPermission) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS) else onLive(enable)
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
+            if (needsPermission) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else onLive(enable)
         }
         if ((live || liveDenied) && !liveAllowed) {
             Text("Bez zgody na powiadomienia (albo przy wyłączonym kanale „Na żywo: lekcje”) powiadomienie się nie pokaże.",
@@ -263,7 +281,7 @@ internal fun NotificationsSection(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ActionRow("Pokazuj na pasku stanu", trailingChevron = true) {
-                runCatching { ctx.startActivity(pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler.promotedSettingsIntent(ctx)) }
+                runCatching { ctx.startActivity(LiveLessonScheduler.promotedSettingsIntent(ctx)) }
                     .onFailure { openNotificationSettings(ctx) }
             }
         }
@@ -405,7 +423,7 @@ internal fun WidgetsSection(current: WidgetLook, onChange: (WidgetLook) -> Unit)
         RowDivider()
         SwitchRow("Pokazuj nauczyciela", current.showTeacher) { onChange(current.copy(showTeacher = it)) }
     }
-    androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 16.dp))
+    Spacer(Modifier.padding(top = 16.dp))
     AddWidgetsSection()
 }
 
@@ -415,22 +433,22 @@ internal fun WidgetsSection(current: WidgetLook, onChange: (WidgetLook) -> Unit)
  */
 @Composable
 private fun AddWidgetsSection() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val manager = remember(context) { context.getSystemService(android.appwidget.AppWidgetManager::class.java) }
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(AppWidgetManager::class.java) }
     val supported =
         runCatching { manager?.isRequestPinAppWidgetSupported == true }.getOrDefault(false)
     if (!supported) return
     val widgets = listOf(
-        "Plan dnia" to pl.zse.bydgoszcz.elektron.widget.DayPlanWidgetReceiver::class.java,
-        "Następna lekcja" to pl.zse.bydgoszcz.elektron.widget.NextLessonWidgetReceiver::class.java,
-        "Zastępstwa" to pl.zse.bydgoszcz.elektron.widget.SubstitutionsWidgetReceiver::class.java,
-        "Przejazdy" to pl.zse.bydgoszcz.elektron.widget.TransitWidgetReceiver::class.java)
-    GroupedSection("Dodaj na ekran główny", icon = androidx.compose.material.icons.Icons.Outlined.Widgets, footer = "Telefon zapyta, czy dodać widżet; potem możesz go przesunąć i zmienić jego rozmiar.") {
+        "Plan dnia" to DayPlanWidgetReceiver::class.java,
+        "Następna lekcja" to NextLessonWidgetReceiver::class.java,
+        "Zastępstwa" to SubstitutionsWidgetReceiver::class.java,
+        "Przejazdy" to TransitWidgetReceiver::class.java)
+    GroupedSection("Dodaj na ekran główny", icon = Icons.Outlined.Widgets, footer = "Telefon zapyta, czy dodać widżet; potem możesz go przesunąć i zmienić jego rozmiar.") {
         widgets.forEachIndexed { index, (label, receiver) ->
             if (index > 0) RowDivider()
             ActionRow(label) {
-                runCatching { manager?.requestPinAppWidget(android.content.ComponentName(context, receiver), null, null) }
-                    .onFailure { android.util.Log.w("Widgets", "Nie udało się poprosić o dodanie widżetu", it) }
+                runCatching { manager?.requestPinAppWidget(ComponentName(context, receiver), null, null) }
+                    .onFailure { Log.w("Widgets", "Nie udało się poprosić o dodanie widżetu", it) }
             }
         }
     }
@@ -443,7 +461,7 @@ private fun AddWidgetsSection() {
 @Composable
 internal fun ClassCard(classes: List<SchoolClass>, selectedId: String?, onSelect: (String) -> Unit, onOpenGroups: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    var choosing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
     val current = classes.firstOrNull { it.id == selectedId }
     GroupedSection(null) {
         Row(
@@ -475,7 +493,7 @@ internal fun ClassCard(classes: List<SchoolClass>, selectedId: String?, onSelect
     // Zmiana klasy pobiera dane od nowa i otwiera krok grup bez cofania - jedno przypadkowe
     // dotknięcie na liście było dawniej od razu zmianą klasy.
     // Id, nie obiekt - okno potwierdzenia przetrwa obrót ekranu.
-    var pendingId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingId by rememberSaveable { mutableStateOf<String?>(null) }
     val pending = classes.firstOrNull { it.id == pendingId }
     if (choosing) {
         ChoiceDialog("Twoja klasa", classes.map { it.id to it.fullName }, selectedId ?: "",
@@ -578,9 +596,9 @@ internal fun OnResume(block: () -> Unit) {
 
 internal fun reminderNotificationsEnabled(ctx: Context): Boolean =
     NotificationManagerCompat.from(ctx).areNotificationsEnabled() &&
-        (ctx.getSystemService(android.app.NotificationManager::class.java)
-            ?.getNotificationChannel(pl.zse.bydgoszcz.elektron.work.LocalNotificationSink.CHANNEL_REMINDERS)
-            ?.importance != android.app.NotificationManager.IMPORTANCE_NONE)
+        (ctx.getSystemService(NotificationManager::class.java)
+            ?.getNotificationChannel(LocalNotificationSink.CHANNEL_REMINDERS)
+            ?.importance != NotificationManager.IMPORTANCE_NONE)
 
 /** Systemowe ustawienia powiadomień eLektronu. */
 internal fun openNotificationSettings(ctx: Context) {

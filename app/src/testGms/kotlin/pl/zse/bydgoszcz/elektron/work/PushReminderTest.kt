@@ -22,6 +22,13 @@ import pl.zse.bydgoszcz.elektron.domain.model.*
 import pl.zse.bydgoszcz.elektron.testutil.FakeSettings
 import pl.zse.bydgoszcz.elektron.widget.WidgetUpdater
 import java.time.LocalDate
+import pl.zse.bydgoszcz.elektron.data.mapper.SubstitutionMapper
+import pl.zse.bydgoszcz.elektron.data.remote.dto.ArchiveItemDto
+import pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto
+import pl.zse.bydgoszcz.elektron.domain.sync.SyncRequest
+import pl.zse.bydgoszcz.elektron.testutil.TestCoordinator
+import java.time.Instant
+import java.time.format.DateTimeFormatter
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -44,14 +51,14 @@ class PushReminderTest {
             }
             val timetable = TimetableRepositoryImpl(source, db.schoolClassDao(), db.teacherDao(),
                 db.roomDao(), db.lessonDao(), db.lessonGroupDao(), db.substitutionDao(), db)
-            var pageItems = listOf(pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto(
-                day.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")), "Nauczyciel", 1, "1D", null, "Uczniowie zwolnieni", null, null))
+            var pageItems = listOf(SubstitutionDto(
+                day.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")), "Nauczyciel", 1, "1D", null, "Uczniowie zwolnieni", null, null))
             var calls = 0
             val subsSource = object : SubstitutionsSource {
                 override suspend fun fetchSubstitutions() = pageItems
                 override suspend fun fetchPage(): SubstitutionsPage {
                     calls++
-                    return SubstitutionsPage(setOf(day.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))), pageItems)
+                    return SubstitutionsPage(setOf(day.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))), pageItems)
                 }
             }
             val notifications = NotificationsRepositoryImpl(db.notificationDao(), db.syncStateDao())
@@ -68,10 +75,10 @@ class PushReminderTest {
                 override suspend fun fetchNewsFeed() = error("Unexpected network")
                 override suspend fun fetchLatestFeed() = error("Unexpected network")
                 override suspend fun fetchArticleHtml(url: String): String? = null
-                override suspend fun fetchArchivePage(page: Int) = emptyList<pl.zse.bydgoszcz.elektron.data.remote.dto.ArchiveItemDto>()
-                override suspend fun fetchArticleDate(url: String): java.time.Instant? = null
+                override suspend fun fetchArchivePage(page: Int) = emptyList<ArchiveItemDto>()
+                override suspend fun fetchArticleDate(url: String): Instant? = null
             }
-            val t = pl.zse.bydgoszcz.elektron.testutil.TestCoordinator(context, db, settings, source, subsSource, annSource, sink)
+            val t = TestCoordinator(context, db, settings, source, subsSource, annSource, sink)
             val service = ElektronFirebaseMessagingService().also {
                 it.settings = settings
                 it.timetableRepo = timetable
@@ -80,7 +87,7 @@ class PushReminderTest {
                 it.syncScheduler = SyncScheduler(context)
             }
             val message = RemoteMessage.Builder("test").setData(mapOf(
-                "type" to "substitution", "id" to pl.zse.bydgoszcz.elektron.data.mapper.SubstitutionMapper.toEntity(pageItems.single())!!.id, "date" to day.toString(),
+                "type" to "substitution", "id" to SubstitutionMapper.toEntity(pageItems.single())!!.id, "date" to day.toString(),
                 "lessonNumber" to "1", "classShortName" to "1D", "roomOrInfo" to "Uczniowie zwolnieni"
             )).build()
             service.onMessageReceived(message)
@@ -89,7 +96,7 @@ class PushReminderTest {
             service.onMessageReceived(message)
             assertEquals(1, calls) // duplikat po wspólnym odczycie nie pobiera strony ponownie
             pageItems = emptyList()
-            t.coordinator.sync(pl.zse.bydgoszcz.elektron.domain.sync.SyncRequest.of(SyncOutcome.SUBSTITUTIONS))
+            t.coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS))
             service.onMessageReceived(message)
             assertTrue(t.substitutionsRepo.getAllFrom(day).isEmpty())
             assertNotNull(alarms.peekNextScheduledAlarm())

@@ -46,12 +46,17 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import kotlinx.coroutines.launch
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
  * Kliknięcie w stylu iOS: element lekko się zmniejsza i przygasa przy dotyku
  * (sprężyna), bez materiałowego "ripple".
  */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 fun Modifier.pressable(enabled: Boolean = true, onClickLabel: String? = null, onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null, onClick: () -> Unit): Modifier = composed {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -110,7 +115,7 @@ fun SectionTitle(title: String, modifier: Modifier = Modifier, icon: ImageVector
 }
 
 /** Tytuł strony kategorii Ustawień - sekcja o tym tytule nie powtarza go w nagłówku. */
-val LocalSectionPageTitle = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
+val LocalSectionPageTitle = staticCompositionLocalOf<String?> { null }
 
 /**
  * Grupowana sekcja w stylu Ustawień iOS: nagłówek (z ikoną w kolorze akcentu) NAD kartą,
@@ -162,12 +167,12 @@ fun LargeTitleBar(
     title: String,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     navigationIcon: @Composable () -> Unit = {},
-    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}
+    actions: @Composable RowScope.() -> Unit = {}
 ) {
-    androidx.compose.material3.TopAppBar(
+    TopAppBar(
         title = {
             Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
         },
         navigationIcon = navigationIcon,
         actions = actions,

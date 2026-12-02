@@ -13,6 +13,22 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import pl.zse.bydgoszcz.elektron.data.repository.TransitJourneyRepository
+import pl.zse.bydgoszcz.elektron.data.repository.TransitPreferencesRepository
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import pl.zse.bydgoszcz.elektron.launcher.AppIcons
+import pl.zse.bydgoszcz.elektron.launcher.AppShortcuts
+import pl.zse.bydgoszcz.elektron.widget.WidgetUpdater
+import pl.zse.bydgoszcz.elektron.widget.WidgetWallpaper
+import pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler
+import android.app.WallpaperManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.withContext
 
 @HiltAndroidApp
 class ElektronApplication : Application(), Configuration.Provider, coil.ImageLoaderFactory {
@@ -20,17 +36,17 @@ class ElektronApplication : Application(), Configuration.Provider, coil.ImageLoa
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var syncScheduler: SyncScheduler
     @Inject lateinit var pushTopics: PushTopics
-    @Inject lateinit var widgetUpdater: pl.zse.bydgoszcz.elektron.widget.WidgetUpdater
-    @Inject lateinit var liveLessons: pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler
-    @Inject lateinit var transitPreferences: pl.zse.bydgoszcz.elektron.data.repository.TransitPreferencesRepository
-    @Inject lateinit var transitJourneys: pl.zse.bydgoszcz.elektron.data.repository.TransitJourneyRepository
+    @Inject lateinit var widgetUpdater: WidgetUpdater
+    @Inject lateinit var liveLessons: LiveLessonScheduler
+    @Inject lateinit var transitPreferences: TransitPreferencesRepository
+    @Inject lateinit var transitJourneys: TransitJourneyRepository
     private var nightMode = -1
 
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
-            .setMinimumLoggingLevel(android.util.Log.INFO)
+            .setMinimumLoggingLevel(Log.INFO)
             .build()
 
     override fun onCreate() {
@@ -40,8 +56,8 @@ class ElektronApplication : Application(), Configuration.Provider, coil.ImageLoa
         CrashReporter.install(this)
         // Symulowany czas z trybu dewelopera - zanim cokolwiek (np. widżet) zapyta o godzinę.
         val devClock = getSharedPreferences("dev_clock", MODE_PRIVATE)
-        pl.zse.bydgoszcz.elektron.domain.util.AppClock.restore(devClock.getLong("offset_ms", 0L))
-        pl.zse.bydgoszcz.elektron.domain.util.AppClock.persist = { devClock.edit().putLong("offset_ms", it).apply() }
+        AppClock.restore(devClock.getLong("offset_ms", 0L))
+        AppClock.persist = { devClock.edit().putLong("offset_ms", it).apply() }
         super.onCreate()
         // Tylko harmonogram cykliczny. Każdą synchronizację (WorkManager co 15 min, wybór klasy,
         // odświeżanie na ekranach) wykonuje SyncCoordinator. Flaga "trwa synchronizacja" żyje
@@ -54,8 +70,8 @@ class ElektronApplication : Application(), Configuration.Provider, coil.ImageLoa
         pushTopics.start()  // gms: tematy FCM; foss (F-Droid): nic
         nightMode = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         // Zmiana symulowanego czasu (tryb dewelopera) - widżety od razu w nowym czasie.
-        kotlinx.coroutines.MainScope().launch {
-            pl.zse.bydgoszcz.elektron.domain.util.AppClock.offsetMs.drop(1).collect {
+        MainScope().launch {
+            AppClock.offsetMs.drop(1).collect {
                 runCatching { widgetUpdater.requestUpdate() }
                 // Powiadomienie na żywo też w symulowanym czasie.
                 runCatching { liveLessons.requestReschedule() }
@@ -63,35 +79,35 @@ class ElektronApplication : Application(), Configuration.Provider, coil.ImageLoa
         }
         // Przezroczyste widżety biorą kolory treści z jasności tapety - po zmianie tapety od razu
         // (gdy proces żyje; inaczej przy najbliższym odświeżeniu widżetów).
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) runCatching {
             // Tylko gdy zmienia się wybór ciemny/jasny tekst - tapety animowane zgłaszają kolory często.
             // Kolory podaje system w słuchaczu (bez odczytu tapety w wątku głównym przy starcie).
             var darkText: Boolean? = null
             var known = false
-            android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener({ colors, which ->
-                if ((which and android.app.WallpaperManager.FLAG_SYSTEM) != 0) {
-                    val now = pl.zse.bydgoszcz.elektron.widget.WidgetWallpaper.supportsDarkText(colors)
+            WallpaperManager.getInstance(this).addOnColorsChangedListener({ colors, which ->
+                if ((which and WallpaperManager.FLAG_SYSTEM) != 0) {
+                    val now = WidgetWallpaper.supportsDarkText(colors)
                     if (!known || now != darkText) { known = true; darkText = now; widgetUpdater.requestUpdate() }
                 }
-            }, android.os.Handler(android.os.Looper.getMainLooper()))
+            }, Handler(Looper.getMainLooper()))
         }
         // Nowy wynik Przejazdów (zakładka, karta, odświeżenie widżetu) - widżet Przejazdy od razu go pokazuje.
-        kotlinx.coroutines.MainScope().launch {
+        MainScope().launch {
             transitJourneys.saved.collect {
                 runCatching { widgetUpdater.updateTransit() }
             }
         }
         // Skróty po przytrzymaniu ikony: Odjazdy tylko z włączoną zakładką.
-        kotlinx.coroutines.MainScope().launch {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { pl.zse.bydgoszcz.elektron.launcher.AppIcons.migrate(this@ElektronApplication) }
+        MainScope().launch {
+            withContext(Dispatchers.IO) {
+                runCatching { AppIcons.migrate(this@ElektronApplication) }
             }
             // Błąd odczytu ustawień nie może zamknąć procesu (start także w tle: WorkManager, push).
             transitPreferences.preferences.map { it.visible }.distinctUntilChanged()
-                .catch { android.util.Log.w("ElektronApp", "Skróty: nie udało się odczytać ustawień Odjazdów", it) }
+                .catch { Log.w("ElektronApp", "Skróty: nie udało się odczytać ustawień Odjazdów", it) }
                 .collect { visible ->
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching { pl.zse.bydgoszcz.elektron.launcher.AppShortcuts.update(this@ElektronApplication, visible) }
+                    withContext(Dispatchers.IO) {
+                        runCatching { AppShortcuts.update(this@ElektronApplication, visible) }
                     }
                 }
         }

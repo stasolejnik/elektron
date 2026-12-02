@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.domain.model
 
+import java.time.Duration
 import java.time.LocalDateTime
 
 enum class ReminderMode(val key: String) {
@@ -99,7 +100,7 @@ object LessonReminders {
 
     /** Tytuł powiadomienia liczony w chwili wyświetlenia (alarm bywa opóźniony). */
     fun title(what: String, lessonStart: LocalDateTime, now: LocalDateTime): String {
-        val seconds = java.time.Duration.between(now, lessonStart).seconds
+        val seconds = Duration.between(now, lessonStart).seconds
         return if (seconds <= 30) "Teraz: $what"
         else "Za ${(seconds + 59) / 60} min: $what"
     }

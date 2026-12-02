@@ -26,6 +26,17 @@ import pl.zse.bydgoszcz.elektron.data.repository.TransitSchoolDay
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import pl.zse.bydgoszcz.elektron.presentation.announcements.SearchText
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.model.Lesson
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolTransit
+import pl.zse.bydgoszcz.elektron.domain.model.TransitJourney
+import pl.zse.bydgoszcz.elektron.domain.model.TransitStops
+import pl.zse.bydgoszcz.elektron.domain.model.VehicleTrack
+import android.os.SystemClock
+import android.util.Log
+import java.time.ZoneId
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class TransitViewModel @Inject constructor(private val preferencesRepository: TransitPreferencesRepository,
@@ -49,9 +60,9 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
         /** Do szkoły: od kiedy szukać (epoch ms). */
         val searchFromMs: Long? = null) {
         val toSchool get() = direction == TransitDirection.TO_SCHOOL
-        val targetMs get() = target?.start?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+        val targetMs get() = target?.start?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
     }
-    private var schoolLessons: List<pl.zse.bydgoszcz.elektron.domain.model.Lesson> = emptyList()
+    private var schoolLessons: List<Lesson> = emptyList()
     private var manualDirection: Pair<TransitDirection, TransitDirection>? = null
     private val _commute = MutableStateFlow(computeCommute())
     val commute: StateFlow<Commute> = _commute
@@ -63,7 +74,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
         if (manual == null) manualDirection = null
         val direction = manual?.second ?: auto
         val target = TransitCommute.target(schoolLessons, now)
-        val from = TransitCommute.searchFrom(target?.start, now).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val from = TransitCommute.searchFrom(target?.start, now).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         // Pełne minuty - wartość nie zmienia się przy każdym przeliczeniu (stabilny klucz zapytania).
         return Commute(direction, auto, target, (from / 60_000L) * 60_000L)
     }
@@ -79,7 +90,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
     val stops = MutableStateFlow<List<TransitDestination>>(emptyList())
     private data class IndexedStop(val stop: TransitDestination, val normalized: String, val distance: Double)
     private val indexedStops = stops.map { all -> all.map {
-        IndexedStop(it, SearchText.normalize(it.name), pl.zse.bydgoszcz.elektron.domain.model.SchoolTransit.distance(it.latitude, it.longitude))
+        IndexedStop(it, SearchText.normalize(it.name), SchoolTransit.distance(it.latitude, it.longitude))
     }.sortedWith(compareBy<IndexedStop> { it.distance }.thenBy { it.normalized }) }
         .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private val filteredStops = combine(query, indexedStops) { text, all ->
@@ -136,7 +147,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
                     if (!watched) return@collectLatest
                     updateCommute()
                     while (true) {
-                        kotlinx.coroutines.delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
+                        delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
                         updateCommute()
                     }
                 }
@@ -207,7 +218,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
             }
             return
         }
-        if (requestKey(settings.value.preferences) == automaticRetryKey && android.os.SystemClock.elapsedRealtime() < automaticRetryAt) return
+        if (requestKey(settings.value.preferences) == automaticRetryKey && SystemClock.elapsedRealtime() < automaticRetryAt) return
         loadJourneys(minimumCount = minimumCount)
     }
     private var savedStopsChecked = false
@@ -223,11 +234,11 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
             val prefs = settings.first { it.ready }.takeUnless { it.failed }?.preferences ?: return@launch
             if (prefs.destination == null && prefs.preferredOrigin == null) return@launch
             val fresh = runCatchingCancellable { catalog.load() }.getOrNull()?.takeUnless { it.stale } ?: return@launch
-            val destination = pl.zse.bydgoszcz.elektron.domain.model.TransitStops.refreshed(prefs.destination, fresh.stops)
-            val origin = pl.zse.bydgoszcz.elektron.domain.model.TransitStops.refreshed(prefs.preferredOrigin, fresh.stops)
+            val destination = TransitStops.refreshed(prefs.destination, fresh.stops)
+            val origin = TransitStops.refreshed(prefs.preferredOrigin, fresh.stops)
             val replacements = listOfNotNull(destination?.let { prefs.destination!!.key to it }, origin?.let { prefs.preferredOrigin!!.key to it }).toMap()
             if (replacements.isNotEmpty()) {
-                android.util.Log.i("Transit", "Zapisany przystanek ma nowe numery stanowisk - aktualizuję")
+                Log.i("Transit", "Zapisany przystanek ma nowe numery stanowisk - aktualizuję")
                 runCatchingCancellable { preferencesRepository.refreshStops(replacements) }
             }
         }
@@ -256,12 +267,12 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
      * [VEHICLE_REFRESH_MS], dopóki okno jest otwarte; po zamknięciu nic nie jest pobierane.
      */
     data class VehicleView(val vehicleId: String?, val platformId: String, val line: String,
-        val track: pl.zse.bydgoszcz.elektron.domain.model.VehicleTrack? = null, val loading: Boolean = false, val failed: Boolean = false,
+        val track: VehicleTrack? = null, val loading: Boolean = false, val failed: Boolean = false,
         /** Przebieg trasy kursu po ulicach (lat, lon); null - jeszcze nie ma albo planer go nie podał. */
         val shape: List<Pair<Double, Double>>? = null)
     val vehicle = MutableStateFlow<VehicleView?>(null)
     private var vehicleJob: Job? = null
-    fun openVehicle(trip: pl.zse.bydgoszcz.elektron.domain.model.TransitJourney) {
+    fun openVehicle(trip: TransitJourney) {
         val ride = trip.rides.first()
         val id = live.value[trip.key]?.vehicleId
         vehicleJob?.cancel()
@@ -292,7 +303,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
                         }
                     }
                     .onFailure { vehicle.update { it?.copy(loading = false, failed = it.track == null) } }
-                kotlinx.coroutines.delay(VEHICLE_REFRESH_MS)
+                delay(VEHICLE_REFRESH_MS)
             }
         }
     }
@@ -354,7 +365,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
                         val onPartial: (suspend (TransitJourneyRepository.Result) -> Unit)? = if (merge || toSchool) null else { partial ->
                             // Repozytorium woła to z wątku IO; stan ViewModelu (journeyJob, ustawienia) czytamy
                             // i zmieniamy na głównym, jak wszędzie indziej - bez wyścigu ze zmianą celu.
-                            kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+                            withContext(Dispatchers.Main.immediate) {
                                 val current = settings.value.preferences
                                 val shown = journeys.value?.takeIf { matches(it, current) }
                                 val nothingShown = shown == null || !shown.complete || shown.journeys.none { it.departureMs > AppClock.millis() }
@@ -367,7 +378,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
                         if (!matches(result, current)) return@runCatchingCancellable
                         val previous = journeys.value?.takeIf { matches(it, current) } ?: old
                         val published = if (merge && previous != null) result.copy(
-                            journeys = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                            journeys = withContext(Dispatchers.Default) {
                                 if (toSchool) TransitJourneys.rankToSchool(previous.journeys + result.journeys, AppClock.millis(), current.allowTransfers)
                                 else TransitJourneys.rank(previous.journeys + result.journeys, AppClock.millis(), current.strictOrigin, current.allowTransfers)
                             },
@@ -406,7 +417,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
                     checkSavedStops()
                     if (requestKey(settings.value.preferences) == key) {
                         automaticRetryKey = key
-                        automaticRetryAt = android.os.SystemClock.elapsedRealtime() + 60_000L
+                        automaticRetryAt = SystemClock.elapsedRealtime() + 60_000L
                         journeyError.value = "Nie udało się sprawdzić połączeń. Spróbuj ponownie."
                     }
                 }
@@ -485,7 +496,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
     fun setShowOnDashboard(show: Boolean) = writePreference { preferencesRepository.setShowOnDashboard(show) }
     fun setEnabled(enabled: Boolean) = writePreference { preferencesRepository.setEnabled(enabled) }
     val navigationError = MutableStateFlow<String?>(null)
-    private val preferenceMutex = kotlinx.coroutines.sync.Mutex()
+    private val preferenceMutex = Mutex()
     fun setMoreEnabled(enabled: Boolean) = writePreference { preferencesRepository.setMoreEnabled(enabled) }
     fun setNavigationLayout(bar: List<String>, content: List<String>, onDone: (Boolean) -> Unit) = writePreference(onDone) {
         preferencesRepository.setNavigationLayout(bar, content)

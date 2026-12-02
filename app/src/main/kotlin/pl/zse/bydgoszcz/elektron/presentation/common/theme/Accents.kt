@@ -6,6 +6,11 @@ import androidx.compose.ui.graphics.luminance
 import pl.zse.bydgoszcz.elektron.domain.model.AccentColor
 import pl.zse.bydgoszcz.elektron.domain.model.AccentMath
 import pl.zse.bydgoszcz.elektron.domain.model.AccentSetting
+import pl.zse.bydgoszcz.elektron.domain.model.BaseLook
+import pl.zse.bydgoszcz.elektron.domain.model.BaseLooks
+import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColor
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColors
 
 /** Odcienie akcentu dla jednego trybu (jasny/ciemny). */
 data class AccentTones(
@@ -64,7 +69,7 @@ object Accents {
 
 /** Główny wygląd (BaseLooks) na schemacie Material: tła, karty, linie, drugorzędny tekst. */
 object Looks {
-    fun apply(base: ColorScheme, tones: pl.zse.bydgoszcz.elektron.domain.model.BaseLooks.Tones): ColorScheme {
+    fun apply(base: ColorScheme, tones: BaseLooks.Tones): ColorScheme {
         val card = Color(tones.card)
         return base.copy(
             background = Color(tones.background),
@@ -87,11 +92,11 @@ object Looks {
         )
     }
 
-    fun scheme(dark: Boolean, accent: AccentSetting, look: pl.zse.bydgoszcz.elektron.domain.model.LookSetting): ColorScheme {
+    fun scheme(dark: Boolean, accent: AccentSetting, look: LookSetting): ColorScheme {
         val base = if (dark) DarkColors else LightColors
         // Klasyczny = dotychczasowa paleta bez zmian (także secondary i kolory odwrócone).
-        val tinted = if (look.look == pl.zse.bydgoszcz.elektron.domain.model.BaseLook.CLASSIC) base
-            else apply(base, if (dark) pl.zse.bydgoszcz.elektron.domain.model.BaseLooks.dark(look) else pl.zse.bydgoszcz.elektron.domain.model.BaseLooks.light(look))
+        val tinted = if (look.look == BaseLook.CLASSIC) base
+            else apply(base, if (dark) BaseLooks.dark(look) else BaseLooks.light(look))
         return Accents.apply(tinted, if (dark) Accents.dark(accent) else Accents.light(accent))
     }
 }
@@ -99,9 +104,9 @@ object Looks {
 
 /** Kolor zastępstw (Ustawienia -> Wygląd) na schemacie Material: tertiary i tertiaryContainer. */
 object SubstitutionTheme {
-    fun apply(base: ColorScheme, color: pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColor, custom: Long, dark: Boolean): ColorScheme {
-        val tones = (if (dark) pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColors.dark(color, custom)
-            else pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColors.light(color, custom)) ?: return base
+    fun apply(base: ColorScheme, color: SubstitutionColor, custom: Long, dark: Boolean): ColorScheme {
+        val tones = (if (dark) SubstitutionColors.dark(color, custom)
+            else SubstitutionColors.light(color, custom)) ?: return base
         return base.copy(
             tertiary = Color(tones.color),
             onTertiary = Color(tones.onColor),

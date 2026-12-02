@@ -37,6 +37,9 @@ import pl.zse.bydgoszcz.elektron.testutil.FakeSettings
 import pl.zse.bydgoszcz.elektron.testutil.TestCoordinator
 import java.net.UnknownHostException
 import java.time.Instant
+import pl.zse.bydgoszcz.elektron.domain.model.Announcement
+import pl.zse.bydgoszcz.elektron.domain.model.Substitution
+import pl.zse.bydgoszcz.elektron.work.NotificationSink
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -75,9 +78,9 @@ class ClassSelectionTest {
     @After fun tearDown() = db.close()
 
     private fun classSelection(): ClassSelection {
-        val t = TestCoordinator(context, db, settings, timetableSource, Subs(), Anns(), object : pl.zse.bydgoszcz.elektron.work.NotificationSink {
-            override suspend fun postSubstitution(sub: pl.zse.bydgoszcz.elektron.domain.model.Substitution, originalSubject: String?) {}
-            override suspend fun postAnnouncement(ann: pl.zse.bydgoszcz.elektron.domain.model.Announcement) {}
+        val t = TestCoordinator(context, db, settings, timetableSource, Subs(), Anns(), object : NotificationSink {
+            override suspend fun postSubstitution(sub: Substitution, originalSubject: String?) {}
+            override suspend fun postAnnouncement(ann: Announcement) {}
             override suspend fun postGeneric(title: String, body: String, deepLink: String?) {}
         })
         notificationsRepo = t.notificationsRepo

@@ -15,6 +15,13 @@ import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
+import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
+import pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
+import pl.zse.bydgoszcz.elektron.domain.sync.SyncRequest
+import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Funkcja #7: odbiornik pushy z zewnętrznego "watchera" (GitHub Actions + FCM Topics —
@@ -33,9 +40,9 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class ElektronFirebaseMessagingService : FirebaseMessagingService() {
 
-    @Inject lateinit var coordinator: pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
+    @Inject lateinit var coordinator: SyncCoordinator
     @Inject lateinit var syncScheduler: SyncScheduler
-    @Inject lateinit var timetableRepo: pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
+    @Inject lateinit var timetableRepo: TimetableRepository
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var announcementsRepo: AnnouncementsRepository
     @Inject lateinit var notificationsRepo: NotificationsRepository
@@ -65,7 +72,7 @@ class ElektronFirebaseMessagingService : FirebaseMessagingService() {
                 else -> Log.w(TAG, "Nieznany typ push: $type")
             }
         } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (e is CancellationException) throw e
             Log.w(TAG, "Błąd przetwarzania push", e)
         }
     }
@@ -87,9 +94,9 @@ class ElektronFirebaseMessagingService : FirebaseMessagingService() {
         if (data.getValue("id") in notificationsRepo.getSeenSubstitutionIds()) return
         // FCM może dostarczyć stary wpis już usunięty ze strony. Payload jest sygnałem do
         // sprawdzenia, a nie źródłem prawdy; zapis, powiadomienia i alarmy wykonuje koordynator.
-        val outcome = kotlinx.coroutines.withTimeoutOrNull(8_000) {
-            coordinator.sync(pl.zse.bydgoszcz.elektron.domain.sync.SyncRequest.of(
-                pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome.SUBSTITUTIONS))
+        val outcome = withTimeoutOrNull(8_000) {
+            coordinator.sync(SyncRequest.of(
+                SyncOutcome.SUBSTITUTIONS))
         }
         // Niepełna strona (kilka nieczytelnych wierszy) jest już zapisana - bez ponownego pobierania.
         if (outcome == null || outcome.shouldRetry) syncScheduler.syncSubstitutionsNow()
@@ -103,9 +110,9 @@ class ElektronFirebaseMessagingService : FirebaseMessagingService() {
         val date = runCatching { LocalDate.parse(data["date"]) }.getOrNull() ?: return
         if (date < LocalDate.now()) return
         if (settings.selectedClassId.first() == null) return
-        val outcome = kotlinx.coroutines.withTimeoutOrNull(8_000) {
-            coordinator.sync(pl.zse.bydgoszcz.elektron.domain.sync.SyncRequest.of(
-                pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome.SUBSTITUTIONS))
+        val outcome = withTimeoutOrNull(8_000) {
+            coordinator.sync(SyncRequest.of(
+                SyncOutcome.SUBSTITUTIONS))
         }
         if (outcome == null || outcome.shouldRetry) syncScheduler.syncSubstitutionsNow()
     }
@@ -114,12 +121,12 @@ class ElektronFirebaseMessagingService : FirebaseMessagingService() {
         val id = data["id"] ?: return
         val title = data["title"] ?: return
         // Ogłoszenie tylko ze strony szkoły (jak w RSS) - inny adres z pusha jest pomijany.
-        val url = data["url"]?.takeIf(pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls::isSchoolUrl) ?: return
+        val url = data["url"]?.takeIf(SafeUrls::isSchoolUrl) ?: return
         val publishedAt = runCatching { Instant.parse(data["publishedAt"]) }.getOrDefault(Instant.now())
         val source = runCatching { AnnouncementSource.valueOf(data["source"] ?: "") }.getOrDefault(AnnouncementSource.RSS_NEWS)
         val ann = Announcement(
             id = id, title = title, url = url, publishedAt = publishedAt,
-            excerpt = data["excerpt"], coverImageUrl = pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls.schoolImage(data["coverImageUrl"]),
+            excerpt = data["excerpt"], coverImageUrl = SafeUrls.schoolImage(data["coverImageUrl"]),
             fullHtml = null, source = source
         )
         announcementsRepo.upsertOne(ann)

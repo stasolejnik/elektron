@@ -12,6 +12,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import pl.zse.bydgoszcz.elektron.widget.WidgetUpdater
+import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
+import android.util.Log
+import java.io.File
+import kotlinx.coroutines.CancellationException
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -38,27 +42,27 @@ class SystemEventsReceiver : BroadcastReceiver() {
                 // Zainstalowana aktualizacja z przycisku "Aktualizuj" (wersja z GitHuba): pobrany
                 // plik APK (ok. 20 MB) nie jest już potrzebny - dawniej leżał do następnego pobrania.
                 if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) runCatching {
-                    java.io.File(context.cacheDir, "updates").listFiles()?.forEach { it.delete() }
+                    File(context.cacheDir, "updates").listFiles()?.forEach { it.delete() }
                 }
                 // Po restarcie najpierw widżety (launcher pokazuje do tej pory tylko układ startowy) - od razu, bez WorkManagera.
                 if (intent.action == Intent.ACTION_BOOT_COMPLETED) withTimeoutOrNull(4_000) {
-                    pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable { ep.widgetUpdater().drawNow() }
-                        .onFailure { android.util.Log.w("SystemEvents", "Nie udało się od razu narysować widżetów", it) }
+                    runCatchingCancellable { ep.widgetUpdater().drawNow() }
+                        .onFailure { Log.w("SystemEvents", "Nie udało się od razu narysować widżetów", it) }
                 }
                 // goAsync daje ok. 10 s.
                 withTimeoutOrNull(5_000) {
-                    pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable { ep.noteScheduler().reschedule(force = true) }
-                        .onFailure { android.util.Log.w("SystemEvents", "Błąd przypomnień notatek", it) }
-                    pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable { ep.scheduler().reschedule() }
-                        .onFailure { android.util.Log.w("SystemEvents", "Błąd przypomnień lekcji", it) }
+                    runCatchingCancellable { ep.noteScheduler().reschedule(force = true) }
+                        .onFailure { Log.w("SystemEvents", "Błąd przypomnień notatek", it) }
+                    runCatchingCancellable { ep.scheduler().reschedule() }
+                        .onFailure { Log.w("SystemEvents", "Błąd przypomnień lekcji", it) }
                     // updateNow (czekamy), nie requestUpdate: tamto tylko startuje korutynę
                     // i od razu wraca, więc po finish() proces mógł zostać zamknięty, zanim
                     // widżety (np. z nowymi akcjami wierszy po aktualizacji) się przerysowały.
                     ep.widgetUpdater().resetTicks()
                     ep.widgetUpdater().updateNow()
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { android.util.Log.w("SystemEvents", "Nie udało się odświeżyć po zdarzeniu systemowym", e) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Log.w("SystemEvents", "Nie udało się odświeżyć po zdarzeniu systemowym", e) }
             finally {
                 pending.finish()
             }

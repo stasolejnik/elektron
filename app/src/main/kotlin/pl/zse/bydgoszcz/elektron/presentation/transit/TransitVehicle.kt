@@ -31,6 +31,14 @@ import org.osmdroid.views.overlay.Overlay
 import pl.zse.bydgoszcz.elektron.R
 import pl.zse.bydgoszcz.elektron.domain.model.VehicleTrack
 import pl.zse.bydgoszcz.elektron.presentation.common.findActivity
+import pl.zse.bydgoszcz.elektron.presentation.common.EdgeToEdgeDialogWindow
+import android.content.Context
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 /**
  * Gdzie jest teraz autobus albo tramwaj kursu (po dotknięciu karty w Przejazdach): mapa z pojazdem, trasą
@@ -44,12 +52,12 @@ internal fun VehicleSheet(viewModel: TransitViewModel) {
     val current = view ?: return
     // Pozycja pobierana tylko, gdy aplikacja jest na ekranie. Obrót ekranu nie zamyka okna (stan jest
     // w ViewModelu); okno zamyka się przyciskiem, Wstecz albo po opuszczeniu Przejazdów.
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
     DisposableEffect(lifecycleOwner) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) viewModel.resumeVehicle()
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) viewModel.pauseVehicle()
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) viewModel.resumeVehicle()
+            if (event == Lifecycle.Event.ON_STOP) viewModel.pauseVehicle()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
@@ -58,12 +66,12 @@ internal fun VehicleSheet(viewModel: TransitViewModel) {
         }
     }
     // Okno dialogu nie dostaje wcięcia paska nawigacji - bierzemy je z okna aplikacji (dół mapy nad paskiem gestów).
-    val navBottom = with(androidx.compose.ui.platform.LocalDensity.current) {
-        androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(this).toDp()
+    val navBottom = with(LocalDensity.current) {
+        WindowInsets.navigationBars.getBottom(this).toDp()
     }
-    androidx.compose.ui.window.Dialog(onDismissRequest = viewModel::closeVehicle,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-      pl.zse.bydgoszcz.elektron.presentation.common.EdgeToEdgeDialogWindow()
+    Dialog(onDismissRequest = viewModel::closeVehicle,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+      EdgeToEdgeDialogWindow()
       Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = navBottom).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -165,7 +173,7 @@ private fun VehicleMap(track: VehicleTrack, platformId: String, shape: List<Pair
 }
 
 /** Rysowanie na mapie osmdroid: trasa, przystanki, Twój przystanek i pojazd. */
-private class VehicleOverlay(context: android.content.Context, private val dp: Float) : Overlay() {
+private class VehicleOverlay(context: Context, private val dp: Float) : Overlay() {
     var track: VehicleTrack? = null
     var platformId: String = ""
     var shape: List<Pair<Double, Double>>? = null

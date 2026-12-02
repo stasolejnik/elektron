@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.mapper
 
+import org.junit.Assert
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -18,11 +19,11 @@ class AnnouncementDateTest {
     }
 
     @Test fun coverImagesOnlyFromSchoolServers() {
-        org.junit.Assert.assertEquals("https://zse.bydgoszcz.pl/images/a.jpg", AnnouncementMapper.schoolImageUrl("http://zse.bydgoszcz.pl/images/a.jpg"))
-        org.junit.Assert.assertEquals("https://zse.edu.bydgoszcz.pl/a.jpg", AnnouncementMapper.schoolImageUrl("//zse.edu.bydgoszcz.pl/a.jpg"))
-        org.junit.Assert.assertEquals("https://zse.bydgoszcz.pl/images/b.png", AnnouncementMapper.schoolImageUrl("/images/b.png"))
-        org.junit.Assert.assertNull(AnnouncementMapper.schoolImageUrl("https://tracker.example/pixel.gif"))
-        org.junit.Assert.assertNull(AnnouncementMapper.schoolImageUrl("https://zse.bydgoszcz.pl.evil.example/a.jpg"))
-        org.junit.Assert.assertNull(AnnouncementMapper.schoolImageUrl("javascript:alert(1)"))
+        Assert.assertEquals("https://zse.bydgoszcz.pl/images/a.jpg", AnnouncementMapper.schoolImageUrl("http://zse.bydgoszcz.pl/images/a.jpg"))
+        Assert.assertEquals("https://zse.edu.bydgoszcz.pl/a.jpg", AnnouncementMapper.schoolImageUrl("//zse.edu.bydgoszcz.pl/a.jpg"))
+        Assert.assertEquals("https://zse.bydgoszcz.pl/images/b.png", AnnouncementMapper.schoolImageUrl("/images/b.png"))
+        Assert.assertNull(AnnouncementMapper.schoolImageUrl("https://tracker.example/pixel.gif"))
+        Assert.assertNull(AnnouncementMapper.schoolImageUrl("https://zse.bydgoszcz.pl.evil.example/a.jpg"))
+        Assert.assertNull(AnnouncementMapper.schoolImageUrl("javascript:alert(1)"))
     }
 }

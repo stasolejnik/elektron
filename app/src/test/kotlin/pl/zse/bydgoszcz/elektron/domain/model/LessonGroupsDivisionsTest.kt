@@ -3,6 +3,8 @@ package pl.zse.bydgoszcz.elektron.domain.model
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
 
 /** Szybki wybór grup według typu podziału (1/2 2/2, 1/3 2/3 3/3, WF). */
 class LessonGroupsDivisionsTest {
@@ -57,8 +59,8 @@ class LessonGroupsDivisionsTest {
     @Test
     fun peGroupsAreDetectedAsDivision() {
         // Plan 1F: wf-j1 i wf-j2 (część łączona z 1A) - wybór grupy WF.
-        fun lesson(n: Int, vararg subjects: String) = Lesson("$n", "o7", "1F", java.time.LocalDate.of(2026, 10, 6),
-            DayOfWeek.WTOREK, n, java.time.LocalTime.of(8, 0), java.time.LocalTime.of(8, 45),
+        fun lesson(n: Int, vararg subjects: String) = Lesson("$n", "o7", "1F", LocalDate.of(2026, 10, 6),
+            DayOfWeek.WTOREK, n, LocalTime.of(8, 0), LocalTime.of(8, 45),
             subjects.map { LessonGroup(it, null, null, null, null, null, null, null) }, null, null)
         val subjects = LessonGroups.detect(listOf(lesson(1, "wf-j2", "wf-j1"), lesson(2, "j.polski"), lesson(3, "wf-j1")))
         assertEquals(listOf(LessonGroups.DividedSubject("wf", listOf("j1", "j2"))), subjects)

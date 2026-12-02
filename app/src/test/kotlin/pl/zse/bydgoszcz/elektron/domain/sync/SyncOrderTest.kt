@@ -35,6 +35,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Kolejność pobierania przy pierwszej synchronizacji: zastępstwa bez klasy potrzebują planu i listy nauczycieli. */
 @RunWith(RobolectricTestRunner::class)
@@ -61,7 +62,7 @@ class SyncOrderTest {
         val date = LocalDate.now().with(DayOfWeek.MONDAY).plusWeeks(1)
         val raw = date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
         val sidebarGate = CompletableDeferred<Unit>()
-        val subsFetchedEarly = java.util.concurrent.atomic.AtomicBoolean(false)
+        val subsFetchedEarly = AtomicBoolean(false)
         // Plan podaje tylko skrót nauczyciela ("JK"), pełne nazwisko jest na liście nauczycieli (sidebar).
         val school = object : TimetableSource {
             override suspend fun fetchSidebar(): List<ClassListItemDto> {

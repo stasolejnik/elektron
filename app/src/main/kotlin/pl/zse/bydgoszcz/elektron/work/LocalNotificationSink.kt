@@ -24,6 +24,18 @@ import pl.zse.bydgoszcz.elektron.domain.model.Announcement
 import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.domain.model.LessonLinks
+import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
+import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
+import pl.zse.bydgoszcz.elektron.domain.model.SubjectStyles
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionNotice
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import pl.zse.bydgoszcz.elektron.widget.lessonIntent
+import android.app.Notification
+import android.net.Uri
+import java.time.LocalDate
+import java.time.LocalTime
 
 @Singleton
 class LocalNotificationSink @Inject constructor(
@@ -72,7 +84,7 @@ class LocalNotificationSink @Inject constructor(
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             }
         )
         mgr.createNotificationChannel(
@@ -87,17 +99,17 @@ class LocalNotificationSink @Inject constructor(
         if (!canNotify()) return
         // Treść jak w aplikacji (SubstitutionNotice). Nazwa przedmiotu po personalizacji.
         val styles = runCatchingCancellable { settings.subjectStyles.first() }.getOrDefault(emptyMap())
-        val subject = pl.zse.bydgoszcz.elektron.domain.model.SubjectStyles.displayName(originalSubject, styles)
-        val content = pl.zse.bydgoszcz.elektron.domain.model.SubstitutionNotice.content(sub, subject, java.time.LocalDate.now())
+        val subject = SubjectStyles.displayName(originalSubject, styles)
+        val content = SubstitutionNotice.content(sub, subject, LocalDate.now())
         // Jeden wpis w panelu na lekcję: poprawione zastępstwo (nowe ID) zastępuje poprzednią wersję.
-        val tag = pl.zse.bydgoszcz.elektron.domain.model.SubstitutionNotice.tag(sub)
+        val tag = SubstitutionNotice.tag(sub)
         val pi = PendingIntent.getActivity(
             context, tag.hashCode(), deepLinkIntent("substitutions"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val showInPlan = PendingIntent.getActivity(
-            context, tag.hashCode() xor 0x5A5A, pl.zse.bydgoszcz.elektron.widget.lessonIntent(context,
-                pl.zse.bydgoszcz.elektron.domain.model.LessonTarget(sub.date, sub.lessonNumber)).apply {
+            context, tag.hashCode() xor 0x5A5A, lessonIntent(context,
+                LessonTarget(sub.date, sub.lessonNumber)).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -126,7 +138,7 @@ class LocalNotificationSink @Inject constructor(
         // uruchamiała appkę, a potem przekierowywała (mignięcie ekranu appki).
         // Tylko bezpieczne adresy http(s); inaczej otwieramy sekcję Ogłoszeń w aplikacji.
         val target = if (SafeUrls.isWebUrl(ann.url)) {
-            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(ann.url.trim()))
+            Intent(Intent.ACTION_VIEW, Uri.parse(ann.url.trim()))
                 .addCategory(Intent.CATEGORY_BROWSABLE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         } else deepLinkIntent("announcements")
@@ -169,11 +181,11 @@ class LocalNotificationSink @Inject constructor(
         safeNotify(title.hashCode(), n)
     }
 
-    override suspend fun postSchoolNotice(date: java.time.LocalDate, notice: pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice) {
+    override suspend fun postSchoolNotice(date: LocalDate, notice: SchoolNotice) {
         if (!canNotify()) return
-        val today = pl.zse.bydgoszcz.elektron.domain.util.AppClock.today()
+        val today = AppClock.today()
         // Dzień jak w powiadomieniach o zastępstwach: "dziś", "jutro", "poniedziałek 12.10".
-        val day = pl.zse.bydgoszcz.elektron.domain.model.SubstitutionNotice.dayLabel(date, today).replaceFirstChar { it.lowercase() }
+        val day = SubstitutionNotice.dayLabel(date, today).replaceFirstChar { it.lowercase() }
         val text = notice.displayText.take(1000)
         val pi = PendingIntent.getActivity(context, NOTICE_ID_BASE + (date.toEpochDay() % 1000).toInt(), deepLinkIntent("substitutions"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -193,19 +205,19 @@ class LocalNotificationSink @Inject constructor(
     fun canPostNotes(): Boolean = canNotify() && NotificationManagerCompat.from(context).areNotificationsEnabled() &&
         context.getSystemService(NotificationManager::class.java)?.getNotificationChannel(CHANNEL_NOTES)?.importance != NotificationManager.IMPORTANCE_NONE
 
-    suspend fun postNote(note: pl.zse.bydgoszcz.elektron.domain.model.LessonNote, subject: String, changed: Boolean = false): Boolean {
+    suspend fun postNote(note: LessonNote, subject: String, changed: Boolean = false): Boolean {
         if (!canPostNotes()) return false
-        val target = pl.zse.bydgoszcz.elektron.domain.model.LessonTarget(note.date, note.number)
+        val target = LessonTarget(note.date, note.number)
         val intent = deepLinkIntent("timetable").apply {
             removeExtra(EXTRA_DEEP_LINK)
-            putExtra(pl.zse.bydgoszcz.elektron.domain.model.LessonLinks.EXTRA_LESSON,
-                pl.zse.bydgoszcz.elektron.domain.model.LessonLinks.deepLink(target))
-            data = android.net.Uri.parse(pl.zse.bydgoszcz.elektron.domain.model.LessonLinks.uri(target))
+            putExtra(LessonLinks.EXTRA_LESSON,
+                LessonLinks.deepLink(target))
+            data = Uri.parse(LessonLinks.uri(target))
         }
         val pi = PendingIntent.getActivity(context, note.key.hashCode(), intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val day = pl.zse.bydgoszcz.elektron.domain.model.SubstitutionNotice.dayLabel(note.date,
-            pl.zse.bydgoszcz.elektron.domain.util.AppClock.today())
+        val day = SubstitutionNotice.dayLabel(note.date,
+            AppClock.today())
         val body = "$day, ${note.number}. lekcja\n" +
             (if (changed) "Plan się zmienił. Notatka zapisana dla: ${pl.zse.bydgoszcz.elektron.domain.model.LessonNote.subjectLabel(note.subject)}.\n" else "") + note.text
         val n = NotificationCompat.Builder(context, CHANNEL_NOTES).setSmallIcon(R.drawable.ic_stat_elektron)
@@ -242,7 +254,7 @@ class LocalNotificationSink @Inject constructor(
 
     /** Ciche godziny z Ustawień: powiadomienie bez dźwięku i wibracji. */
     private suspend fun isQuietNow(): Boolean =
-        runCatchingCancellable { settings.quietHours.first().isQuiet(java.time.LocalTime.now()) }.getOrDefault(false)
+        runCatchingCancellable { settings.quietHours.first().isQuiet(LocalTime.now()) }.getOrDefault(false)
 
     private fun deepLinkIntent(route: String): Intent =
         Intent(context, ElektronActivity::class.java).apply {
@@ -250,7 +262,7 @@ class LocalNotificationSink @Inject constructor(
             putExtra(EXTRA_DEEP_LINK, route)
         }
 
-    private fun safeNotify(id: Int, n: android.app.Notification) {
+    private fun safeNotify(id: Int, n: Notification) {
         try { NotificationManagerCompat.from(context).notify(id, n) }
         catch (e: SecurityException) { Log.w(TAG, "Brak uprawnień", e) }
     }

@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto
+import org.junit.Assert
 
 /** Zajęcia łączone ("Wychowanie fizyczne - Zajęcia Świetlicowe", 9.10.2026): klasa i grupa z planu. */
 class ClasslessSubstitutionsTest {
@@ -89,12 +90,12 @@ class ClasslessSubstitutionsTest {
         val other = entry.copy(originalTeacher = "Anna Nowak", lessonNumber = 4)
         val resolved = listOf(entry.copy(classShortName = "1A", groupNumber = 2))
         val left = ClasslessSubstitutions.unassigned(listOf(entry, other), resolved)
-        org.junit.Assert.assertEquals(listOf(other.copy(classShortName = "", groupNumber = null)), left)
+        Assert.assertEquals(listOf(other.copy(classShortName = "", groupNumber = null)), left)
         val stored = SubstitutionMapper.toEntity(left.single())!!
-        org.junit.Assert.assertEquals("", stored.classShortName)
-        org.junit.Assert.assertEquals("Wychowanie fizyczne", stored.originalSubject)
+        Assert.assertEquals("", stored.classShortName)
+        Assert.assertEquals("Wychowanie fizyczne", stored.originalSubject)
         // Wpis z klasą nie bierze przedmiotu ze strony.
-        org.junit.Assert.assertNull(SubstitutionMapper.toEntity(resolved.single())!!.originalSubject)
+        Assert.assertNull(SubstitutionMapper.toEntity(resolved.single())!!.originalSubject)
     }
 
     @Test fun classesNamedInRealNotes() {

@@ -21,6 +21,11 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.ui.unit.dp
+import pl.zse.bydgoszcz.elektron.work.DeveloperTools
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 
 /**
  * Tryb dewelopera: symulowany czas. Wybrany dzień i godzina dalej płyną; plan, zastępstwa,
@@ -67,13 +72,13 @@ internal fun DevTimeRows(offset: Long, onSimulate: (LocalDateTime) -> Unit, onRe
 @Composable
 internal fun DevSimulationDialogs(
     dialog: SettingsViewModel.DevDialog?,
-    onSubstitution: (pl.zse.bydgoszcz.elektron.work.DeveloperTools.SubstitutionDraft) -> Unit,
+    onSubstitution: (DeveloperTools.SubstitutionDraft) -> Unit,
     onAnnouncement: (title: String, text: String, templateId: String?) -> Unit,
     onCustomSubstitution: () -> Unit,
     onCustomAnnouncement: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val Drafts = pl.zse.bydgoszcz.elektron.work.DeveloperTools.SubstitutionDraft
+    val Drafts = DeveloperTools.SubstitutionDraft
     when (dialog) {
         null -> Unit
         is SettingsViewModel.DevDialog.Substitution -> {
@@ -97,31 +102,31 @@ internal fun DevSimulationDialogs(
             var teacher by rememberSaveable { mutableStateOf("J. Testowy") }
             var room by rememberSaveable { mutableStateOf("108") }
             var notes by rememberSaveable { mutableStateOf("") }
-            androidx.compose.material3.AlertDialog(
+            AlertDialog(
                 onDismissRequest = onDismiss,
                 title = { Text("Własne zastępstwo") },
                 text = {
-                    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Na najbliższej lekcji. Puste pole zastępcy - lekcja bez zastępcy (np. zwolnienie).")
-                        androidx.compose.material3.OutlinedTextField(teacher, { teacher = it.take(80) }, label = { Text("Zastępca") }, singleLine = true)
-                        androidx.compose.material3.OutlinedTextField(room, { room = it.take(80) }, label = { Text("Sala lub informacja") }, singleLine = true)
-                        androidx.compose.material3.OutlinedTextField(notes, { notes = it.take(200) }, label = { Text("Uwagi") })
+                        OutlinedTextField(teacher, { teacher = it.take(80) }, label = { Text("Zastępca") }, singleLine = true)
+                        OutlinedTextField(room, { room = it.take(80) }, label = { Text("Sala lub informacja") }, singleLine = true)
+                        OutlinedTextField(notes, { notes = it.take(200) }, label = { Text("Uwagi") })
                     }
                 },
-                confirmButton = { TextButton(onClick = { onSubstitution(pl.zse.bydgoszcz.elektron.work.DeveloperTools.SubstitutionDraft(teacher, room, notes)) }) { Text("Symuluj") } },
+                confirmButton = { TextButton(onClick = { onSubstitution(DeveloperTools.SubstitutionDraft(teacher, room, notes)) }) { Text("Symuluj") } },
                 dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } }
             )
         }
         SettingsViewModel.DevDialog.CustomAnnouncement -> {
             var title by rememberSaveable { mutableStateOf("Symulowane ogłoszenie") }
             var text by rememberSaveable { mutableStateOf("") }
-            androidx.compose.material3.AlertDialog(
+            AlertDialog(
                 onDismissRequest = onDismiss,
                 title = { Text("Własne ogłoszenie") },
                 text = {
-                    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.material3.OutlinedTextField(title, { title = it.take(200) }, label = { Text("Tytuł") }, singleLine = true)
-                        androidx.compose.material3.OutlinedTextField(text, { text = it.take(2000) }, label = { Text("Treść") }, minLines = 3)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(title, { title = it.take(200) }, label = { Text("Tytuł") }, singleLine = true)
+                        OutlinedTextField(text, { text = it.take(2000) }, label = { Text("Treść") }, minLines = 3)
                     }
                 },
                 confirmButton = { TextButton(onClick = { onAnnouncement(title, text, null) }) { Text("Symuluj") } },

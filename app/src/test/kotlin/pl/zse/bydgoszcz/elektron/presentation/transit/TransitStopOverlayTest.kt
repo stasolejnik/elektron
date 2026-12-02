@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolTransit
 import pl.zse.bydgoszcz.elektron.domain.model.TransitDestination
@@ -75,7 +76,7 @@ class TransitStopOverlayTest {
             map.controller.setCenter(GeoPoint(SchoolTransit.LATITUDE, SchoolTransit.LONGITUDE))
             val canvas = Canvas(bitmap)
             TransitStopOverlay(1f, 12f) {}.draw(canvas, map, false)
-            val shadow = org.robolectric.Shadows.shadowOf(canvas)
+            val shadow = Shadows.shadowOf(canvas)
             assertTrue((0 until shadow.textHistoryCount).any { shadow.getDrawnTextEvent(it).text == "Szkoła" })
         } finally { bitmap.recycle(); map.onDetach() }
     }

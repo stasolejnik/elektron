@@ -17,6 +17,7 @@ import pl.zse.bydgoszcz.elektron.domain.repository.NotificationsRepository
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+import pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException
 
 @Singleton
 class NotificationsRepositoryImpl @Inject constructor(
@@ -100,7 +101,7 @@ class NotificationsRepositoryImpl @Inject constructor(
     override fun observeLastSyncError(): Flow<String?> =
         syncStateDao.observe(KEY_LAST_ERROR).map { e ->
             // Po aktualizacji z rc7 zapisany tam komunikat do pierwszej synchronizacji - w nowej, łagodnej postaci.
-            pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException.normalize(e?.message?.takeIf { m -> m.isNotBlank() })
+            IncompleteSchoolDataException.normalize(e?.message?.takeIf { m -> m.isNotBlank() })
         }.distinctUntilChanged()
     override suspend fun setLastSyncError(msg: String?) = withContext(Dispatchers.IO) {
         syncStateDao.upsert(SyncStateEntity(KEY_LAST_ERROR, Instant.now().epochSecond, "ok", msg ?: ""))

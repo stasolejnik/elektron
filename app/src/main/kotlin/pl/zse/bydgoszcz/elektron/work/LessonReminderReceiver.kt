@@ -3,10 +3,12 @@ package pl.zse.bydgoszcz.elektron.work
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,10 +35,10 @@ class LessonReminderReceiver : BroadcastReceiver() {
             try {
                 // goAsync daje ok. 10 s - dłużej system uznałby odbiornik za zawieszony.
                 withTimeoutOrNull(8_000) { handle(ep, intent) }
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.w("LessonReminder", "Nie udało się sprawdzić przypomnienia", e)
+                Log.w("LessonReminder", "Nie udało się sprawdzić przypomnienia", e)
             } finally {
                 pending.finish()
             }

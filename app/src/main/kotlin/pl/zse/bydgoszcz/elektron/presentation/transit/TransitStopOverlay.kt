@@ -3,6 +3,7 @@ package pl.zse.bydgoszcz.elektron.presentation.transit
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Point
 import android.graphics.RectF
 import android.view.MotionEvent
@@ -35,7 +36,7 @@ internal class TransitStopOverlay(
     var surface: Int = Color.WHITE
     var textColor: Int = Color.BLACK
     private val schoolPoint = GeoPoint(SchoolTransit.LATITUDE, SchoolTransit.LONGITUDE)
-    private val schoolRoof = android.graphics.Path().apply { moveTo(-7f, -2f); lineTo(0f, -8f); lineTo(7f, -2f); close() }
+    private val schoolRoof = Path().apply { moveTo(-7f, -2f); lineTo(0f, -8f); lineTo(7f, -2f); close() }
     private val labelWidths = mutableMapOf<String, Float>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.textSize = textSize }

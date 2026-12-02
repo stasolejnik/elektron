@@ -10,6 +10,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.UpdateChannel
 import pl.zse.bydgoszcz.elektron.domain.model.SubjectStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -69,8 +70,8 @@ interface SettingsRepository {
     suspend fun setAccent(value: AccentSetting)
 
     /** Główny wygląd (tła i karty) - Ustawienia -> Wygląd; domyślnie klasyczny. */
-    val look: Flow<pl.zse.bydgoszcz.elektron.domain.model.LookSetting> get() = flowOf(pl.zse.bydgoszcz.elektron.domain.model.LookSetting())
-    suspend fun setLook(value: pl.zse.bydgoszcz.elektron.domain.model.LookSetting) {}
+    val look: Flow<LookSetting> get() = flowOf(LookSetting())
+    suspend fun setLook(value: LookSetting) {}
 
     val widgetLook: Flow<WidgetLook>
     suspend fun setWidgetLook(value: WidgetLook)

@@ -19,6 +19,8 @@ import pl.zse.bydgoszcz.elektron.data.remote.dto.TimetableDto
 import pl.zse.bydgoszcz.elektron.data.remote.sources.TimetableSource
 import java.time.DayOfWeek
 import java.time.LocalDate
+import pl.zse.bydgoszcz.elektron.data.local.LessonEntity
+import java.time.format.DateTimeFormatter
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -58,7 +60,7 @@ class TimetableRepositoryImplTest {
     fun oldWeeksArePruned() = runTest {
         // Dawniej stare tygodnie zostawały w bazie na zawsze.
         val farBack = monday.minusWeeks(10)
-        db.lessonDao().upsertAll(listOf(pl.zse.bydgoszcz.elektron.data.local.LessonEntity(
+        db.lessonDao().upsertAll(listOf(LessonEntity(
             id = "o3|${farBack.toEpochDay()}|1", classId = "o3", className = "1D", dateEpochDay = farBack.toEpochDay(),
             dayOfWeekIso = 1, number = 1, timeFrom = "08:00", timeTo = "08:45", note = null
         )))
@@ -122,7 +124,7 @@ class TimetableRepositoryImplTest {
         // Zapisany wcześniej plan minionego tygodnia (z tamtego czasu) zostaje nietknięty.
         repoWithPlan("stary", null).syncTimetable("o3", monday)
         val lastWeek = monday.minusWeeks(1)
-        db.lessonDao().upsertAll(listOf(pl.zse.bydgoszcz.elektron.data.local.LessonEntity(
+        db.lessonDao().upsertAll(listOf(LessonEntity(
             id = "o3|${lastWeek.toEpochDay()}|1", classId = "o3", className = "1D", dateEpochDay = lastWeek.toEpochDay(),
             dayOfWeekIso = 1, number = 1, timeFrom = "08:00", timeTo = "08:45", note = null
         )))
@@ -157,7 +159,7 @@ class TimetableRepositoryImplTest {
         // Lekcja w poniedziałek i w piątek.
         override suspend fun fetchTimetable(classId: String) = TimetableDto(
             classId = classId, className = "1D 1D PBŚ", generatedAt = null,
-            validFrom = validFrom?.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")),
+            validFrom = validFrom?.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")),
             lessons = listOf(1, 5).map { day ->
                 LessonCellDto(1, "08:00", "08:45", day, listOf(LessonGroupDto(subject, "Ch", null, "105", null, null, null)), null)
             })
@@ -207,7 +209,7 @@ class TimetableRepositoryImplTest {
     @Test
     fun storedLessonWithUnreadableTimeIsSkipped() = runTest {
         // Lekcja zapisana dawniej z pustą godziną (pokazywana jako 00:00) - pomijana przy odczycie.
-        fun lesson(number: Int, from: String, to: String) = pl.zse.bydgoszcz.elektron.data.local.LessonEntity(
+        fun lesson(number: Int, from: String, to: String) = LessonEntity(
             id = "o3|${monday.toEpochDay()}|$number", classId = "o3", className = "1D", dateEpochDay = monday.toEpochDay(),
             dayOfWeekIso = 1, number = number, timeFrom = from, timeTo = to, note = null
         )

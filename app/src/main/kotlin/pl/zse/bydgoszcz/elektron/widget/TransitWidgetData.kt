@@ -12,6 +12,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import pl.zse.bydgoszcz.elektron.domain.model.TransitTimes
 
 /**
  * Widżet "Przejazdy": najbliższe kursy w kierunku według pory - do połowy dnia lekcji dojazd do szkoły,
@@ -130,10 +131,10 @@ internal object TransitWidgetData {
     private fun time(ms: Long, zone: ZoneId) = Instant.ofEpochMilli(ms).atZone(zone).format(TIME)
 
     /** "za 11 min", "za 1 h 23 min" - jak w zakładce (wspólne [pl.zse.bydgoszcz.elektron.domain.model.TransitTimes]). */
-    fun until(departureMs: Long, nowMs: Long): String = pl.zse.bydgoszcz.elektron.domain.model.TransitTimes.until(departureMs, nowMs)
+    fun until(departureMs: Long, nowMs: Long): String = TransitTimes.until(departureMs, nowMs)
 
     /** "12 min", "1 h 12 min", "2 h". */
-    private fun short(minutes: Long): String = pl.zse.bydgoszcz.elektron.domain.model.TransitTimes.duration(minutes)
+    private fun short(minutes: Long): String = TransitTimes.duration(minutes)
 
     /** [byStop] - ze szkoły przy "Szkoła" (kursy z różnych przystanków): nazwa przystanku zamiast kierunku pojazdu. */
     private fun row(trip: TransitJourney, toSchool: Boolean, nowMs: Long, lessonStartMs: Long?, zone: ZoneId, byStop: Boolean = true): Row {

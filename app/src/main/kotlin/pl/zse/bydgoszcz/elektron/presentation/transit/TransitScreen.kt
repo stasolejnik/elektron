@@ -40,6 +40,19 @@ import pl.zse.bydgoszcz.elektron.presentation.common.*
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
+import pl.zse.bydgoszcz.elektron.domain.model.TransitCommute
+import pl.zse.bydgoszcz.elektron.domain.model.TransitLive
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.delay
+import androidx.compose.animation.core.animateFloatAsState
 
 private val transitTime = DateTimeFormatter.ofPattern("HH:mm")
 private val transitZone get() = ZoneId.systemDefault()
@@ -49,7 +62,7 @@ internal fun formatTransitTime(timeMs: Long, referenceMs: Long = AppClock.millis
     val prefix = when (time.toLocalDate()) {
         today -> ""
         today.plusDays(1) -> "jutro "
-        else -> time.format(pl.zse.bydgoszcz.elektron.domain.model.DateTexts.DAY_MONTH) + " "
+        else -> time.format(DateTexts.DAY_MONTH) + " "
     }
     return prefix + time.format(transitTime)
 }
@@ -99,7 +112,7 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
             .let { if (state.preferences.strictOrigin == null) TransitJourneys.walkable(it, nowMs, live) else it }
             // Ze szkoły od najbliższego odjazdu (z opóźnieniem na żywo) - dawniej według przyjazdu do celu, więc
             // kurs "za 14 min" bywał nad "za 11 min". Do szkoły lista już jest według odjazdu.
-            .let { if (toSchool) it else it.sortedBy { trip -> pl.zse.bydgoszcz.elektron.domain.model.TransitLive.expected(trip, live) } }
+            .let { if (toSchool) it else it.sortedBy { trip -> TransitLive.expected(trip, live) } }
     }
     // Po odrzuceniu kursów, na które nie da się dojść, lista bywa krótsza niż żądana - dociągamy
     // kolejne okno planera sami (z limitem, żeby nie pytać w kółko), zamiast pokazywać jeden kurs.
@@ -133,11 +146,11 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
     val canRefresh = !loading && !moreLoading && editable && state.preferences.destination != null
     // Planer bywa wolny (każde stanowisko to osobne zapytanie) - po kilku sekundach wyjaśnienie zamiast samego paska.
     var slow by remember { mutableStateOf(false) }
-    LaunchedEffect(loading) { slow = false; if (loading) { kotlinx.coroutines.delay(6_000); slow = true } }
+    LaunchedEffect(loading) { slow = false; if (loading) { delay(6_000); slow = true } }
     // Zwarty pasek zamiast dużego tytułu: trasa i pierwsze połączenia mieszczą się na jednym ekranie.
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Przejazdy", modifier = androidx.compose.ui.Modifier.semantics { heading() }) },
+            title = { Text("Przejazdy", modifier = Modifier.semantics { heading() }) },
             navigationIcon = { if (onClose != null) IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Zamknij Przejazdy") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
         )
@@ -150,11 +163,11 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
         }
         val canShowEarlier = firstShown > 0
         val showEarlier: () -> Unit = { earlierCount = anchor - firstShown + 3 }
-        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val listState = rememberLazyListState()
         // "Pokaż więcej" przyciskiem albo wyraźnym przeciągnięciem w górę na końcu listy (nie samym przewinięciem
         // do dołu - dawniej kursy dociągały się same, a krótki ruch już wczytywał kolejne).
         val pullAction by rememberUpdatedState(if (canShowMore && !loading && !moreLoading) showMore else null)
-        val density = androidx.compose.ui.platform.LocalDensity.current
+        val density = LocalDensity.current
         val pullThreshold = with(density) { 120.dp.toPx() }
         // Źródła danych przy dolnej krawędzi: widać je na końcu listy (pod "Pokaż więcej"), a przy krótkiej liście - na dole ekranu.
         var creditsHeight by remember { mutableIntStateOf(0) }
@@ -165,8 +178,8 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
         // Nie ma czego odświeżać (np. bez przystanku): krótki obrót i powrót - inaczej wskaźnik zostawał
         // przy krawędzi, bo stan odświeżania się nie zmieniał.
         var bounce by remember { mutableStateOf(false) }
-        LaunchedEffect(bounce) { if (bounce) { kotlinx.coroutines.delay(350); bounce = false } }
-        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        LaunchedEffect(bounce) { if (bounce) { delay(350); bounce = false } }
+        PullToRefreshBox(
             isRefreshing = (pulled && loading) || bounce,
             onRefresh = { if (canRefresh) { pulled = true; visibleCount = 3; viewModel.loadJourneys(force = true, minimumCount = 3) } else bounce = true },
             modifier = Modifier.fillMaxSize().padding(padding)
@@ -252,7 +265,7 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
             }
         }
         if (state.preferences.destination != null) {
-            val creditsAlpha by androidx.compose.animation.core.animateFloatAsState(if (atEnd) 1f else 0f, label = "credits")
+            val creditsAlpha by animateFloatAsState(if (atEnd) 1f else 0f, label = "credits")
             TransitCredits(enabled = atEnd, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
                 .onSizeChanged { creditsHeight = it.height }.graphicsLayer { alpha = creditsAlpha })
         }
@@ -307,7 +320,7 @@ private fun RoutePoint(label: String, stop: RouteStop, enabled: Boolean) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             Text(stop.name ?: stop.placeholder, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                overflow = TextOverflow.Ellipsis,
                 color = if (placeholder) colors.onSurfaceVariant else colors.onSurface)
         }
         stop.onClear?.let { clear -> IconButton(onClick = clear, enabled = enabled) { Icon(Icons.Filled.Close, stop.clearLabel) } }
@@ -331,10 +344,10 @@ internal fun JourneyCard(trip: TransitJourney, nowMs: Long, onClick: (() -> Unit
     val shift = departure - trip.departureMs
     ElektronCard(onClick = onClick, onClickLabel = onClickLabel) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         @Composable fun Until(modifier: Modifier = Modifier) = Text(TransitTimes.until(departure, nowMs), style = MaterialTheme.typography.titleLarge,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = colors.primary, maxLines = 1, modifier = modifier)
+            fontWeight = FontWeight.SemiBold, color = colors.primary, maxLines = 1, modifier = modifier)
         // "Odjazd: Rycerska" zamiast "z Rycerska" (nazw przystanków się nie odmienia).
         val departureText = "Odjazd: ${first.fromName}"
-        if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
+        if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
             // Duża czcionka: cel na całą szerokość, "za X min" z godziną pod nim, przystanek odjazdu w osobnym wierszu.
             // Dawniej w jednym wierszu z godziną zostawało z niego "Odja…", a cel łamał się w środku słowa.
             RideTo(first.line, first.toName)
@@ -344,7 +357,7 @@ internal fun JourneyCard(trip: TransitJourney, nowMs: Long, onClick: (() -> Unit
                 Text(formatTransitTime(departure, nowMs), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
             }
             if (showDeparture) Text(departureText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { RideTo(first.line, first.toName) }
@@ -353,7 +366,7 @@ internal fun JourneyCard(trip: TransitJourney, nowMs: Long, onClick: (() -> Unit
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (showDeparture) Text(departureText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                    modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 else Spacer(Modifier.weight(1f))
                 live?.let { LiveChip(it); Spacer(Modifier.width(6.dp)) }
                 Text(formatTransitTime(departure, nowMs), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
@@ -372,7 +385,7 @@ internal fun JourneyCard(trip: TransitJourney, nowMs: Long, onClick: (() -> Unit
         if (atSchool != null) {
             // Godzina na przystanku (wysiadka), a zapas - do lekcji, razem z dojściem do szkoły.
             val atStop = trip.rides.last().arrivalMs + shift
-            val slack = lessonStartMs?.let { pl.zse.bydgoszcz.elektron.domain.model.TransitCommute.slackMinutes(atSchool + shift, it) }
+            val slack = lessonStartMs?.let { TransitCommute.slackMinutes(atSchool + shift, it) }
             val text = "Na przystanku ${if (shift != 0L) "ok. " else ""}${formatTransitTime(atStop, nowMs)}" + when {
                 slack == null -> ""
                 slack < 0 -> " · spóźnienie ${TransitTimes.duration(-slack)}"
@@ -381,7 +394,7 @@ internal fun JourneyCard(trip: TransitJourney, nowMs: Long, onClick: (() -> Unit
             }
             // Bez czerwieni (odstawała od reszty karty): spóźnienie pogrubione w kolorze tekstu.
             Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface,
-                fontWeight = if (slack != null && slack < 0) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
+                fontWeight = if (slack != null && slack < 0) FontWeight.SemiBold else null)
         }
     } }
 }
@@ -403,7 +416,7 @@ private fun LiveChip(status: LiveStatus) {
     Surface(color = colors.secondaryContainer, shape = MaterialTheme.shapes.extraSmall,
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description }) {
         Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(colors.onSecondaryContainer))
+            Box(Modifier.size(6.dp).clip(CircleShape).background(colors.onSecondaryContainer))
             Spacer(Modifier.width(4.dp))
             Text(text, style = MaterialTheme.typography.labelSmall, color = colors.onSecondaryContainer, maxLines = 1)
         }
@@ -425,7 +438,7 @@ private fun RideTo(line: String, stop: String) {
         Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
         // Miejsce na złamanie po łączniku w nazwie ("Skłodowskiej-|Curie") - przy dużej czcionce dawniej "Skłodowskiej-Cur / ie".
         Text(stop.replace(WORD_HYPHEN, "-\u200B"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -440,11 +453,11 @@ private fun TransitCredits(enabled: Boolean, modifier: Modifier = Modifier) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Połączenia i opóźnienia na żywo: BUSearch (Szymon Czaja)", style = style, color = color,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            textAlign = TextAlign.Center,
             modifier = Modifier.pressable(enabled = enabled, onClickLabel = "Otwórz stronę BUSearch") { SafeUrls.open(context, "https://busearch.pl/bydgoszcz") }
                 .minimumInteractiveComponentSize().padding(horizontal = 8.dp))
         Text("Mapa: © OpenStreetMap", style = style, color = color,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            textAlign = TextAlign.Center,
             modifier = Modifier.pressable(enabled = enabled, onClickLabel = "Otwórz informacje o OpenStreetMap") { SafeUrls.open(context, "https://www.openstreetmap.org/copyright") }
                 .minimumInteractiveComponentSize().padding(horizontal = 8.dp))
     }
@@ -454,7 +467,7 @@ private fun TransitCredits(enabled: Boolean, modifier: Modifier = Modifier) {
  * Wyraźne przeciągnięcie w górę na końcu listy kursów wczytuje kolejne (próg [thresholdPx], wyższy niż dawniej -
  * krótki ruch nie wystarcza). Tylko gest zaczęty przy końcu listy: ruch, który przewijał listę, nie wczytuje.
  */
-private fun Modifier.pullUpAtEnd(state: androidx.compose.foundation.lazy.LazyListState, thresholdPx: Float, onPull: () -> Unit) =
+private fun Modifier.pullUpAtEnd(state: LazyListState, thresholdPx: Float, onPull: () -> Unit) =
     pointerInput(state, thresholdPx) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
