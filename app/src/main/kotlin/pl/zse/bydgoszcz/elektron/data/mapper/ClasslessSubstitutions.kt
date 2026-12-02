@@ -112,6 +112,18 @@ internal object ClasslessSubstitutions {
     private val ARABIC_CLASS = Regex("(?<![\\p{L}\\d.])([1-5])(\\p{L})(?![\\p{L}\\d])")
     private val ROMAN_CLASS = Regex("(?<![\\p{L}\\d])(IV|V|I{1,3}) ?(\\p{Lu})(?![\\p{L}\\d])")
     private val ROMAN = mapOf("I" to 1, "II" to 2, "III" to 3, "IV" to 4, "V" to 5)
+    private val UNCHANGED_AFTER = Regex("^\\s*[-–:]?\\s*(bez\\s+zmian|normalnie|zgodnie\\s+z\\s+planem|wg\\.?\\s+planu|wed[lł]ug\\s+planu)", RegexOption.IGNORE_CASE)
+    private val UNCHANGED_BEFORE = Regex("bez\\s+zmian\\s*(dla|:)", RegexOption.IGNORE_CASE)
+
+    /**
+     * Klasa z dopiskiem "bez zmian" ("4A - lekcja w s. 218; 2C bez zmian", "bez zmian dla 2C") - nic się dla niej
+     * nie zmienia, więc nie dostaje kopii zastępstwa. Fragment do najbliższego średnika, przecinka albo kropki.
+     */
+    private fun unchanged(notes: String, range: IntRange): Boolean {
+        val after = notes.substring(range.last + 1).takeWhile { it !in ";,.\n" }
+        val before = notes.substring(0, range.first).takeLastWhile { it !in ";.\n" }
+        return UNCHANGED_AFTER.containsMatchIn(after) || UNCHANGED_BEFORE.containsMatchIn(before)
+    }
 
     /**
      * Klasy wymienione w uwagach szkoły: "4A-", "2D", "2i", rzymskie "IVJ" - tylko te z listy klas [known].
@@ -121,8 +133,10 @@ internal object ClasslessSubstitutions {
         if (notes.isNullOrBlank()) return emptyList()
         val found = ARABIC_CLASS.findAll(notes).mapNotNull { m ->
             val letter = m.groupValues[2]
-            if (letter == "h") null else m.groupValues[1] + letter.uppercase(Locale.ROOT)
-        } + ROMAN_CLASS.findAll(notes).map { m -> "${ROMAN.getValue(m.groupValues[1])}${m.groupValues[2]}" }
+            if (letter == "h" || unchanged(notes, m.range)) null else m.groupValues[1] + letter.uppercase(Locale.ROOT)
+        } + ROMAN_CLASS.findAll(notes).mapNotNull { m ->
+            if (unchanged(notes, m.range)) null else "${ROMAN.getValue(m.groupValues[1])}${m.groupValues[2]}"
+        }
         val upperKnown = known.associateBy { it.uppercase(Locale.ROOT) }
         return found.mapNotNull { upperKnown[it] }.distinct().toList()
     }

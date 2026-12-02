@@ -66,18 +66,21 @@ class TransitWidget : GlanceAppWidget() {
         }
     }
 
-    private suspend fun loadState(context: Context): TransitWidgetData.State = runCatchingCancellable {
-        val ep = WidgetDataLoader.entryPoint(context)
-        val prefs = ep.transitPreferences().preferences.first()
-        val lessons = ep.transitSchoolDay().lessons.first()
-        val now = AppClock.now()
-        val result = ep.transitJourneys().loadLast()
-        val auto = TransitWidgetData.autoRefresh(lessons, now)
-        val state = TransitWidgetData.build(prefs, lessons, result, now, status = ep.transitWidgetRefresher().status(result?.fetchedAt), auto = auto)
-        // W ciągu dnia nieświeży wynik odświeża się w tle sam (z limitem częstotliwości w odświeżaczu) - bez dotykania widżetu.
-        if (state is TransitWidgetData.State.Ready && auto) ep.transitWidgetRefresher().refreshInBackground()
-        state
-    }.getOrDefault(TransitWidgetData.State.Failed)
+    companion object {
+        /** Stan widżetu z zapisanego wyniku połączeń (także do planowania alarmu w [WidgetUpdater.scheduleNextTick]). */
+        suspend fun loadState(context: Context): TransitWidgetData.State = runCatchingCancellable {
+            val ep = WidgetDataLoader.entryPoint(context)
+            val prefs = ep.transitPreferences().preferences.first()
+            val lessons = ep.transitSchoolDay().lessons.first()
+            val now = AppClock.now()
+            val result = ep.transitJourneys().loadLast()
+            val auto = TransitWidgetData.autoRefresh(lessons, now)
+            val state = TransitWidgetData.build(prefs, lessons, result, now, status = ep.transitWidgetRefresher().status(result?.fetchedAt), auto = auto)
+            // W ciągu dnia nieświeży wynik odświeża się w tle sam (z limitem częstotliwości w odświeżaczu) - bez dotykania widżetu.
+            if (state is TransitWidgetData.State.Ready && auto) ep.transitWidgetRefresher().refreshInBackground()
+            state
+        }.getOrDefault(TransitWidgetData.State.Failed)
+    }
 
     @Composable
     private fun Content(state: TransitWidgetData.State) {

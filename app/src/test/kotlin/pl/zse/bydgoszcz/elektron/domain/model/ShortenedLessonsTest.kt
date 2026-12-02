@@ -110,4 +110,25 @@ class ShortenedLessonsTest {
         assertTrue(marked.shortened!!.uncertain)
         assertEquals("Lekcje skrócone - godziny w informacji szkoły", ShortenedLessons.label(marked.shortened!!))
     }
+
+    // Raport 02.12.2026 (B6-B8): informacje szkoły odczytywane błędnie.
+    private val thursday = LocalDate.of(2026, 12, 3)
+
+    @Test fun negationAboutAnotherDayDoesNotCancelThisDay() {
+        val day = ShortenedLessons.detect("Lekcje skrócone do 30 minut. W piątek lekcje nie będą skrócone.", thursday)
+        assertSame(ShortenedLessons.SCHOOL_TIMES, day!!.times)
+        assertNull(ShortenedLessons.detect("Lekcje nie będą skrócone.", thursday))
+    }
+
+    @Test fun clockTimeIsNotALessonNumber() {
+        assertNull(ShortenedLessons.detect("Zajęcia odwołane od 9.40.", thursday)?.suspendedFrom)
+        assertNull(ShortenedLessons.detect("Zajęcia do 10.35.", thursday)?.suspendedFrom)
+        assertEquals(9, ShortenedLessons.detect("Zajęcia odwołane od 9h lekcyjnej.", thursday)?.suspendedFrom)
+        assertEquals(6, ShortenedLessons.detect("Zajęcia do 5 lekcji.", thursday)?.suspendedFrom)
+    }
+
+    @Test fun allClassesIsNotPartOfTheSchool() {
+        assertSame(ShortenedLessons.SCHOOL_TIMES, ShortenedLessons.detect("Dla wszystkich klas lekcje skrócone do 30 minut.", thursday)!!.times)
+        assertNull(ShortenedLessons.detect("Dla klas pierwszych lekcje skrócone do 30 minut.", thursday)!!.times)
+    }
 }

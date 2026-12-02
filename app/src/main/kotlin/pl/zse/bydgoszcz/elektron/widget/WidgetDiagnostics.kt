@@ -27,12 +27,17 @@ object WidgetDiagnostics {
     private const val FIRED_DAY = "tick_day"
     private const val UPDATED = "updated"
     private const val FAILURE = "failure"
+    private const val HISTORY = "history"
+    private const val FIRED_HOUR = "fired_hour"
+    private const val HISTORY_SIZE = 12
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** Zaplanowany alarm odświeżenia ([atMs] - czas systemu), dokładny albo przybliżony. */
     fun tickPlanned(context: Context, atMs: Long, exact: Boolean) = runCatching {
-        prefs(context).edit().putLong(PLANNED, atMs).putBoolean(PLANNED_EXACT, exact).apply()
+        val p = prefs(context)
+        p.edit().putLong(PLANNED, atMs).putBoolean(PLANNED_EXACT, exact)
+            .putString(HISTORY, history(p, "plan na ${clock(atMs)}${if (exact) "" else " (przybliżony)"}${power(context)}")).apply()
     }
 
     /** Alarm przyszedł: zapis chwili i spóźnienia względem planu (w sekundach). */
@@ -41,9 +46,31 @@ object WidgetDiagnostics {
         val planned = p.getLong(PLANNED, 0L)
         val day = (nowMs + ZoneId.systemDefault().rules.getOffset(Instant.ofEpochMilli(nowMs)).totalSeconds * 1000L) / 86_400_000L
         val count = if (p.getLong(FIRED_DAY, -1L) == day) p.getInt(FIRED_TODAY, 0) + 1 else 1
-        p.edit().putLong(FIRED, nowMs).putLong(FIRED_LATE, if (planned > 0) (nowMs - planned) / 1000 else -1)
-            .putLong(FIRED_DAY, day).putInt(FIRED_TODAY, count).apply()
+        val late = if (planned > 0) (nowMs - planned) / 1000 else -1
+        // Chwile alarmów z ostatniej godziny: limit alarmów "także w bezczynności" to 72 na godzinę.
+        val hour = (p.getString(FIRED_HOUR, "") ?: "").split(',').mapNotNull { it.toLongOrNull() }
+            .filter { nowMs - it < 3_600_000L } + nowMs
+        p.edit().putLong(FIRED, nowMs).putLong(FIRED_LATE, late)
+            .putLong(FIRED_DAY, day).putInt(FIRED_TODAY, count).putString(FIRED_HOUR, hour.joinToString(","))
+            .putString(HISTORY, history(p, "alarm ${clock(nowMs)} (+$late s)${power(context)}", nowMs)).apply()
     }
+
+    /** Alarm narysował widżety od razu, bez sesji Glance ([WidgetUpdater.tick]). */
+    fun drawn(context: Context, count: Int, nowMs: Long = System.currentTimeMillis()) = runCatching {
+        val p = prefs(context)
+        p.edit().putString(HISTORY, history(p, "narysowano $count", nowMs)).apply()
+    }
+
+    /** Ostatnie [HISTORY_SIZE] zdarzeń: brak "alarm" po "plan" - alarm nie przyszedł; brak "narysowano" - widżet się nie przerysował. */
+    private fun history(p: android.content.SharedPreferences, entry: String, nowMs: Long = System.currentTimeMillis()): String =
+        ((p.getString(HISTORY, null)?.split('\n').orEmpty()) + "${clock(nowMs)} $entry").takeLast(HISTORY_SIZE).joinToString("\n")
+
+    /** Stan zasilania w chwili zdarzenia: oszczędzanie energii i Doze odkładają alarmy, a przy wygaszonym ekranie alarm czeka. */
+    private fun power(context: Context): String = runCatching {
+        val pm = context.getSystemService(PowerManager::class.java) ?: return@runCatching ""
+        listOfNotNull("oszczędzanie".takeIf { pm.isPowerSaveMode }, "Doze".takeIf { pm.isDeviceIdleMode },
+            "ekran wył.".takeIf { !pm.isInteractive }).joinToString(", ").let { if (it.isEmpty()) "" else " [$it]" }
+    }.getOrDefault("")
 
     /** Odświeżenie wszystkich widżetów zlecone ([updateNow]); [failed] - nazwa widżetu, który się nie odświeżył. */
     fun updated(context: Context, failed: String? = null, nowMs: Long = System.currentTimeMillis()) = runCatching {
@@ -75,7 +102,11 @@ object WidgetDiagnostics {
             add("Widżety: ostatnie odświeżenie" to p.getLong(UPDATED, 0L).let { if (it > 0) format(it) else "brak" })
             p.getString(FAILURE, null)?.let { add("Widżety: ostatni błąd" to it) }
             WIDGETS.forEach { (label, _) -> p.getString("render_$label", null)?.let { add("Widżet $label" to it) } }
-        } + systemLimits(context)
+            val now = System.currentTimeMillis()
+            val lastHour = (p.getString(FIRED_HOUR, "") ?: "").split(',').mapNotNull { it.toLongOrNull() }.count { now - it < 3_600_000L }
+            add("Widżety: alarmy w ostatniej godzinie" to lastHour.toString())
+            p.getString(HISTORY, null)?.let { add("Widżety: historia" to it.replace("\n", " | ")) }
+        } + systemLimits(context) + exitReasons(context)
     }.getOrDefault(emptyList())
 
     /** Jak system ogranicza aplikację w tle: grupa czuwania, ograniczenie w tle, oszczędzanie energii. */
@@ -89,8 +120,11 @@ object WidgetDiagnostics {
                         UsageStatsManager.STANDBY_BUCKET_WORKING_SET -> "używana"
                         UsageStatsManager.STANDBY_BUCKET_FREQUENT -> "częsta"
                         UsageStatsManager.STANDBY_BUCKET_RARE -> "rzadka"
-                        else -> if (Build.VERSION.SDK_INT >= 30 && b == UsageStatsManager.STANDBY_BUCKET_RESTRICTED) "ograniczona"
-                            else "inna ($b)"
+                        else -> when {
+                            Build.VERSION.SDK_INT >= 30 && b == UsageStatsManager.STANDBY_BUCKET_RESTRICTED -> "ograniczona"
+                            b == STANDBY_BUCKET_EXEMPTED -> "bez ograniczeń"
+                            else -> "inna ($b)"
+                        }
                     }
                 } ?: "nieznana"))
                 val restricted = context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true
@@ -101,7 +135,33 @@ object WidgetDiagnostics {
         }
     }.getOrDefault(emptyList())
 
+    /** Ostatnie zakończenia procesu aplikacji (Android 11+): zatrzymanie przez użytkownika albo nakładkę producenta kasuje alarmy. */
+    private fun exitReasons(context: Context): List<Pair<String, String>> = runCatching {
+        if (Build.VERSION.SDK_INT < 30) return@runCatching emptyList()
+        val am = context.getSystemService(ActivityManager::class.java) ?: return@runCatching emptyList()
+        val exits = am.getHistoricalProcessExitReasons(context.packageName, 0, 3)
+        if (exits.isEmpty()) emptyList()
+        else listOf("Zakończenia procesu" to exits.joinToString(" | ") { exit ->
+            format(exit.timestamp) + " " + (EXIT_REASONS[exit.reason] ?: "inne (${exit.reason})") +
+                (exit.description?.take(40)?.let { " ($it)" } ?: "")
+        })
+    }.getOrDefault(emptyList())
+
+    /** Grupa czuwania "wyłączona z ograniczeń" (stała systemowa ukryta w SDK). */
+    private const val STANDBY_BUCKET_EXEMPTED = 5
+
+    /** Przyczyny zakończenia procesu (ApplicationExitInfo.REASON_*). */
+    private val EXIT_REASONS = mapOf(
+        1 to "zamknięcie przez aplikację", 2 to "sygnał systemu", 3 to "mało pamięci", 4 to "błąd aplikacji",
+        5 to "błąd natywny", 6 to "aplikacja nie odpowiadała", 7 to "błąd uruchomienia", 8 to "zmiana uprawnień",
+        9 to "nadmierne zużycie zasobów", 10 to "zatrzymana przez użytkownika", 11 to "użytkownik wylogowany",
+        12 to "zależność zakończona", 13 to "inne (system)", 14 to "zamrożona", 15 to "zmiana stanu pakietu",
+        16 to "aktualizacja aplikacji"
+    )
+
     private val TIME = DateTimeFormatter.ofPattern("dd.MM HH:mm:ss")
+    private val CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss")
+    private fun clock(ms: Long): String = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(CLOCK)
     private fun format(ms: Long): String = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(TIME)
 
     /** Nazwy widżetów w raporcie i ich odbiorniki. */

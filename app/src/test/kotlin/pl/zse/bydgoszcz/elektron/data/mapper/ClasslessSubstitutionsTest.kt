@@ -121,4 +121,12 @@ class ClasslessSubstitutionsTest {
         assertTrue(copies.single().fromNotes)
         assertNull(copies.single().groupNumber)
     }
+
+    /** Klasa z dopiskiem "bez zmian" nic nie zmienia - bez kopii zastępstwa (raport 02.12.2026, B9). */
+    @Test fun classMarkedAsUnchangedGetsNoCopy() {
+        val known = setOf("4A", "2C", "3D")
+        assertEquals(listOf("4A"), ClasslessSubstitutions.classesInNotes("4A - lekcja w s. 218; 2C bez zmian", known))
+        assertEquals(listOf("4A"), ClasslessSubstitutions.classesInNotes("4A - lekcja w s. 218; 2C - zgodnie z planem", known))
+        assertEquals(listOf("4A"), ClasslessSubstitutions.classesInNotes("4A przychodzi na 3 lekcję. Bez zmian dla 2C i 3D", known))
+    }
 }

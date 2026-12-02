@@ -45,6 +45,7 @@ import java.io.IOException
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import pl.zse.bydgoszcz.elektron.data.local.getForLessons
 
 @Singleton
 class TimetableRepositoryImpl @Inject constructor(

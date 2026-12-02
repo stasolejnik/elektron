@@ -41,4 +41,16 @@ class WidgetDiagnosticsTest {
         assertTrue(r["Widżety: ostatni błąd"]!!.startsWith("Plan dnia: IllegalStateException"))
         assertTrue(r["Widżet Plan dnia"]!!.endsWith("Do końca lekcji: 2 h 10 min · do 14:25"))
     }
+
+    /** Historia cykli: plan, alarm i rysowanie - brak "alarm" po "plan" znaczy, że alarm nie przyszedł (raport 02.12.2026, B10). */
+    @Test fun historyShowsPlannedFiredAndDrawn() {
+        val now = System.currentTimeMillis()
+        WidgetDiagnostics.tickPlanned(context, now + 60_000, exact = true)
+        WidgetDiagnostics.tickFired(context, nowMs = now + 61_000)
+        WidgetDiagnostics.drawn(context, 2, nowMs = now + 61_500)
+        val r = report()
+        val history = r["Widżety: historia"]!!
+        assertTrue(history, history.contains("plan na") && history.contains("alarm") && history.endsWith("narysowano 2"))
+        assertEquals("1", r["Widżety: alarmy w ostatniej godzinie"])
+    }
 }

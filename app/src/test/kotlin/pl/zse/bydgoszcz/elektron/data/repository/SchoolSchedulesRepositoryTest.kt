@@ -20,6 +20,9 @@ import org.robolectric.annotation.Config
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException
 import pl.zse.bydgoszcz.elektron.presentation.schoolplans.SchoolPlansViewModel
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import java.net.SocketTimeoutException
+import java.io.IOException
 
 /** Plany nauczycieli i sal: zapis na dobę, zmiana układu strony szkoły i plany wielu sal naraz. */
 @RunWith(RobolectricTestRunner::class)
@@ -105,6 +108,38 @@ class SchoolSchedulesRepositoryTest {
             assertTrue(batch.schedules.isEmpty())
             assertEquals(2, batch.failed)
             assertTrue(batch.pageChanged)
+        } finally { directory.deleteRecursively() }
+    }
+
+    /**
+     * Sieć, która nie odpowiada: po pierwszych przekroczeniach czasu pozostałe sale bez zapytań (raport 02.12.2026, B3).
+     * Dawniej 72 sale x 2 próby po 15 s - ok. 6 min postępu w Wolnych salach.
+     */
+    @Test fun deadNetworkStopsAfterTheFirstTimeouts() = runBlocking {
+        val directory = File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "schedules-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val app = ApplicationProvider.getApplicationContext<Context>()
+            val context = object : ContextWrapper(app) { override fun getCacheDir() = directory }
+            val calls = AtomicInteger()
+            val client = OkHttpClient.Builder().addInterceptor { calls.incrementAndGet(); throw SocketTimeoutException("connect timed out") }.build()
+            val batch = SchoolSchedulesRepository(context, client).getAll((1..72).map { "s$it" })
+            assertTrue(batch.schedules.isEmpty())
+            assertEquals(72, batch.failed)
+            assertTrue("zapytań: ${calls.get()}", calls.get() <= 6)
+        } finally { directory.deleteRecursively() }
+    }
+
+    /** Zerwane ponownie użyte połączenie ("unexpected end of stream") - jedna ponowna próba; przekroczony czas - bez niej. */
+    @Test fun onlyABrokenReusedConnectionIsRetried() = runBlocking {
+        val directory = File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "schedules-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            var attempts = 0
+            val first = repo(directory, { if (attempts++ == 0) throw IOException("unexpected end of stream on https://plan.zse.bydgoszcz.pl/...") else realPage })
+            assertEquals("108 polski - Gi, Dm", first.get("s9").schedule.title)
+            assertEquals(2, attempts)
+            assertTrue(SchoolSchedulesRepository.networkDown(IOException("x", SocketTimeoutException())))
+            assertFalse(SchoolSchedulesRepository.brokenReusedConnection(SocketTimeoutException("timeout")))
+            assertFalse(SchoolSchedulesRepository.brokenReusedConnection(IOException("Plan s9: HTTP 503")))
         } finally { directory.deleteRecursively() }
     }
 }

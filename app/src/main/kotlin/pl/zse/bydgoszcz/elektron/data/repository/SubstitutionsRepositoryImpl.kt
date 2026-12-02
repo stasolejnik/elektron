@@ -27,6 +27,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.ClassNames
 import pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
 import java.time.format.DateTimeFormatter
+import pl.zse.bydgoszcz.elektron.data.local.getForLessons
 
 @Singleton
 class SubstitutionsRepositoryImpl @Inject constructor(

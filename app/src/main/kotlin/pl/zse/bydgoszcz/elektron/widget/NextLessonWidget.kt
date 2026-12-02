@@ -157,27 +157,31 @@ class NextLessonWidget : GlanceAppWidget() {
                 Text(header, style = TextStyle(color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold), maxLines = 1)
             }
             Spacer(GlanceModifier.defaultWeight())
-            // Numer i tytuł otwierają szczegóły lekcji (reszta widżetu - plan).
-            val openLesson = GlanceModifier.clickable(openLessonAction(LocalContext.current,
-                LessonTarget(state.date, lesson.number)))
-            if (!compact) Text("${lesson.number}", modifier = openLesson,
-                style = TextStyle(color = lessonColor, fontSize = 30.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-            Text(if (compact) "${lesson.number}. ${lesson.title}" else lesson.title,
-                modifier = openLesson,
-                style = TextStyle(color = WidgetColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = titleLines)
-            Spacer(GlanceModifier.height(2.dp))
-            val where = listOfNotNull(lesson.timeRange, lesson.room?.let { Rooms.label(it) }).joinToString(" · ")
-            Text(where, style = TextStyle(color = WidgetColors.textSecondary, fontSize = 12.sp), maxLines = 1)
-            // Przy trwającej lekcji miejsce zajmuje pasek postępu — nazwisko tylko przed lekcją
-            // (i zawsze przy zastępstwie, bo to kluczowa informacja).
-            if (showDetail) lesson.detail?.let {
-                Text(it, style = TextStyle(color = if (lesson.isSubstitution) accent else WidgetColors.textSecondary, fontSize = 12.sp), maxLines = 1)
-            }
-            lesson.note?.let {
-                Text(it, style = TextStyle(color = WidgetColors.substitution, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-            }
-            if (noteLines > 0) lesson.userNote?.let {
-                Text("Notatka: $it", style = TextStyle(color = WidgetColors.textPrimary, fontSize = 12.sp), maxLines = noteLines)
+            // Glance przyjmuje najwyżej 10 elementów w kolumnie, a nadmiar obcina (przy notatce, zastępstwie i kolejnej
+            // lekcji znikały dolne wiersze) - lekcja, czas i kolejna lekcja w osobnych kolumnach.
+            Column(GlanceModifier.fillMaxWidth()) {
+                // Numer i tytuł otwierają szczegóły lekcji (reszta widżetu - plan).
+                val openLesson = GlanceModifier.clickable(openLessonAction(LocalContext.current,
+                    LessonTarget(state.date, lesson.number)))
+                if (!compact) Text("${lesson.number}", modifier = openLesson,
+                    style = TextStyle(color = lessonColor, fontSize = 30.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text(if (compact) "${lesson.number}. ${lesson.title}" else lesson.title,
+                    modifier = openLesson,
+                    style = TextStyle(color = WidgetColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = titleLines)
+                Spacer(GlanceModifier.height(2.dp))
+                val where = listOfNotNull(lesson.timeRange, lesson.room?.let { Rooms.label(it) }).joinToString(" · ")
+                Text(where, style = TextStyle(color = WidgetColors.textSecondary, fontSize = 12.sp), maxLines = 1)
+                // Przy trwającej lekcji miejsce zajmuje pasek postępu — nazwisko tylko przed lekcją
+                // (i zawsze przy zastępstwie, bo to kluczowa informacja).
+                if (showDetail) lesson.detail?.let {
+                    Text(it, style = TextStyle(color = if (lesson.isSubstitution) accent else WidgetColors.textSecondary, fontSize = 12.sp), maxLines = 1)
+                }
+                lesson.note?.let {
+                    Text(it, style = TextStyle(color = WidgetColors.substitution, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+                }
+                if (noteLines > 0) lesson.userNote?.let {
+                    Text("Notatka: $it", style = TextStyle(color = WidgetColors.textPrimary, fontSize = 12.sp), maxLines = noteLines)
+                }
             }
             // Czas: w trakcie lekcji i przerwy pasek postępu, tekst ze wspólnej reguły (widgetTimeStatus).
             val shownStatus = status?.takeIf { showTimeStatus }
@@ -186,22 +190,24 @@ class NextLessonWidget : GlanceAppWidget() {
                 else -> state.breakFrom
             }
             val progressTo = if (state.focusIsNow) lesson.timeTo else lesson.timeFrom
-            if (shownStatus != null && progressFrom != null) {
-                val total = Duration.between(progressFrom, progressTo).seconds.coerceAtLeast(1)
-                val done = Duration.between(progressFrom, now).seconds.coerceIn(0, total)
-                Spacer(GlanceModifier.height(6.dp))
-                LinearProgressIndicator(
-                    progress = done.toFloat() / total,
-                    modifier = GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(2.dp),
-                    color = lessonColor,
-                    backgroundColor = WidgetColors.accentContainer
-                )
-            }
-            shownStatus?.let {
-                Text(it, style = TextStyle(color = accent, fontSize = 11.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+            Column(GlanceModifier.fillMaxWidth()) {
+                if (shownStatus != null && progressFrom != null) {
+                    val total = Duration.between(progressFrom, progressTo).seconds.coerceAtLeast(1)
+                    val done = Duration.between(progressFrom, now).seconds.coerceIn(0, total)
+                    Spacer(GlanceModifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = done.toFloat() / total,
+                        modifier = GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(2.dp),
+                        color = lessonColor,
+                        backgroundColor = WidgetColors.accentContainer
+                    )
+                }
+                shownStatus?.let {
+                    Text(it, style = TextStyle(color = accent, fontSize = 11.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+                }
             }
             // Kolejna lekcja (wąski widżet): dwie linie, gdy jest miejsce, inaczej jedna albo wcale.
-            if (following != null && followingLines > 0) {
+            if (following != null && followingLines > 0) Column(GlanceModifier.fillMaxWidth()) {
                 val color = if (following.isSubstitution) WidgetColors.substitution else WidgetColors.textSecondary
                 Spacer(GlanceModifier.height(4.dp))
                 val click = GlanceModifier.clickable(openLessonAction(LocalContext.current,

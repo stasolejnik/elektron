@@ -10,6 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
+import pl.zse.bydgoszcz.elektron.widget.WidgetUpdater
 import javax.inject.Singleton
 
 /**
@@ -21,7 +23,10 @@ import javax.inject.Singleton
 @Singleton
 class AppDataReset @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val pushTopics: PushTopics
+    private val pushTopics: PushTopics,
+    private val syncScheduler: SyncScheduler,
+    private val noteReminders: NoteReminderScheduler,
+    private val widgetUpdater: WidgetUpdater
 ) {
     /** false - system odmówił (dane zostały); przy powodzeniu proces aplikacji kończy się w trakcie. */
     suspend fun eraseEverything(): Boolean = withContext(Dispatchers.IO) {
@@ -30,7 +35,21 @@ class AppDataReset @Inject constructor(
         runCatching { WorkManager.getInstance(context).cancelAllWork().result.get() }
             .onFailure { Log.w(TAG, "Zadania w tle", it) }
         runCatching { NotificationManagerCompat.from(context).cancelAll() }
-        context.getSystemService(ActivityManager::class.java)?.clearApplicationUserData() == true
+        val cleared = context.getSystemService(ActivityManager::class.java)?.clearApplicationUserData() == true
+        if (!cleared) restore()
+        cleared
+    }
+
+    /**
+     * System odmówił (np. ograniczenia administratora urządzenia), a token pushy i zadania w tle są już skasowane:
+     * bez tego do ponownego uruchomienia aplikacji nie było synchronizacji w tle ani pushy.
+     */
+    private suspend fun restore() {
+        Log.w(TAG, "System nie wyczyścił danych - przywracam pracę w tle")
+        runCatching { syncScheduler.ensurePeriodic() }.onFailure { Log.w(TAG, "Synchronizacja w tle", it) }
+        runCatching { pushTopics.start() }.onFailure { Log.w(TAG, "Pushe", it) }
+        runCatchingCancellable { noteReminders.reschedule(force = true) }.onFailure { Log.w(TAG, "Przypomnienia notatek", it) }
+        runCatchingCancellable { widgetUpdater.updateNow() }.onFailure { Log.w(TAG, "Widżety", it) }
     }
 
     private companion object {

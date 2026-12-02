@@ -78,8 +78,15 @@ class SchoolPlansViewModel @Inject constructor(
         _schedule.value = id to (previous?.copy(refreshing = true) ?: ScheduleState.Loading)
         scheduleJob?.cancel()
         scheduleJob = viewModelScope.launch {
-            val state = runCatchingCancellable { schedules.get(id, force) }
-                .fold({ ScheduleState.Ready(it) }, { previous?.copy(refreshing = false) ?: ScheduleState.Failed(errorMessage(it)) })
+            // Zapisany plan (choćby sprzed tygodnia) od razu, a nowy w tle - przy słabej sieci plan nauczyciela
+            // dawniej ładował się do 30 s, zanim pokazała się zapisana kopia.
+            if (previous == null) runCatchingCancellable { schedules.cached(id) }.getOrNull()?.let { stored ->
+                if (_schedule.value?.first == id) _schedule.value = id to ScheduleState.Ready(stored, refreshing = true)
+            }
+            val state = runCatchingCancellable { schedules.get(id, force) }.fold({ ScheduleState.Ready(it) }, {
+                (_schedule.value?.takeIf { s -> s.first == id }?.second as? ScheduleState.Ready)?.copy(refreshing = false)
+                    ?: ScheduleState.Failed(errorMessage(it))
+            })
             if (_schedule.value?.first == id) _schedule.value = id to state
         }
     }
@@ -132,7 +139,8 @@ class SchoolPlansViewModel @Inject constructor(
         }
         if (_free.value.days.isEmpty() || _free.value.days.first() != nextSchoolDays(AppClock.today()).first()) {
             val days = nextSchoolDays(AppClock.today())
-            _free.value = _free.value.copy(days = days, date = days.first())
+            // Nowy dzień (np. aplikacja otwarta przez noc): lekcja wybrana wczoraj nie zostaje - domyślnie trwająca albo najbliższa.
+            _free.value = _free.value.copy(days = days, date = days.first(), number = null)
         }
         freeJob = viewModelScope.launch {
             val started = SystemClock.elapsedRealtime()
@@ -205,10 +213,12 @@ class SchoolPlansViewModel @Inject constructor(
         val number = state.number ?: return
         val loaded = batch ?: return
         val dayOff = SchoolCalendar.dayOff(date)?.takeIf { SchoolCalendar.isDayOff(date) }
-        val subs = runCatchingCancellable { substitutions.observeForDay(date).first() }.getOrDefault(emptyList())
-            .filter { it.lessonNumber == number }.map { it.roomOrInfo }
+        val daySubs = runCatchingCancellable { substitutions.observeForDay(date).first() }.getOrDefault(emptyList())
+        val subs = daySubs.filter { it.lessonNumber == number }.map { it.roomOrInfo }
+        // Zastępstwa na późniejszych lekcjach kończą "wolna do" (sala zajęta przez przeniesione zajęcia).
+        val later = daySubs.filter { it.lessonNumber > number }.groupBy({ it.lessonNumber }, { it.roomOrInfo })
         val last = state.bells.keys.maxOrNull() ?: number
-        val result = FreeRooms.compute(roomList, loaded.schedules.mapValues { it.value.schedule }, date.dayOfWeek.value, number, last, subs)
+        val result = FreeRooms.compute(roomList, loaded.schedules.mapValues { it.value.schedule }, date.dayOfWeek.value, number, last, subs, later)
         if (_free.value.date == date && _free.value.number == number) _free.value = _free.value.copy(result = result, dayOff = dayOff)
     }
 

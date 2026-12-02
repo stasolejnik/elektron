@@ -25,6 +25,11 @@ import pl.zse.bydgoszcz.elektron.domain.model.SchoolSchedule
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import java.io.File
 import java.io.IOException
+import java.net.UnknownHostException
+import java.net.SocketTimeoutException
+import java.net.NoRouteToHostException
+import java.net.ConnectException
+import java.io.EOFException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -58,21 +63,38 @@ class SchoolSchedulesRepository @Inject constructor(
      * Plan [id] ("n12", "s65"). [force] - pobierz mimo świeżej kopii (przycisk odświeżania).
      * Wyjątek tylko wtedy, gdy nie ma ani strony z sieci, ani zapisanej.
      */
-    suspend fun get(id: String, force: Boolean = false, now: Long = System.currentTimeMillis()): Loaded {
+    suspend fun get(id: String, force: Boolean = false, now: Long = System.currentTimeMillis()): Loaded = load(id, force, now, null)
+
+    /** Zapisany plan [id] w dowolnym wieku, bez sieci (pokazywany od razu, zanim przyjdzie nowy); brak zapisu - null. */
+    suspend fun cached(id: String): Loaded? {
+        if (!ID.matches(id)) return null
+        return memory[id] ?: withContext(Dispatchers.IO) { readStored(id) }?.also { memory[id] = it }
+    }
+
+    /** Wspólny stan sieci dla serii pobrań ([getAll]): po pierwszym braku połączenia pozostałe plany bez zapytań. */
+    private class NetworkGate { @Volatile var failure: Throwable? = null }
+
+    private suspend fun load(id: String, force: Boolean, now: Long, network: NetworkGate?): Loaded {
         require(ID.matches(id)) { "Nieznany plan: $id" }
         return locks.getOrPut(id) { Mutex() }.withLock {
             memory[id]?.takeIf { !force && !it.offline && now - it.fetchedAt < MAX_AGE_MS }?.let { return@withLock it }
             val stored = withContext(Dispatchers.IO) { readStored(id) }
             if (!force && stored != null && now - stored.fetchedAt < MAX_AGE_MS) return@withLock stored.also { memory[id] = it }
-            // Jedna ponowna próba: serwer szkoły zrywa czasem ponownie użyte połączenie ("unexpected end of stream"),
-            // zwłaszcza po serii pobrań planów sal.
+            network?.failure?.let { failure ->
+                return@withLock stored?.copy(offline = true)?.also { memory[id] = it }
+                    ?: throw IOException("Plan $id: brak połączenia", failure)
+            }
+            // Jedna ponowna próba tylko po zerwanym ponownie użytym połączeniu ("unexpected end of stream") - serwer szkoły
+            // robi to czasem po serii pobrań planów sal. Brak sieci i przekroczony czas nie są ponawiane: przy sieci, która
+            // nie odpowiada, wolne sale czekały 2 x 15 s na każdą z 72 sal (ok. 6 min postępu).
             val fresh = runCatchingCancellable { download(id, now, stored) }.recoverCatching { e ->
-                if (e !is IOException || e.message?.startsWith("Plan $id: HTTP") == true) throw e
+                if (!brokenReusedConnection(e)) throw e
                 delay(RETRY_DELAY_MS)
                 download(id, now, stored)
             }
             fresh.getOrNull()?.let { return@withLock it.also { memory[id] = it } }
             val error = fresh.exceptionOrNull()!!
+            if (network != null && networkDown(error)) network.failure = error
             stored?.copy(offline = true, pageChanged = error is SchoolPageChangedException)?.also { memory[id] = it } ?: throw error
         }
     }
@@ -85,9 +107,10 @@ class SchoolSchedulesRepository @Inject constructor(
         coroutineScope {
             val gate = Semaphore(PARALLEL)
             val done = AtomicInteger()
+            val network = NetworkGate()
             val results = ids.distinct().map { id ->
                 async {
-                    gate.withPermit { runCatchingCancellable { get(id, force) } }
+                    gate.withPermit { runCatchingCancellable { load(id, force, System.currentTimeMillis(), network) } }
                         .also { onProgress(done.incrementAndGet(), ids.size) }
                 }
             }.awaitAll()
@@ -158,6 +181,17 @@ class SchoolSchedulesRepository @Inject constructor(
         OptivumScheduleParser.parse(Jsoup.parse(String(bytes, Charsets.UTF_8), SchoolEndpoints.Timetable.BASE + "plany/"), id)
 
     companion object {
+        /** Zerwane ponownie użyte połączenie - warto spróbować jeszcze raz. */
+        internal fun brokenReusedConnection(e: Throwable): Boolean =
+            e is IOException && !(e.message?.startsWith("Plan ") ?: false) &&
+                (e is EOFException || e.cause is EOFException || e.message?.contains("unexpected end of stream", ignoreCase = true) == true)
+
+        /** Brak sieci albo sieć, która nie odpowiada: kolejne zapytania w tej serii skończyłyby się tak samo. */
+        internal fun networkDown(e: Throwable): Boolean =
+            generateSequence(e) { it.cause }.take(5).any {
+                it is UnknownHostException || it is SocketTimeoutException || it is ConnectException || it is NoRouteToHostException
+            }
+
         private const val TAG = "SchoolSchedules"
         private val ID = Regex("^[ns]\\d{1,4}$")
         const val MAX_AGE_MS = 24 * 60 * 60 * 1000L

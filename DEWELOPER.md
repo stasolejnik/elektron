@@ -321,6 +321,12 @@ Uwagi:
   i test w `DatabaseMigrationsTest`; schemat JSON z `app/schemas/` commituj.
 - **Widżet nie pokazuje nowych danych:** sesja Glance odświeża dane tylko po zmianie wersji -
   `WidgetUpdater.updateNow()` (wszystkie) albo `updateTransit()` (Przejazdy).
+- **Odświeżanie widżetów co minutę / przy dzwonku:** alarm `WidgetTickReceiver` (od Androida 12
+  `setExactAndAllowWhileIdle`, bez budzenia) → `WidgetUpdater.tick()`: najpierw następny termin z danych widżetów na
+  ekranie (`scheduleNextTick`), potem widoki z `GlanceAppWidget.compose()` na wszystkie rozmiary z opcji launchera
+  (`drawNow`), bez sesji Glance w WorkManagerze. Sprawdzenie: `adb shell dumpsys alarm | grep -A3 WidgetTickReceiver`
+  (przy `cmd power set-mode 1` nie może być `battery_saver=+364d`), `adb shell dumpsys jobscheduler` (alarm nie
+  powinien uruchamiać `SystemJobService`). Historia cykli w raporcie „Zgłoś problem” (`WidgetDiagnostics`).
 - **Widżet po restarcie telefonu:** zanim aplikacja go narysuje, launcher pokazuje `initialLayout`
   (`res/layout/widget_loading.xml`: tło w kolorze motywu i logo). Przy `BOOT_COMPLETED`
   `SystemEventsReceiver` woła `WidgetUpdater.drawNow()` - widoki z `GlanceAppWidget.compose()` trafiają do

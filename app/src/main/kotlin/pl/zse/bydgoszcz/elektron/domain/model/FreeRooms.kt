@@ -20,13 +20,15 @@ object FreeRooms {
     /**
      * [rooms] - sale z listy szkoły (id "s12", pełna nazwa), [schedules] - wczytane plany sal po id, [day] 1-5,
      * [number] - numer lekcji, [lastNumber] - ostatnia lekcja dnia (do liczenia "wolna do"),
-     * [substitutionRooms] - sale z zastępstw tego dnia na tej lekcji.
+     * [substitutionRooms] - sale z zastępstw tego dnia na tej lekcji, [laterSubstitutionRooms] - na kolejnych lekcjach
+     * (numer lekcji -> sale): zajęta tak sala kończy ciąg "wolna do".
      */
     fun compute(
         rooms: List<SchoolRoom>, schedules: Map<String, SchoolSchedule>, day: Int, number: Int, lastNumber: Int,
-        substitutionRooms: Collection<String> = emptyList()
+        substitutionRooms: Collection<String> = emptyList(), laterSubstitutionRooms: Map<Int, Collection<String>> = emptyMap()
     ): Result {
         val taken = substitutionRooms.mapNotNull(::roomKey).toSet()
+        val takenLater = laterSubstitutionRooms.mapValues { (_, list) -> list.mapNotNull(::roomKey).toSet() }
         val bySubstitution = mutableListOf<String>()
         val free = rooms.filterNot { REMOTE.containsMatchIn(it.name) }.mapNotNull { room ->
             val schedule = schedules[room.id] ?: return@mapNotNull null
@@ -34,7 +36,8 @@ object FreeRooms {
             val parts = SchoolRoomNames.parts(room.name)
             if (roomKey(parts.label) in taken) { bySubstitution += parts.label; return@mapNotNull null }
             var through = number
-            while (through < lastNumber && !schedule.busy(day, through + 1)) through++
+            val key = roomKey(parts.label)
+            while (through < lastNumber && !schedule.busy(day, through + 1) && key !in takenLater[through + 1].orEmpty()) through++
             Room(room.id, parts.label, parts.description, through)
         }.sortedWith(ORDER)
         return Result(free, bySubstitution.sortedWith(LABEL_ORDER), rooms.count { it.id !in schedules })

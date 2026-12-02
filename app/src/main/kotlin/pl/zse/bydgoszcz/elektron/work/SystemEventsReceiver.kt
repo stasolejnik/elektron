@@ -59,6 +59,9 @@ class SystemEventsReceiver : BroadcastReceiver() {
                     // i od razu wraca, więc po finish() proces mógł zostać zamknięty, zanim
                     // widżety (np. z nowymi akcjami wierszy po aktualizacji) się przerysowały.
                     ep.widgetUpdater().resetTicks()
+                    // Następny alarm od razu, nie dopiero po przerysowaniu w sesji Glance (ta po restarcie bywa odkładana).
+                    runCatchingCancellable { ep.widgetUpdater().scheduleNextTick() }
+                        .onFailure { Log.w("SystemEvents", "Nie udało się zaplanować odświeżenia widżetów", it) }
                     ep.widgetUpdater().updateNow()
                 }
             } catch (e: CancellationException) { throw e }

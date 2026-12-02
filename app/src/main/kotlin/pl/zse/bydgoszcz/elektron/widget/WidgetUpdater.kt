@@ -5,7 +5,6 @@ import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import android.content.Context
 import android.util.Log
-import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.updateAll
 import androidx.compose.ui.unit.dp
 import androidx.hilt.work.HiltWorker
@@ -43,6 +42,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import androidx.glance.appwidget.runComposition
+import androidx.glance.ExperimentalGlanceApi
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.GlanceId
+import android.widget.RemoteViews
+import android.os.Build
+import android.content.ComponentName
 
 /**
  * Odświeżanie widżetów.
@@ -91,15 +98,50 @@ class WidgetUpdater @Inject constructor(
     }
 
     /**
-     * Po restarcie telefonu: od razu gotowy widok każdego widżetu, bez czekania na Glance. Launcher po restarcie
-     * nie pamięta narysowanego widżetu i pokazuje układ startowy, dopóki aplikacja go nie narysuje, a zwykłe
-     * odświeżenie Glance idzie przez WorkManagera, którego zadania tuż po starcie systemu bywają długo odkładane
-     * (np. Pixel z GrapheneOS - widżet był długo pusty). Tu widok powstaje od razu w odbiorniku zdarzenia
-     * (dane z bazy na telefonie), a zwykła sesja Glance zastępuje go, gdy ruszy. Rozmiar: pionowy ekran.
+     * Alarm odświeżenia: najpierw następny termin (z danych widżetów na ekranie), potem widoki rysowane od razu
+     * w odbiorniku ([drawNow]). Dawniej alarm tylko zlecał sesje Glance (zadania WorkManagera, każde ok. 45 s), a
+     * następny alarm planowało dopiero przerysowanie w sesji: gdy sesja nie ruszyła (proces zamrożony po zakończeniu
+     * odbiornika, limit pracy zadań w tle na baterii), nie było ani nowego widoku, ani następnego alarmu i widżet stał
+     * do odświeżenia co 30 min.
      */
-    suspend fun drawNow() {
-        val glance = GlanceAppWidgetManager(context)
+    suspend fun tick() {
+        runCatchingCancellable { scheduleNextTick() }
+            .onFailure { Log.w(TAG, "Nie udało się zaplanować następnego odświeżenia widżetów", it) }
+        WidgetDataVersion.bump()     // otwarta sesja Glance (np. po dotknięciu) też wczyta nowe dane
+        val drawn = drawNow(logResult = false)
+        runCatchingCancellable { NextLessonTileService.requestUpdate(context) }
+        WidgetDiagnostics.drawn(context, drawn)
+    }
+
+    /**
+     * Następny termin odświeżenia z danych widżetów, które są na ekranie - bez czekania na sesję Glance.
+     * Bez widżetów na ekranie nic nie jest planowane i łańcuch alarmów wygasa.
+     */
+    suspend fun scheduleNextTick() {
         val manager = AppWidgetManager.getInstance(context) ?: return
+        fun onScreen(receiver: Class<*>) =
+            runCatching { manager.getAppWidgetIds(ComponentName(context, receiver)).isNotEmpty() }.getOrDefault(false)
+        val now = AppClock.now()
+        val next = buildList {
+            if (onScreen(NextLessonWidgetReceiver::class.java) || onScreen(DayPlanWidgetReceiver::class.java))
+                widgetTickAt(WidgetDataLoader.load(context), now)?.let(::add)
+            if (onScreen(SubstitutionsWidgetReceiver::class.java))
+                subsWidgetTickAt(WidgetDataLoader.loadSubstitutions(context), now)?.let(::add)
+            if (onScreen(TransitWidgetReceiver::class.java))
+                TransitWidgetData.nextTick(TransitWidget.loadState(context), now)?.let(::add)
+        }.minOrNull() ?: return
+        scheduleTick(next).join()
+    }
+
+    /**
+     * Widok każdego widżetu od razu, bez sesji Glance w WorkManagerze: po restarcie telefonu (launcher do tej pory
+     * pokazuje tylko układ startowy, a zadania WorkManagera tuż po starcie systemu bywają długo odkładane - np. Pixel
+     * z GrapheneOS) i przy każdym alarmie odświeżenia ([tick]). Dane z bazy na telefonie. Widżet, którego nie udało
+     * się narysować, dostaje zwykłą sesję Glance. Zwraca liczbę narysowanych widżetów.
+     */
+    suspend fun drawNow(logResult: Boolean = true): Int {
+        val glance = GlanceAppWidgetManager(context)
+        val manager = AppWidgetManager.getInstance(context) ?: return 0
         val classicPlan = DayPlanClassic.enabled(context)
         if (classicPlan) runCatchingCancellable { DayPlanClassic.updateAll(context) }
             .onFailure { Log.w(TAG, "Nie udało się od razu narysować widżetu Plan dnia", it) }
@@ -111,20 +153,25 @@ class WidgetUpdater @Inject constructor(
             for (glanceId in ids) runCatchingCancellable {
                 val appWidgetId = glance.getAppWidgetId(glanceId)
                 val options = manager.getAppWidgetOptions(appWidgetId)
-                val views = widget.compose(context, glanceId, options, portraitSize(options))
-                manager.updateAppWidget(appWidgetId, views)
+                manager.updateAppWidget(appWidgetId, composeAllSizes(widget, glanceId, options))
                 drawn++
-            }.onFailure { Log.w(TAG, "Nie udało się od razu narysować widżetu ${widget.javaClass.simpleName}", it) }
+            }.onFailure {
+                Log.w(TAG, "Nie udało się od razu narysować widżetu ${widget.javaClass.simpleName}", it)
+                runCatchingCancellable { widget.update(context, glanceId) }
+            }
         }
-        if (drawn > 0) Log.i(TAG, "Narysowano od razu $drawn widżetów (${SystemClock.elapsedRealtime() - started} ms)")
+        if (logResult && drawn > 0) Log.i(TAG, "Narysowano od razu $drawn widżetów (${SystemClock.elapsedRealtime() - started} ms)")
+        return drawn
     }
 
-    /** Rozmiar widżetu na pionowym ekranie (szerokość minimalna, wysokość maksymalna) z opcji launchera. */
-    private fun portraitSize(options: Bundle): DpSize? {
-        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-        val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-        return if (width > 0 && height > 0) DpSize(width.dp, height.dp) else null
-    }
+    /**
+     * Widok na wszystkie rozmiary widżetu z opcji launchera (SizeMode.Exact), składany przez Glance tak samo jak w sesji,
+     * ale bez publikowania i bez WorkManagera. Jeden rozmiar dawał w poziomie układ z pionu, a własna mapa rozmiarów
+     * z widoków [compose] (każdy już "z rozmiarem") była odrzucana przez system ("Expected RemoteViews to have ideal size").
+     */
+    @OptIn(ExperimentalGlanceApi::class)
+    private suspend fun composeAllSizes(widget: GlanceAppWidget, glanceId: GlanceId, options: Bundle): RemoteViews =
+        widget.runComposition(context, glanceId, options).first()
 
     /** Tylko widżet Przejazdy (nowy wynik połączeń) - bez przerysowywania pozostałych. */
     suspend fun updateTransit() {
@@ -137,7 +184,8 @@ class WidgetUpdater @Inject constructor(
     /**
      * Zaplanuj odświeżenie na [at] (czas aplikacji, także symulowany; ograniczenie kilka sekund - 24 h).
      * Dokładny alarm BEZ budzenia telefonu: przy włączonym ekranie przychodzi co do sekundy (dzwonek),
-     * przy wygaszonym - zaraz po jego włączeniu, więc nie dokłada wybudzeń. Dawniej zadanie WorkManagera
+     * przy wygaszonym - zaraz po jego włączeniu, więc nie dokłada wybudzeń. Odbiornik sam planuje następny
+     * termin ([tick]), a widżety po przerysowaniu w sesji Glance - swój. Dawniej zadanie WorkManagera
      * z opóźnieniem, które system odkładał (Doze, grupy czuwania) - widżet zmieniał się po dzwonku
      * z opóźnieniem, a powiadomienie na żywo już wcześniej. Trzy widżety planują osobno; zostaje
      * najwcześniejszy termin, który jeszcze nie minął.
@@ -158,12 +206,22 @@ class WidgetUpdater @Inject constructor(
             val am = context.getSystemService(AlarmManager::class.java) ?: return@launch
             val pi = tickIntent()
             var exact = LessonReminderScheduler.canUseExactAlarms(context)
+            // Android 12+: "także w bezczynności" (nadal bez budzenia telefonu). Zwykły alarm przy oszczędzaniu energii
+            // system odkładał o rok, gdy aplikacja była chwilę bezczynna (wygaszony ekran w trakcie lekcji) - widżet stał
+            // do odświeżenia co 30 min. Limit takich alarmów to 72 na godzinę na aplikację i liczy się tylko przy
+            // oszczędzaniu energii i w Doze; co minutę to 60, przypomnienia mieszczą się w reszcie. Przed Androidem 12
+            // limit to jeden alarm na 9 min - tam zostaje zwykły alarm, żeby nie opóźniać przypomnień.
+            val whileIdle = Build.VERSION.SDK_INT >= 31
             try {
-                if (exact) am.setExact(AlarmManager.RTC, planned, pi)
-                else am.set(AlarmManager.RTC, planned, pi)
+                when {
+                    exact && whileIdle -> am.setExactAndAllowWhileIdle(AlarmManager.RTC, planned, pi)
+                    exact -> am.setExact(AlarmManager.RTC, planned, pi)
+                    whileIdle -> am.setAndAllowWhileIdle(AlarmManager.RTC, planned, pi)
+                    else -> am.set(AlarmManager.RTC, planned, pi)
+                }
             } catch (e: SecurityException) {
                 exact = false
-                am.set(AlarmManager.RTC, planned, pi)
+                if (whileIdle) am.setAndAllowWhileIdle(AlarmManager.RTC, planned, pi) else am.set(AlarmManager.RTC, planned, pi)
             }
             WidgetDiagnostics.tickPlanned(context, planned, exact)
             prefs.edit().putLong(KEY_TICK_AT, planned).apply()
@@ -180,7 +238,7 @@ class WidgetUpdater @Inject constructor(
         } finally { tickMutex.unlock() }
     }
 
-    /** Alarm odświeżenia przyszedł - następny termin zaplanują widżety po przerysowaniu. */
+    /** Alarm odświeżenia przyszedł - termin skasowany, następny planuje [tick]. */
     internal fun onTickFired() {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_TICK_AT).apply()
     }
@@ -209,8 +267,8 @@ class WidgetUpdater @Inject constructor(
 }
 
 /**
- * Odświeżenie z alarmu [WidgetUpdater.scheduleTick]. Glance rysuje widżety w osobnej pracy, więc
- * odbiornik tylko zleca odświeżenie (updateAll) i od razu kończy.
+ * Odświeżenie z alarmu [WidgetUpdater.scheduleTick]: następny termin i widoki powstają w odbiorniku ([WidgetUpdater.tick]),
+ * bez czekania na sesje Glance. Limit 9 s (goAsync daje ok. 10 s) przerywa rysowanie, ale termin jest planowany najpierw.
  */
 class WidgetTickReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -220,7 +278,8 @@ class WidgetTickReceiver : BroadcastReceiver() {
             try {
                 updater.onTickFired()
                 WidgetDiagnostics.tickFired(context)
-                withTimeoutOrNull(8_000) { runTickUpdate { updater.updateNow() } }
+                withTimeoutOrNull(9_000) { updater.tick() }
+                    ?: Log.w("WidgetUpdater", "Odświeżenie widżetów z alarmu przekroczyło 9 s")
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.w("WidgetUpdater", "Nie udało się odświeżyć widżetów z alarmu", e)

@@ -101,7 +101,7 @@ interface LessonGroupDao {
     fun observeForLessons(lessonIds: List<String>): Flow<List<LessonGroupEntity>>
 
     @Query("SELECT * FROM lesson_groups WHERE lessonId IN (:lessonIds) ORDER BY lessonId, sortOrder")
-    suspend fun getForLessons(lessonIds: List<String>): List<LessonGroupEntity>
+    suspend fun getForLessonsBatch(lessonIds: List<String>): List<LessonGroupEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<LessonGroupEntity>)
@@ -263,3 +263,12 @@ interface SyncStateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(state: SyncStateEntity)
 }
+
+/**
+ * Grupy lekcji partiami: SQLite do Androida 11 przyjmuje najwyżej 999 parametrów, a eksport "do końca roku szkolnego"
+ * po przejrzeniu wielu tygodni pytał o ponad 999 lekcji naraz ("too many SQL variables").
+ */
+suspend fun LessonGroupDao.getForLessons(lessonIds: List<String>): List<LessonGroupEntity> =
+    if (lessonIds.size <= SQL_BATCH) getForLessonsBatch(lessonIds) else lessonIds.chunked(SQL_BATCH).flatMap { getForLessonsBatch(it) }
+
+private const val SQL_BATCH = 500

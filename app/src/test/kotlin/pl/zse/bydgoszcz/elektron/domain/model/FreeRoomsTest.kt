@@ -77,4 +77,11 @@ class FreeRoomsTest {
         assertEquals("do 5. lekcji", freeUntil(FreeRooms.Room("s1", "1", null, 5), 3, bells))
         assertEquals("do końca dnia", freeUntil(FreeRooms.Room("s1", "1", null, 8), 3, bells))
     }
+
+    /** Zastępstwo przenosi zajęcia do sali na późniejszą lekcję - "wolna do" kończy się przed nią (raport 02.12.2026, B4). */
+    @Test fun substitutionOnALaterLessonEndsTheFreeRun() {
+        val schedules = mapOf("s1" to schedule("s1"), "s2" to schedule("s2"))
+        val result = FreeRooms.compute(rooms, schedules, 1, 3, 8, laterSubstitutionRooms = mapOf(5 to listOf("s. 218"), 7 to listOf("Zajęcia Świetlicowe")))
+        assertEquals(mapOf("108" to 8, "218" to 4), result.free.associate { it.label to it.freeThrough })
+    }
 }

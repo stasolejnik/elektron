@@ -36,8 +36,12 @@ object ShortenedLessons {
     private val MINUTES = Regex("(\\d{2})\\s*(-\\s*)?(min\\b|minut)")
     // Część klas: "dla klas", "klasy 1", "1A", "I B" w tym samym zdaniu.
     private val PARTIAL = Regex("klas|\\b[1-5]\\s?\\p{Lu}\\b|\\b(I{1,3}|IV|V)\\s?\\p{Lu}\\b|grup|rocznik")
-    private val SUSPENDED = Regex("(zawieszon\\p{L}*|odwo[lł]an\\p{L}*|nie\\s+odb[eę]d[aą]\\s+si[eę]|zwolnien\\p{L}*)\\s+(\\p{L}+\\s+){0,2}od\\s+(\\d{1,2})\\s*(h|\\.|-?ej|\\s*godz\\p{L}*\\s+lekcyjn|\\s*lekcji)")
-    private val UNTIL = Regex("zaj[eę]cia\\s+(odb[eę]d[aą]\\s+si[eę]\\s+|trwaj[aą]\\s+|b[eę]d[aą]\\s+)?do\\s+(\\d{1,2})\\s*(h|\\.|\\s*godz\\p{L}*\\s+lekcyjn|\\s*lekcji)")
+    // Kropka po liczbie to numer lekcji ("od 9. lekcji"), ale nie godzina ("od 9.40", "do 10.35").
+    private val SUSPENDED = Regex("(zawieszon\\p{L}*|odwo[lł]an\\p{L}*|nie\\s+odb[eę]d[aą]\\s+si[eę]|zwolnien\\p{L}*)\\s+(\\p{L}+\\s+){0,2}od\\s+(\\d{1,2})\\s*(h|\\.(?!\\d)|-?ej|\\s*godz\\p{L}*\\s+lekcyjn|\\s*lekcji)")
+    private val UNTIL = Regex("zaj[eę]cia\\s+(odb[eę]d[aą]\\s+si[eę]\\s+|trwaj[aą]\\s+|b[eę]d[aą]\\s+)?do\\s+(\\d{1,2})\\s*(h|\\.(?!\\d)|\\s*godz\\p{L}*\\s+lekcyjn|\\s*lekcji)")
+    // "Dla wszystkich klas", "cała szkoła" - wszyscy, a nie część klas.
+    private val ALL_CLASSES = Regex("(?i)wszystk\\p{L}*\\s+(klas\\p{L}*|uczni\\p{L}*|oddzia[lł]\\p{L}*)|ca[lł]\\p{L}*\\s+szko[lł]\\p{L}*")
+    private fun mentionsPart(text: String): Boolean = PARTIAL.containsMatchIn(text.replace(ALL_CLASSES, ""))
     private val TIME_LINE = Regex("(?m)^\\s*(\\d{1,2})\\s*(?:[.)]|\\s*lekcja|\\s*h)?\\s*[-–:]?\\s*(\\d{1,2})[:.](\\d{2})\\s*[-–]\\s*(\\d{1,2})[:.](\\d{2})")
 
     private val WEEKDAYS = listOf(
@@ -69,18 +73,19 @@ object ShortenedLessons {
     /** [date] - dzień, pod którym jest informacja; zdania o innym dniu są pomijane. */
     fun detect(text: String?, date: LocalDate? = null): Day? {
         val raw = text?.takeIf { it.isNotBlank() } ?: return null
-        val lower = raw.lowercase()
-        if (NEGATION.containsMatchIn(lower)) return null
         val sentences = raw.split(Regex("[.!?\\n]+(?=\\s|$)|\\n")).map { it.trim() }.filter { it.isNotEmpty() }
             .filterNot { aboutOtherDay(it, date) }
+        // Zaprzeczenie liczy się tylko w zdaniach o tym dniu: "W piątek lekcje nie będą skrócone" pod datą czwartku
+        // nie kasuje skrócenia czwartku.
+        if (sentences.any { NEGATION.containsMatchIn(it.lowercase()) }) return null
         val shortSentences = sentences.filter { SHORT.containsMatchIn(it.lowercase()) }
         val shortened = shortSentences.isNotEmpty()
-        val partial = shortSentences.any { PARTIAL.containsMatchIn(it.replace(Regex("(?i)skr[oó]con\\p{L}*"), "")) &&
+        val partial = shortSentences.any { mentionsPart(it.replace(Regex("(?i)skr[oó]con\\p{L}*"), "")) &&
             !it.lowercase().contains("lekcyjn") }
 
         val suspended = sentences.firstNotNullOfOrNull { s ->
             val l = s.lowercase()
-            if (PARTIAL.containsMatchIn(s.replace(Regex("(?i)(\\d{1,2})\\s*h\\b"), ""))) return@firstNotNullOfOrNull null
+            if (mentionsPart(s.replace(Regex("(?i)(\\d{1,2})\\s*h\\b"), ""))) return@firstNotNullOfOrNull null
             SUSPENDED.find(l)?.groupValues?.get(3)?.toIntOrNull()
                 ?: UNTIL.find(l)?.groupValues?.get(2)?.toIntOrNull()?.plus(1)
         }?.takeIf { it in 1..12 }
