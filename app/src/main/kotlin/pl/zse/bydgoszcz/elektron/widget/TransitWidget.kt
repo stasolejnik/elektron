@@ -68,7 +68,7 @@ class TransitWidget : GlanceAppWidget() {
 
     companion object {
         /** Stan widżetu z zapisanego wyniku połączeń (także do planowania alarmu w [WidgetUpdater.scheduleNextTick]). */
-        suspend fun loadState(context: Context): TransitWidgetData.State = runCatchingCancellable {
+        internal suspend fun loadState(context: Context): TransitWidgetData.State = runCatchingCancellable {
             val ep = WidgetDataLoader.entryPoint(context)
             val prefs = ep.transitPreferences().preferences.first()
             val lessons = ep.transitSchoolDay().lessons.first()

@@ -7,6 +7,16 @@ object Changelog {
     data class Entry(val versionCode: Int, val versionName: String, val items: List<String>)
 
     val entries: List<Entry> = listOf(
+        Entry(47, "1.1.0-beta2", listOf(
+            "Widżety odliczają czas do końca lekcji także przy oszczędzaniu energii",
+            "Widżet Następna lekcja pokazuje kolejną lekcję",
+            "Plany nauczycieli i sal: dotknięcie lekcji pokazuje szczegóły, widać też zastępstwa",
+            "Wolne sale od razu, z zapisanych planów; zmiany sprawdzane w tle",
+            "Plany szkoły płynniej przewijają się i otwierają",
+            "Usuń wszystkie dane: aplikacja jak po instalacji (Ustawienia → Dane)",
+            "Zgłoś problem: więcej informacji o widżetach",
+            "Poprawki skróconych lekcji, wolnych sal i zastępstw z klasą w uwagach"
+        )),
         Entry(46, "1.1.0-beta1", listOf(
             "Plany nauczycieli i sal oraz wolne sale - ikona budynku nad planem",
             "Eksport lekcji do kalendarza (Plan → Udostępnij)",

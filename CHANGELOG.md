@@ -4,7 +4,9 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), numeracja wersji zgodna z
 [SemVer](https://semver.org/lang/pl/). W nawiasie `versionCode` z Androida.
 
-## [Niewydane]
+## [1.1.0-beta2] - 2026-12-02 (47)
+
+Wersja testowa: widżety odliczają czas także przy oszczędzaniu energii i pokazują kolejną lekcję, szczegóły lekcji i zastępstwa w planach nauczycieli i sal, wolne sale od razu z zapisanych planów, płynniejsze plany szkoły, usuwanie wszystkich danych i więcej informacji o widżetach w „Zgłoś problem”. Szczegóły: [release-notes/1.1.0-beta2.md](release-notes/1.1.0-beta2.md). Zmiany od najważniejszych.
 
 - Widżety: czas „Do końca lekcji” / „Zostało X min” nie stoi już przy oszczędzaniu energii. Alarm odświeżenia był zwykłym alarmem bez budzenia, a Android przy oszczędzaniu energii odkładał go o rok, gdy aplikacja była chwilę bezczynna (np. ekran wygaszony w trakcie lekcji) - widżet ruszał dopiero po odświeżeniu co 30 min albo po otwarciu aplikacji. Od Androida 12 alarm „także w bezczynności” (nadal bez budzenia telefonu; limit systemu 72 takie alarmy na godzinę, co minutę to 60). Odbiornik alarmu sam planuje następny termin z danych widżetów na ekranie i od razu rysuje widżety (widoki z Glance na wszystkie rozmiary z opcji launchera), zamiast zlecać sesje Glance w WorkManagerze - te trwały ok. 45 s na każdą minutę, na baterii po ok. pół godziny wyczerpywały limit pracy w tle, a gdy sesja nie ruszyła, nie było ani nowego widoku, ani następnego alarmu. Po restarcie i zmianie czasu następny termin też od razu. Limit czasu odbiornika działa naprawdę (9 s; dawniej blok nieprzerywalny). Znalezione w zewnętrznym przeglądzie kodu i potwierdzone na emulatorze.
 - Widżet Następna lekcja: wiersze „Potem: …” z kolejną lekcją (a przy notatce albo zastępstwie także czas do końca lekcji) znikały, bo Glance przyjmuje najwyżej 10 elementów w kolumnie i nadmiar obcina („Truncated Column container from 12 to 10 elements” w logu). Lekcja, czas i kolejna lekcja są teraz w osobnych kolumnach.
@@ -666,6 +668,7 @@ Pierwsza wersja beta: zestaw funkcji zamrożony do wydania 1.0, dalsze wersje 0.
 Starsze wersje (0.1.0 - 0.3.1-alpha) nie są opisane w tym pliku.
 
 [Niewydane]: https://github.com/stasolejnik/elektron/compare/v1.0.5...HEAD
+[1.1.0-beta2]: https://github.com/stasolejnik/elektron/releases/tag/v1.1.0-beta2
 [1.1.0-beta1]: https://github.com/stasolejnik/elektron/releases/tag/v1.1.0-beta1
 [1.0.5]: https://github.com/stasolejnik/elektron/releases/tag/v1.0.5
 [1.0.4]: https://github.com/stasolejnik/elektron/releases/tag/v1.0.4
