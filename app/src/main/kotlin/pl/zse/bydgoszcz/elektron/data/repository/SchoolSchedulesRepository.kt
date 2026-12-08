@@ -129,6 +129,38 @@ class SchoolSchedulesRepository @Inject constructor(
         Batch(loaded.associateBy { it.schedule.id }, ids.distinct().size - loaded.size)
     }
 
+    /**
+     * Chwila ostatniego eksportu planu szkoły: data zmiany strony listy planów (Last-Modified), jednym zapytaniem HEAD.
+     * Eksport Optivum zapisuje listę razem ze wszystkimi planami (w tej samej minucie). null - nie wiadomo
+     * (inna odpowiedź serwera); brak sieci - wyjątek ([networkDown]), żeby nie sprawdzać potem 72 sal.
+     */
+    suspend fun exportTime(): Long? = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(SchoolEndpoints.Timetable.SIDEBAR).head().build()
+        runCatchingCancellable {
+            client.newCall(request).readCancellable { resp -> if (resp.isSuccessful) resp.headers.getDate("Last-Modified")?.time else null }
+        }.getOrElse { e -> if (networkDown(e)) throw e else null }
+    }
+
+    /**
+     * Plany [ids] sprawdzone (pobrane albo potwierdzone 304) po ostatnim eksporcie [exportedAt] są aktualne: odnawia ich datę
+     * bez zapytań. Wolne sale po dobie wysyłały 72 zapytania, choć plan zmienia się kilka razy w roku. Raz na
+     * [FULL_CHECK_MS] plan i tak jest sprawdzany zapytaniem (gdyby szkoła wgrała plany bez nowej listy). Zwraca liczbę odnowionych.
+     */
+    suspend fun confirmCurrent(ids: List<String>, exportedAt: Long, now: Long = System.currentTimeMillis()): Int = withContext(Dispatchers.IO) {
+        var confirmed = 0
+        for (id in ids.distinct().filter { ID.matches(it) }) {
+            val loaded = memory[id] ?: continue
+            if (loaded.offline || loaded.pageChanged) continue
+            val checkedAt = File(dir, "$id.html").lastModified()
+            if (checkedAt <= exportedAt + EXPORT_MARGIN_MS || now - checkedAt > FULL_CHECK_MS) continue
+            if (now - loaded.fetchedAt < MAX_AGE_MS) continue   // świeży i tak, bez zapytania
+            memory[id] = loaded.copy(fetchedAt = now)
+            confirmed++
+        }
+        if (confirmed > 0) Log.i(TAG, "Plany sal aktualne według listy planów: $confirmed bez zapytań")
+        confirmed
+    }
+
     data class Batch(val schedules: Map<String, Loaded>, val failed: Int, val pageChanged: Boolean = false) {
         /** Najstarsze pobranie w zestawie (do podpisu "plany z dnia ..."). */
         val oldest: Long? get() = schedules.values.minOfOrNull { it.fetchedAt }
@@ -195,6 +227,10 @@ class SchoolSchedulesRepository @Inject constructor(
         private const val TAG = "SchoolSchedules"
         private val ID = Regex("^[ns]\\d{1,4}$")
         const val MAX_AGE_MS = 24 * 60 * 60 * 1000L
+        /** Eksport wgrywa pliki przez pewien czas; plan sprawdzony tuż po liście mógł być jeszcze stary. */
+        private const val EXPORT_MARGIN_MS = 60 * 60 * 1000L
+        /** Najdłużej bez sprawdzenia planu zapytaniem, nawet gdy lista planów się nie zmieniła. */
+        private const val FULL_CHECK_MS = 7 * 24 * 60 * 60 * 1000L
         private const val PARALLEL = 6
         private const val MAX_BYTES = 1_000_000L
         private const val RETRY_DELAY_MS = 400L

@@ -159,6 +159,17 @@ class SchoolPlansViewModel @Inject constructor(
                 show(cached, refreshing = true)
                 Log.i(TAG, "Wolne sale z zapisanych planów po ${SystemClock.elapsedRealtime() - started} ms")
             } else _free.value = _free.value.copy(progress = 0 to ids.size, error = null)
+            // Bez nowego eksportu planu od ostatniego sprawdzenia: jedno zapytanie o listę planów zamiast 72 o plany sal.
+            // Brak sieci już przy liście - zostaje wynik z zapisanych planów, bez czekania na kolejne zapytania.
+            if (cached != null) {
+                val export = runCatchingCancellable { schedules.exportTime() }
+                if (export.isFailure) {
+                    _free.value = _free.value.copy(refreshing = false, offline = true)
+                    Log.i(TAG, "Wolne sale: brak połączenia, zostają zapisane plany (${SystemClock.elapsedRealtime() - started} ms)")
+                    return@launch
+                }
+                export.getOrNull()?.let { schedules.confirmCurrent(ids, it) }
+            }
             val loaded = runCatchingCancellable {
                 schedules.getAll(ids, force) { done, total -> if (cached == null) _free.value = _free.value.copy(progress = done to total) }
             }.getOrElse { e ->

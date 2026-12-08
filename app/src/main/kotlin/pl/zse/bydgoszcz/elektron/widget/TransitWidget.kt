@@ -120,9 +120,13 @@ class TransitWidget : GlanceAppWidget() {
                 val count = (available / (14f + 30f * fontScale)).toInt().coerceIn(1, state.rows.size)
                 // Kursy rozłożone równo na całą wysokość (bez pustego miejsca na dole), z cienką linią między nimi.
                 Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                    // Linia i kurs w jednej kolumnie: Glance przyjmuje najwyżej 10 elementów w kolumnie, a 6 kursów z 5 liniami
+                    // to 11 - ostatni kurs na wysokim widżecie był ucinany.
                     state.rows.take(count).forEachIndexed { index, row ->
-                        if (index > 0) Box(GlanceModifier.fillMaxWidth().height(1.dp).background(WidgetColors.rowSurface)) {}
-                        Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.CenterStart) { RideRow(row) }
+                        Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                            if (index > 0) Box(GlanceModifier.fillMaxWidth().height(1.dp).background(WidgetColors.rowSurface)) {}
+                            Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.CenterStart) { RideRow(row) }
+                        }
                     }
                 }
             }

@@ -39,6 +39,8 @@ import pl.zse.bydgoszcz.elektron.domain.model.Teacher
 import pl.zse.bydgoszcz.elektron.domain.repository.SubstitutionsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import java.net.UnknownHostException
 import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -87,7 +89,17 @@ class FreeRoomsLoadingTest {
     @Volatile private var serverError = false
 
     /** Serwer szkoły: ETag "v1", zapytanie z tym ETag - 304 bez treści. */
+    /** Lista planów: bez daty eksportu (null) albo brak sieci ([listUnreachable]). */
+    @Volatile private var listUnreachable = false
+    private val listRequests = AtomicInteger()
+
     private val client = OkHttpClient.Builder().addInterceptor { chain ->
+        if (chain.request().url.encodedPath.endsWith("lista.html")) {
+            listRequests.incrementAndGet()
+            if (listUnreachable) throw UnknownHostException("plan.zse.bydgoszcz.pl")
+            return@addInterceptor Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("".toResponseBody(null)).build()
+        }
         gate.await(10, TimeUnit.SECONDS)
         val tag = chain.request().header("If-None-Match")
         conditional += tag
@@ -161,5 +173,17 @@ class FreeRoomsLoadingTest {
         assertFalse(state.refreshing)
         assertNull(state.progress)
         assertEquals(listOf<String?>(null, null), conditional.toList())
+    }
+
+    /** Brak sieci już przy zapytaniu o listę planów: zostaje wynik z zapisu, bez zapytań o sale. */
+    @Test fun noNetworkAtTheListKeepsStoredPlansWithoutRoomRequests() = runBlocking {
+        storedPlans()
+        listUnreachable = true
+        val vm = viewModel()
+        vm.loadFree()
+        val state = withTimeout(10_000) { vm.free.first { it.result != null && !it.refreshing } }
+        assertTrue(state.offline)
+        assertEquals(1, listRequests.get())
+        assertTrue(conditional.isEmpty())
     }
 }

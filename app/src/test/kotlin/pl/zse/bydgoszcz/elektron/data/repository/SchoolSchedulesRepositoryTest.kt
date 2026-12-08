@@ -142,4 +142,44 @@ class SchoolSchedulesRepositoryTest {
             assertFalse(SchoolSchedulesRepository.brokenReusedConnection(IOException("Plan s9: HTTP 503")))
         } finally { directory.deleteRecursively() }
     }
+
+    /** Lista planów bez nowego eksportu od ostatniego sprawdzenia: plany sal aktualne bez 72 zapytań; nowy eksport - zwykłe sprawdzenie. */
+    @Test fun roomPlansCheckedAfterTheLastExportNeedNoRequests() = runBlocking {
+        val directory = File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "schedules-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val app = ApplicationProvider.getApplicationContext<Context>()
+            val context = object : ContextWrapper(app) { override fun getCacheDir() = directory }
+            val day = 24 * 60 * 60 * 1000L
+            var exported = System.currentTimeMillis() - 3 * day
+            val plans = mutableListOf<String>()
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                val request = chain.request()
+                val builder = Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                if (request.url.encodedPath.endsWith("lista.html")) {
+                    builder.header("Last-Modified", java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(java.time.Instant.ofEpochMilli(exported).atZone(java.time.ZoneOffset.UTC)))
+                        .body("".toResponseBody(null)).build()
+                } else {
+                    plans += request.url.encodedPath
+                    builder.body(realPage.toResponseBody("text/html; charset=utf-8".toMediaType())).build()
+                }
+            }.build()
+            SchoolSchedulesRepository(context, client).get("s9")
+            File(directory, "schedules/s9.html").setLastModified(System.currentTimeMillis() - 2 * day)
+            plans.clear()
+            val repository = SchoolSchedulesRepository(context, client)
+            repository.cachedAll(listOf("s9"))
+            val export = repository.exportTime()!!
+            assertEquals(exported / 1000, export / 1000)
+            assertEquals(1, repository.confirmCurrent(listOf("s9"), export))
+            repository.getAll(listOf("s9"))
+            assertTrue(plans.isEmpty())
+            // Eksport nowszy niż ostatnie sprawdzenie planu - bez odnowienia, plan sprawdzany zapytaniem.
+            exported = System.currentTimeMillis() - day
+            val fresh = SchoolSchedulesRepository(context, client)
+            fresh.cachedAll(listOf("s9"))
+            assertEquals(0, fresh.confirmCurrent(listOf("s9"), fresh.exportTime()!!))
+            fresh.getAll(listOf("s9"))
+            assertEquals(1, plans.size)
+        } finally { directory.deleteRecursively() }
+    }
 }

@@ -4,6 +4,11 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), numeracja wersji zgodna z
 [SemVer](https://semver.org/lang/pl/). W nawiasie `versionCode` z Androida.
 
+## [Niewydane]
+
+- Widżet Przejazdy: na wysokim widżecie szósty kurs był ucinany (Glance przyjmuje najwyżej 10 elementów w kolumnie, a 6 kursów z liniami między nimi to 11). Linia i kurs są teraz razem.
+- Wolne sale: gdy od ostatniego sprawdzenia nie było nowego eksportu planu szkoły (data zmiany listy planów, jedno zapytanie HEAD), plany sal są uznawane za aktualne bez 72 zapytań - eksport zapisuje listę razem ze wszystkimi planami. Raz w tygodniu plany i tak są sprawdzane pojedynczo. Brak sieci już przy liście kończy sprawdzanie od razu (na emulatorze bez DNS dawniej ok. 65 s „Sprawdzam…”).
+
 ## [1.1.0-beta2] - 2026-12-02 (47)
 
 Wersja testowa: widżety odliczają czas także przy oszczędzaniu energii i pokazują kolejną lekcję, szczegóły lekcji i zastępstwa w planach nauczycieli i sal, wolne sale od razu z zapisanych planów, płynniejsze plany szkoły, usuwanie wszystkich danych i więcej informacji o widżetach w „Zgłoś problem”. Szczegóły: [release-notes/1.1.0-beta2.md](release-notes/1.1.0-beta2.md). Zmiany od najważniejszych.
