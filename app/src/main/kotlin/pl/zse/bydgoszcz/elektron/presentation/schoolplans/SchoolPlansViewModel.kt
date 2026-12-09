@@ -127,20 +127,18 @@ class SchoolPlansViewModel @Inject constructor(
 
     /** Wczytuje plany wszystkich sal (z zapisu albo z sieci) i liczy wolne sale na bieżącą/najbliższą lekcję. */
     fun loadFree(force: Boolean = false) {
+        // Nowy dzień (np. aplikacja otwarta przez noc): lista dni od dzisiaj, a lekcja wybrana wczoraj nie zostaje -
+        // domyślnie trwająca albo najbliższa. Także wtedy, gdy poprzednie sprawdzenie planów jeszcze trwa w tle.
+        val today = nextSchoolDays(AppClock.today())
+        val newDay = _free.value.days.firstOrNull() != today.first()
+        if (newDay) _free.value = _free.value.copy(days = today, date = today.first(), number = null, result = null)
         if (freeJob?.isActive == true) return
         // Powrót do zakładki: plany sal już wczytane (świeże) - bez ponownego ładowania i migającego postępu.
         val loaded = batch
-        // Lista dni z dzisiejszej daty - aplikacja otwarta przez północ nie zostaje przy wczorajszym "Dziś".
-        val daysCurrent = _free.value.days.firstOrNull() == nextSchoolDays(AppClock.today()).first()
-        if (!force && loaded != null && loaded.schedules.isNotEmpty() && daysCurrent &&
+        if (!force && loaded != null && loaded.schedules.isNotEmpty() &&
             System.currentTimeMillis() - (loaded.oldest ?: 0L) < SchoolSchedulesRepository.MAX_AGE_MS && _free.value.date in _free.value.days) {
-            viewModelScope.launch { recompute() }
+            viewModelScope.launch { if (newDay) show(loaded) else recompute() }
             return
-        }
-        if (_free.value.days.isEmpty() || _free.value.days.first() != nextSchoolDays(AppClock.today()).first()) {
-            val days = nextSchoolDays(AppClock.today())
-            // Nowy dzień (np. aplikacja otwarta przez noc): lekcja wybrana wczoraj nie zostaje - domyślnie trwająca albo najbliższa.
-            _free.value = _free.value.copy(days = days, date = days.first(), number = null)
         }
         freeJob = viewModelScope.launch {
             val started = SystemClock.elapsedRealtime()
@@ -161,7 +159,9 @@ class SchoolPlansViewModel @Inject constructor(
             } else _free.value = _free.value.copy(progress = 0 to ids.size, error = null)
             // Bez nowego eksportu planu od ostatniego sprawdzenia: jedno zapytanie o listę planów zamiast 72 o plany sal.
             // Brak sieci już przy liście - zostaje wynik z zapisanych planów, bez czekania na kolejne zapytania.
-            if (cached != null) {
+            // Wszystkie plany sprawdzone w ciągu doby - getAll i tak nie pyta serwera, zapytanie o listę jest zbędne.
+            val stale = cached != null && System.currentTimeMillis() - (cached.oldest ?: 0L) >= SchoolSchedulesRepository.MAX_AGE_MS
+            if (cached != null && stale) {
                 val export = runCatchingCancellable { schedules.exportTime() }
                 if (export.isFailure) {
                     _free.value = _free.value.copy(refreshing = false, offline = true)

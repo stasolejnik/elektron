@@ -1,7 +1,0 @@
-Widżety odliczają czas do końca lekcji także przy oszczędzaniu energii.
-Widżet Następna lekcja pokazuje kolejną lekcję.
-Plany nauczycieli i sal: szczegóły lekcji i zastępstwa.
-Wolne sale od razu, z zapisanych planów.
-Plany szkoły płynniej.
-Usuń wszystkie dane (Ustawienia → Dane).
-Zgłoś problem: więcej informacji o widżetach.

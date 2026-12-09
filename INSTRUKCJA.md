@@ -130,10 +130,13 @@ Ikona budynku nad planem otwiera **Plany szkoły**:
   stamtąd przejdziesz do planu sali albo nauczyciela.
 - **Wolne sale** - wybierz dzień i lekcję; przy każdej sali widać, do której lekcji jest wolna, a dotknięcie
   otwiera plan sali na ten dzień z wyróżnioną lekcją. Sala, do której
-  zastępstwo przenosi zajęcia, liczy się jako zajęta; lekcje odwołane w zastępstwach nie zwalniają sali.
+  zastępstwo przenosi zajęcia (także na późniejszej lekcji), liczy się jako zajęta; lekcje odwołane w zastępstwach
+  nie zwalniają sali. Wynik pojawia się od razu z zapisanych planów, a aplikacja w tle sprawdza, czy szkoła nie
+  wgrała nowego planu („Sprawdzam, czy plany sal się zmieniły…”).
 
 W szczegółach lekcji w swoim planie dotknięcie sali albo nauczyciela otwiera od razu jego plan. Plany pobierane są ze strony
-szkoły i zapisywane na dobę, więc otwarte wcześniej działają też bez internetu.
+szkoły i zapisywane w telefonie, więc otwarte wcześniej działają też bez internetu (z dopiskiem, z kiedy są). Gdy szkoła
+zmieni wygląd strony z planami, aplikacja napisze o tym wprost i pokaże zapisany plan - poprawka przyjdzie w aktualizacji.
 
 ## Eksport do kalendarza
 

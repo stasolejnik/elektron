@@ -1,7 +1,0 @@
-Widgets count down to the end of the lesson also in battery saver.
-The Next lesson widget shows the following lesson.
-Teacher and room timetables: lesson details and substitutions.
-Free rooms right away, from saved timetables.
-Smoother school timetables.
-Delete all data (Settings → Data).
-Report a problem: more information about widgets.

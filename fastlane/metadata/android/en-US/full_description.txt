@@ -14,7 +14,7 @@ Unofficial app for students of the Zespół Szkół Elektronicznych (school of e
 <li>Lesson reminders with the room number</li>
 <li>Days off: no reminders or live notification on holidays, breaks and winter break</li>
 <li>School news read in the app, with photos, search and the saved list available offline</li>
-<li>Teacher and room timetables and free rooms for a chosen lesson</li>
+<li>Teacher and room timetables with substitutions and lesson details, and free rooms for a chosen lesson</li>
 <li>Export lessons to a calendar (.ics file)</li>
 <li>Custom subject names and colours, light and dark theme, accent, background and substitution colours (ready-made or custom), wallpaper colours, app icon choice; layout for tablets and landscape</li>
 </ul>

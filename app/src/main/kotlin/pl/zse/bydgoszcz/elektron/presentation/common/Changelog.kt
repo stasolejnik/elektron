@@ -7,25 +7,20 @@ object Changelog {
     data class Entry(val versionCode: Int, val versionName: String, val items: List<String>)
 
     val entries: List<Entry> = listOf(
-        Entry(47, "1.1.0-beta2", listOf(
-            "Widżety odliczają czas do końca lekcji także przy oszczędzaniu energii",
-            "Widżet Następna lekcja pokazuje kolejną lekcję",
-            "Plany nauczycieli i sal: dotknięcie lekcji pokazuje szczegóły, widać też zastępstwa",
-            "Wolne sale od razu, z zapisanych planów; zmiany sprawdzane w tle",
-            "Plany szkoły płynniej przewijają się i otwierają",
-            "Usuń wszystkie dane: aplikacja jak po instalacji (Ustawienia → Dane)",
-            "Zgłoś problem: więcej informacji o widżetach",
-            "Poprawki skróconych lekcji, wolnych sal i zastępstw z klasą w uwagach"
-        )),
-        Entry(46, "1.1.0-beta1", listOf(
-            "Plany nauczycieli i sal oraz wolne sale - ikona budynku nad planem",
+        Entry(48, "1.1.0", listOf(
+            "Plany nauczycieli i sal - ikona budynku nad planem; dotknięcie lekcji pokazuje szczegóły i zastępstwa",
+            "Wolne sale na wybraną lekcję, od razu z zapisanych planów",
             "Eksport lekcji do kalendarza (Plan → Udostępnij)",
             "Skrócone lekcje z informacji szkoły: godziny z rozkładu zajęć skróconych",
             "Zastępstwo bez klasy, w którego uwagach jest Twoja klasa, trafia do Twojego planu",
+            "Widżety odliczają czas do końca lekcji także przy oszczędzaniu energii",
+            "Widżety Następna lekcja i Przejazdy pokazują wszystkie wiersze (kolejna lekcja, szósty kurs)",
+            "Usuń wszystkie dane: aplikacja jak po instalacji (Ustawienia → Dane)",
             "Ogłoszenia bez internetu: cała zapisana lista",
             "Tablet i telefon w poziomie: pasek nawigacji z boku ekranu",
             "Przejazdy: szybsze sprawdzanie kursów ze „Szkoły”, bez internetu komunikat po ok. 2 s",
-            "Plan i Przejazdy czytelniejsze przy dużej czcionce"
+            "Plan i Przejazdy czytelniejsze przy dużej czcionce",
+            "Zgłoś problem: więcej informacji o widżetach"
         )),
         Entry(45, "1.0.5", listOf(
             "Zastępstwa bez przypisanej klasy (np. WF łączony) w zakładce Zastępstwa; powiadomienia o nich włączysz w Ustawieniach",

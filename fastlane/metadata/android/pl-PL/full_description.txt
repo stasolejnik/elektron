@@ -14,7 +14,7 @@ Nieoficjalna aplikacja dla uczniów Zespołu Szkół Elektronicznych w Bydgoszcz
 <li>Przypomnienia przed lekcją z numerem sali</li>
 <li>Dni wolne: w święta, przerwy i ferie bez przypomnień i powiadomienia na żywo</li>
 <li>Ogłoszenia szkoły czytane w aplikacji, ze zdjęciami, wyszukiwaniem i zapisaną listą dostępną offline</li>
-<li>Plany nauczycieli i sal oraz wolne sale na wybraną lekcję</li>
+<li>Plany nauczycieli i sal z zastępstwami i szczegółami lekcji oraz wolne sale na wybraną lekcję</li>
 <li>Eksport lekcji do kalendarza (plik .ics)</li>
 <li>Własne nazwy i kolory przedmiotów, jasny i ciemny motyw, kolor akcentu, tła i zastępstw (gotowy albo własny), kolory z tapety, wybór ikony; układ na tablety i ekran w poziomie</li>
 </ul>

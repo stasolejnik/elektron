@@ -92,9 +92,10 @@ object ZastepstwaParser {
     // "Aktualizacja planu: od 14:00 lekcje skrócone" to już treść, nie znacznik publikacji.
     // Także "Publikacja dn. 03.11.26 godz. 17:22" (skrót ze kropką przed datą) - dawniej trafiała do treści
     // informacji szkoły, a przez to do powiadomienia "Informacja szkoły · jutro".
-    // Po słowie kluczowym dwukropek albo przecinek: "Publikacja, pon. godz. 16:35" (30.11.2026) była pokazywana jako treść.
+    // Po słowie kluczowym dwukropek, przecinek albo średnik: "Publikacja, pon. godz. 16:35" (30.11.2026)
+    // i "Publikacja; środa 21.41" (09.12.2026) były pokazywane jako treść.
     private val PUBLICATION_RE = Regex(
-        "^(publikacja|opublikowan[oy]|aktualizacja|zaktualizowan[oy])\\s*[:,]?\\s*" +
+        "^(publikacja|opublikowan[oy]|aktualizacja|zaktualizowan[oy])\\s*[:,;]?\\s*" +
             "(\\p{L}+\\.?\\s*,?\\s*){0,2}(\\d{1,2}\\.\\d{1,2}(\\.\\d{2,4})?\\s*,?\\s*)?(godz\\.?\\s*)?\\d{1,2}[:.]\\d{2}\\s*[.,;]?$",
         RegexOption.IGNORE_CASE)
     internal fun isPublicationLine(line: String): Boolean {

@@ -11,7 +11,7 @@
 [![Licencja: GPL v3+](https://img.shields.io/badge/licencja-GPL--3.0--or--later-blue)](LICENSE)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 
-### [Pobierz eLektron 1.0.5 (.apk)](https://github.com/stasolejnik/elektron/releases/download/v1.0.5/eLektron-1.0.5.apk)
+### [Pobierz eLektron 1.1.0 (.apk)](https://github.com/stasolejnik/elektron/releases/download/v1.1.0/eLektron-1.1.0.apk)
 
 Zalecane, z powiadomieniami push.
 
@@ -63,7 +63,7 @@ Kod tworzą Claude (Anthropic) i ChatGPT (OpenAI); ja wybieram funkcje i testuj�
   opóźnienia na żywo i pozycja pojazdu na mapie. Bez GPS.
 - **Notatki do lekcji:** np. „kartkówka”, z przypomnieniem dzień wcześniej albo przed lekcją.
 - **Ogłoszenia:** wyszukiwanie, czytanie w aplikacji, ulubione i zapisana lista bez internetu.
-- **Plany szkoły:** plany nauczycieli i sal oraz wolne sale na wybraną lekcję.
+- **Plany szkoły:** plany nauczycieli i sal z zastępstwami i szczegółami lekcji oraz wolne sale na wybraną lekcję.
 - **Kalendarz:** eksport lekcji do pliku .ics.
 - **Wygląd:** motyw, kolor akcentu, tła i zastępstw, kolory z tapety, własne nazwy i kolory przedmiotów, dwie ikony
   aplikacji; układ na tablety i ekran w poziomie.
@@ -110,7 +110,8 @@ albo poleceniem `apksigner verify --print-certs eLektron-….apk`. Wersję z F-D
 
 Bez konta, reklam i analityki. Ustawienia, notatki i przystanki są tylko na telefonie, a Przejazdy
 nie korzystają z GPS. Szczegóły wszystkich połączeń (strony szkoły, BUSearch, OpenStreetMap, w wersji
-z GitHuba także Firebase i GitHub): [PRYWATNOSC.md](PRYWATNOSC.md).
+z GitHuba także Firebase i GitHub): [PRYWATNOSC.md](PRYWATNOSC.md). W **Ustawieniach → Dane** usuniesz wszystkie
+dane aplikacji jednym przyciskiem.
 
 ## Zgłaszanie problemów
 
