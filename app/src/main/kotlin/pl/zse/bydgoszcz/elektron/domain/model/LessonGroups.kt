@@ -219,7 +219,9 @@ object LessonGroups {
             // samej lekcji, wybieramy to dla grupy użytkownika (dawniej brane było pierwsze
             // z brzegu, a jeśli dotyczyło innej grupy - zdejmowane, więc własne znikało).
             val matching = lesson.substitutions.filter { substitutionMatchesGroups(it, visible) }
-            lesson.copy(groups = visible, substitution = pickSubstitution(matching, visible), substitutions = matching)
+            lesson.copy(groups = visible, substitution = pickSubstitution(matching, visible), substitutions = matching,
+                // Możliwe zastępstwo tylko dla nauczyciela grupy użytkownika (WF w grupach - inny nauczyciel, inna grupa).
+                possibleSubstitutions = lesson.possibleSubstitutions.filter { s -> visible.any { PossibleSubstitutions.matches(s, it) } })
         }
     }
 

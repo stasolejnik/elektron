@@ -23,6 +23,11 @@ data class Lesson(
     val note: String?,
     val substitution: Substitution?,
     val substitutions: List<Substitution> = listOfNotNull(substitution),
+    /**
+     * Zastępstwa bez przypisanej klasy, które pasują do tej lekcji dniem, numerem i nauczycielem ([PossibleSubstitutions]) -
+     * pokazywane jako "Możliwe zastępstwo", nie jako pewne zastępstwo (bez powiadomień, widżetów i zmiany karty).
+     */
+    val possibleSubstitutions: List<Substitution> = emptyList(),
     /** Zmiana z informacji szkoły (skrócone lekcje, zawieszone zajęcia) - [ShortenedLessons]; null - zwykły dzień. */
     val shortened: Shortened? = null
 ) {

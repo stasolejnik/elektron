@@ -24,8 +24,15 @@ object SchoolNotices {
      */
     fun toNotify(before: Map<LocalDate, SchoolNotice>, after: Map<LocalDate, SchoolNotice>, today: LocalDate): List<Pair<LocalDate, SchoolNotice>> =
         after.filter { (day, notice) -> !day.isBefore(today) && notice.text.isNotBlank() &&
-            before[day]?.text?.trim() != notice.text.trim() }
+            before[day]?.text?.let(::comparable) != comparable(notice.text) }
             .toList().sortedBy { it.first }.take(3)
+
+    /**
+     * Tekst do porównania: bez różnic w wielkości liter, odstępach i podziale linii. Szkoła poprawia czasem sam zapis
+     * ("Uwaga:" w osobnej linii, potem "UWAGA: …" w jednej) - dawniej każda taka poprawka dawała kolejne powiadomienie
+     * "Informacja szkoły" z tą samą treścią.
+     */
+    internal fun comparable(text: String): String = text.lowercase().replace(Regex("\\s+"), " ").trim()
 
 
     /**

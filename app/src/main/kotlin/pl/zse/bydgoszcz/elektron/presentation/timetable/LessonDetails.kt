@@ -120,6 +120,20 @@ internal fun LessonDetailsSheet(
                 SubstitutionDisplay.notes(sub)?.let { Field("Uwagi", it) }
                 if (sub.fromNotes) Field("Klasa", SubstitutionDisplay.FROM_NOTES_LABEL)
             }
+            if (sub == null) lesson.possibleSubstitutions.forEach { p ->
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                Text("Możliwe zastępstwo", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(bottom = 4.dp))
+                Text("Szkoła nie podała klasy, ale numer lekcji i nauczyciel pasują do tej lekcji. Sprawdź w zakładce " +
+                    "Zastępstwa (część „Bez przypisanej klasy”) albo zapytaj w szkole.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp))
+                Field("Zmiana", SubstitutionDisplay.headline(p), MaterialTheme.colorScheme.tertiary)
+                SubstitutionDisplay.place(p)?.let { Field("Gdzie", it) }
+                Field("Za nauczyciela", TeacherNames.display(p.originalTeacher))
+                p.originalSubject?.let { Field("Przedmiot na stronie zastępstw", it) }
+                SubstitutionDisplay.notes(p)?.let { Field("Uwagi", it) }
+            }
             userNote?.let {
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Field("Twoja notatka", it.text)

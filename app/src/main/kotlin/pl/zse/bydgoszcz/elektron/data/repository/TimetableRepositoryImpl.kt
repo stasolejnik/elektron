@@ -46,6 +46,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import pl.zse.bydgoszcz.elektron.data.local.getForLessons
+import pl.zse.bydgoszcz.elektron.domain.model.PossibleSubstitutions
 
 @Singleton
 class TimetableRepositoryImpl @Inject constructor(
@@ -265,7 +266,8 @@ class TimetableRepositoryImpl @Inject constructor(
         val raw = lessonEntities.mapNotNull { le ->
             TimetableMapper.toDomain(le, groupsByLesson[le.id].orEmpty(), subs)
         }
-        return enrichWithTeacherNames(ShortenedLessons.apply(raw, notices))
+        // Nauczyciele z nazwiskami przed dopasowaniem możliwych zastępstw (nauczyciel z zastępstwa to imię i nazwisko).
+        return PossibleSubstitutions.attach(enrichWithTeacherNames(ShortenedLessons.apply(raw, notices)), subs)
     }
 
     override suspend fun getLessonsOnce(classId: String, from: LocalDate, to: LocalDate): List<Lesson> =

@@ -110,7 +110,11 @@ internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modi
             .semantics(mergeDescendants = true) {},
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = bg),
-        border = if (ongoing) BorderStroke(2.dp, emphasis) else null) {
+        border = when {
+            ongoing -> BorderStroke(2.dp, emphasis)
+            sub == null && lesson.possibleSubstitutions.isNotEmpty() -> BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f))
+            else -> null
+        }) {
       Column {
         Row(
             Modifier
@@ -180,6 +184,13 @@ internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modi
                     lesson.note?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Medium)
+                    }
+                    // Wpis bez klasy pasujący nauczycielem i numerem lekcji: wskazówka, nie pewne zastępstwo -
+                    // karta zostaje zwykła, tylko z obramowaniem i dopiskiem w kolorze zastępstw.
+                    lesson.possibleSubstitutions.firstOrNull()?.let { p ->
+                        Text("Możliwe zastępstwo: ${SubstitutionDisplay.headline(p, infoFirst = true)}",
+                            style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.tertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 // Skrócone lekcje / zawieszone zajęcia z informacji szkoły: krótki dopisek, wyjaśnienie w nagłówku dnia.

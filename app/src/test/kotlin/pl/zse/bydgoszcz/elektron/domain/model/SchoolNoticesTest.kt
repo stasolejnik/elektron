@@ -1,6 +1,7 @@
 package pl.zse.bydgoszcz.elektron.domain.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
@@ -53,5 +54,13 @@ class SchoolNoticesTest {
         assertEquals("Uwaga! Od 0h lek. do 5h lek. zamiana sal pc2 ↔ pc5",
             SchoolNotice("Uwaga! Od 0h lek. do 5h lek. zamiana sal pc2 <-> pc5").displayText)
         assertEquals("sala 12 → sala 15, 3 ← 4", SchoolNotice("sala 12 -> sala 15, 3 <- 4").displayText)
+    }
+
+    /** Poprawka samego zapisu (wielkość liter, podział linii) nie jest nową informacją - bez powtórnego powiadomienia. */
+    @Test fun rewordingOnlyTheFormatDoesNotNotifyAgain() {
+        val today = LocalDate.of(2026, 12, 8)
+        val before = mapOf(today to SchoolNotice("Uwaga:\nKlasa 5H+5J odbywają lekcje wg planu 5H1."))
+        assertTrue(SchoolNotices.toNotify(before, mapOf(today to SchoolNotice("UWAGA:  Klasa 5H+5J odbywają lekcje wg planu 5H1.")), today).isEmpty())
+        assertEquals(1, SchoolNotices.toNotify(before, mapOf(today to SchoolNotice("UWAGA: Klasa 5H+5J odbywają lekcje wg planu 5H.")), today).size)
     }
 }

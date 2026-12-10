@@ -5,6 +5,6 @@ Skrócone lekcje z informacji szkoły.
 Zastępstwo bez klasy z Twoją klasą w uwagach trafia do planu.
 Widżety odliczają czas także przy oszczędzaniu energii.
 Usuń wszystkie dane (Ustawienia → Dane).
-Ogłoszenia bez internetu: cała zapisana lista.
+Możliwe zastępstwo, gdy szkoła nie poda klasy.
 Tablet i poziomo: pasek nawigacji z boku.
 Przejazdy: szybsze sprawdzanie ze „Szkoły”.

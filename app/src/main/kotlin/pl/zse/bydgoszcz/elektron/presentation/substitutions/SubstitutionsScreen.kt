@@ -222,10 +222,16 @@ fun SubstitutionsScreen(
                             }
                         }
                         items(group.unassigned, key = { "unassigned_${it.id}" }) {
-                            // Bez otwierania lekcji: tej lekcji nie ma w planie klasy.
-                            SubstitutionRow(it, null, { share(listOf(it)) }, Modifier.animateItem(placementSpec = null).semantics(mergeDescendants = true) {
-                                contentDescription = "Zastępstwo bez przypisanej klasy"
-                            })
+                            val possible = it.id in group.possible
+                            Column(Modifier.animateItem(placementSpec = null)) {
+                                // Bez otwierania lekcji: tej lekcji nie ma w planie klasy - chyba że pasuje do lekcji ucznia.
+                                SubstitutionRow(it, onOpenLesson.takeIf { possible }, { share(listOf(it)) }, Modifier.semantics(mergeDescendants = true) {
+                                    contentDescription = if (possible) "Możliwe zastępstwo na Twojej lekcji" else "Zastępstwo bez przypisanej klasy"
+                                })
+                                if (possible) Text("Możliwe zastępstwo: ten nauczyciel uczy Cię na ${it.lessonNumber}. lekcji",
+                                    style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(start = 16.dp, top = 2.dp, bottom = 4.dp))
+                            }
                         }
                     }
                 }

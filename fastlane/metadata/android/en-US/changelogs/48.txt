@@ -5,6 +5,6 @@ Shortened lessons from school notices.
 A substitution without a class that names your class appears in your timetable.
 Widgets count down also in battery saver.
 Delete all data (Settings → Data).
-Announcements offline: the whole saved list.
+Possible substitution when the school gives no class.
 Tablet and landscape: side navigation bar.
 Commute: faster checks from "School".

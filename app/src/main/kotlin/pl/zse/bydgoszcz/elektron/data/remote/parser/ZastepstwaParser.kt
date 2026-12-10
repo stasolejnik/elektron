@@ -87,35 +87,46 @@ object ZastepstwaParser {
         return out
     }
 
-    /** "Publikacja: niedziela, godz. 13:17", "Publikacja godz. 16:10", "Opublikowano: …", "Aktualizacja 19:11". */
-    // Cała linia to słowo kluczowe, opcjonalnie dzień tygodnia albo data, "godz." i godzina - nic więcej.
-    // "Aktualizacja planu: od 14:00 lekcje skrócone" to już treść, nie znacznik publikacji.
-    // Także "Publikacja dn. 03.11.26 godz. 17:22" (skrót ze kropką przed datą) - dawniej trafiała do treści
-    // informacji szkoły, a przez to do powiadomienia "Informacja szkoły · jutro".
-    // Po słowie kluczowym dwukropek, przecinek albo średnik: "Publikacja, pon. godz. 16:35" (30.11.2026)
-    // i "Publikacja; środa 21.41" (09.12.2026) były pokazywane jako treść.
-    private val PUBLICATION_RE = Regex(
-        "^(publikacja|opublikowan[oy]|aktualizacja|zaktualizowan[oy])\\s*[:,;]?\\s*" +
-            "(\\p{L}+\\.?\\s*,?\\s*){0,2}(\\d{1,2}\\.\\d{1,2}(\\.\\d{2,4})?\\s*,?\\s*)?(godz\\.?\\s*)?\\d{1,2}[:.]\\d{2}\\s*[.,;]?$",
-        RegexOption.IGNORE_CASE)
+    /**
+     * Znacznik publikacji, nie treść: "Publikacja: niedziela, godz. 13:17", "Aktualizacja wt. 7:45", "Publikacja, Czwartek",
+     * "Publikacja dn. 03.11.26 godz. 17:22", "Publikacja; środa 21.41". Linia zaczyna się od słowa kluczowego, a reszta to
+     * wyłącznie dni tygodnia, daty, godziny i słowa pomocnicze ("godz.", "g.", "dn.", "r."). "Aktualizacja planu: od 14:00
+     * lekcje skrócone" to już treść. Dawniej ścisły wzorzec przepuszczał nowe zapisy (przecinek, średnik, brak godziny),
+     * które trafiały do karty i powiadomienia "Informacja szkoły" jako jedyna treść.
+     */
     internal fun isPublicationLine(line: String): Boolean {
         val trimmed = line.trim()
-        if (PUBLICATION_RE.matches(trimmed)) return true
-        // Literówka w słowie kluczowym ("Atkualizacja godz. 8:00", 10.11.2026): pierwsze słowo podobne do słowa
-        // kluczowego (najwyżej 2 zmiany liter), reszta jak w znaczniku publikacji. Krótkie słowa ("Lekcje") nie pasują.
-        val first = KEYWORD_RE.find(trimmed)?.value ?: return false
-        val fixed = PUBLICATION_KEYWORDS.firstOrNull { editDistance(first.lowercase(), it) in 1..2 } ?: return false
-        return PUBLICATION_RE.matches(fixed + trimmed.substring(first.length))
+        val rest = publicationRest(trimmed) ?: run {
+            // Literówka w słowie kluczowym ("Atkualizacja godz. 8:00"): pierwsze słowo podobne do słowa kluczowego
+            // (najwyżej 2 zmiany liter). Krótkie słowa ("Lekcje") nie pasują.
+            val first = KEYWORD_RE.find(trimmed)?.value ?: return false
+            val fixed = PUBLICATION_KEYWORDS.firstOrNull { editDistance(first.lowercase(), it) in 1..2 } ?: return false
+            publicationRest(fixed + trimmed.substring(first.length))
+        } ?: return false
+        return META_TOKEN.findAll(rest).all { it.value.isBlank() || ALLOWED_META.matches(it.value) }
     }
+
+    /** Reszta linii po słowie kluczowym publikacji; null - linia nie zaczyna się od niego. */
+    private fun publicationRest(line: String): String? =
+        PUBLICATION_START.find(line)?.let { line.substring(it.range.last + 1) }
 
     /** Znacznik publikacji do pokazania: literówka w słowie kluczowym poprawiona ("Atkualizacja" -> "Aktualizacja"). */
     internal fun cleanPublicationLine(line: String): String {
         val trimmed = line.trim()
-        if (PUBLICATION_RE.matches(trimmed)) return trimmed
+        if (PUBLICATION_START.containsMatchIn(trimmed)) return trimmed
         val first = KEYWORD_RE.find(trimmed)?.value ?: return trimmed
         val fixed = PUBLICATION_KEYWORDS.firstOrNull { editDistance(first.lowercase(), it) in 1..2 } ?: return trimmed
         return fixed.replaceFirstChar { if (first.first().isUpperCase()) it.titlecase() else it.toString() } + trimmed.substring(first.length)
     }
+
+    private val PUBLICATION_START = Regex("^(publikacja|opublikowan[oy]|aktualizacja|zaktualizowan[oy])(?!\\p{L})", RegexOption.IGNORE_CASE)
+    /** Kawałki reszty linii: data, godzina, słowo, liczba, pojedynczy znak. */
+    private val META_TOKEN = Regex("\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}|\\d{1,2}[:.]\\d{2}|\\p{L}+|\\d+|\\S")
+    /** Dozwolone w znaczniku: dni tygodnia (pełne i skróty), daty, godziny, słowa pomocnicze i znaki interpunkcyjne. */
+    private val ALLOWED_META = Regex(
+        "(?iu)poniedzia[lł]ek|pon|wtorek|wt|wto|[sś]roda|[sś]r|[sś]ro|czwartek|czw|pi[aą]tek|pt|pi[aą]|sobota|sob|" +
+            "niedziela|niedz|ndz|nd|dzi[sś]|dzisiaj|jutro|godz|godzina|g|dn|dnia|r|o|z|w|zast[eę]pstw|zast[eę]pstwa|strony|" +
+            "\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}|\\d{1,2}[:.]\\d{2}|[.,:;()\\-–]")
 
     private val KEYWORD_RE = Regex("^\\p{L}{8,}")
     private val PUBLICATION_KEYWORDS = listOf("publikacja", "opublikowano", "opublikowany", "aktualizacja", "zaktualizowano", "zaktualizowany")

@@ -12,6 +12,7 @@ object Changelog {
             "Wolne sale na wybraną lekcję, od razu z zapisanych planów",
             "Eksport lekcji do kalendarza (Plan → Udostępnij)",
             "Skrócone lekcje z informacji szkoły: godziny z rozkładu zajęć skróconych",
+            "Możliwe zastępstwo: zastępstwo bez klasy, które pasuje nauczycielem i numerem do Twojej lekcji",
             "Zastępstwo bez klasy, w którego uwagach jest Twoja klasa, trafia do Twojego planu",
             "Widżety odliczają czas do końca lekcji także przy oszczędzaniu energii",
             "Widżety Następna lekcja i Przejazdy pokazują wszystkie wiersze (kolejna lekcja, szósty kurs)",
@@ -20,6 +21,7 @@ object Changelog {
             "Tablet i telefon w poziomie: pasek nawigacji z boku ekranu",
             "Przejazdy: szybsze sprawdzanie kursów ze „Szkoły”, bez internetu komunikat po ok. 2 s",
             "Plan i Przejazdy czytelniejsze przy dużej czcionce",
+            "Informacja szkoły bez samej godziny publikacji i bez powtórnych powiadomień po poprawce zapisu",
             "Zgłoś problem: więcej informacji o widżetach"
         )),
         Entry(45, "1.0.5", listOf(

@@ -92,7 +92,9 @@ class SubstitutionsViewModel @Inject constructor(
         /** Ile nadchodzących zastępstw tego dnia dotyczy innych grup klasy. */
         val otherGroups: Int = 0,
         /** Zastępstwa bez przypisanej klasy (zajęcia łączone) - szkoła nie podała klasy, mogą dotyczyć ucznia. */
-        val unassigned: List<Substitution> = emptyList()) {
+        val unassigned: List<Substitution> = emptyList(),
+        /** Identyfikatory wpisów bez klasy, które pasują nauczycielem i numerem do lekcji ucznia ("Możliwe zastępstwo"). */
+        val possible: Set<String> = emptySet()) {
         /** Tekst karty dnia bez widocznych zastępstw (dzień jest na liście dzięki informacji szkoły). */
         val emptyText: String get() = emptyDayText(passed, otherGroups)
     }
@@ -157,12 +159,15 @@ class SubstitutionsViewModel @Inject constructor(
             .filterNot { SubstitutionRelevance.isOver(it, now, ends) }
             .groupBy { it.date }
         val othersByDay = others.groupingBy { it.date }.eachCount()
+        // Wpisy bez klasy pasujące do lekcji ucznia (dzień, numer, nauczyciel grupy) - jak "Możliwe zastępstwo" w planie.
+        val possible = LessonGroups.filter(lessons, groups).flatMap { it.possibleSubstitutions }.mapTo(HashSet()) { it.id }
         Content(
             days = shown.groupBy { it.date }.toSortedMap().let { byDay ->
                 (byDay.keys + unassignedByDay.keys + notices.filter { (d, n) -> d >= today && n.hasContent }.keys).toSortedSet().map { d ->
                     DayGroup(d, dayLabel(d, today), byDay[d].orEmpty().sortedWith(compareBy({ it.lessonNumber })), notices[d],
                         passed = passedByDay[d] ?: 0, otherGroups = othersByDay[d] ?: 0,
-                        unassigned = unassignedByDay[d].orEmpty().sortedWith(compareBy({ it.lessonNumber }, { it.originalTeacher })))
+                        unassigned = unassignedByDay[d].orEmpty().sortedWith(compareBy({ it.id !in possible }, { it.lessonNumber }, { it.originalTeacher })),
+                        possible = unassignedByDay[d].orEmpty().mapTo(HashSet()) { it.id }.intersect(possible))
                 }
             },
             todayHidden = over.any { it.date == today },
