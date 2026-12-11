@@ -1,146 +1,189 @@
-# Polityka prywatności - eLektron
+# Polityka prywatności eLektronu
 
-Ostatnia aktualizacja: listopad 2026
+Ostatnia aktualizacja: grudzień 2026
 
-eLektron to nieoficjalna aplikacja z planem lekcji, zastępstwami i ogłoszeniami
-Zespołu Szkół Elektronicznych w Bydgoszczy. Poniżej opisujemy, jakie dane przetwarza.
+eLektron to nieoficjalna aplikacja z planem lekcji, zastępstwami i ogłoszeniami Zespołu Szkół
+Elektronicznych w Bydgoszczy. Ten dokument opisuje, jakie dane aplikacja zapisuje na telefonie,
+z jakimi serwerami się łączy i co im przekazuje.
 
 ## W skrócie
 
 - Nie zakładasz konta i nie podajesz żadnych danych osobowych.
-- Aplikacja nie zawiera reklam, analityki ani śledzenia.
-- Twoje ustawienia są zapisane tylko na Twoim telefonie.
+- Aplikacja nie zawiera reklam, analityki ani mechanizmów śledzenia.
+- Ustawienia, notatki i przystanki są zapisane tylko na Twoim telefonie.
+- Aplikacja nie korzysta z lokalizacji telefonu.
+- Wersja z GitHuba używa Firebase Cloud Messaging wyłącznie do pushy, bez przesyłania klasy ani danych osobowych.
+- Kod aplikacji jest publiczny, więc każdy może sprawdzić, co robi.
 
 ## Dane zapisane na telefonie
 
-- **Ustawienia:** wybrana klasa, grupy zajęciowe, motyw, ustawienia powiadomień, układ dolnego
-  paska, ekran startowy oraz ustawienia Przejazdów (przystanki i widoczność karty na stronie głównej).
-- **Kopia danych ze strony szkoły:** plan lekcji, zastępstwa i ogłoszenia (żeby aplikacja
-  działała bez internetu).
-- **Ulubione ogłoszenia:** wybrane wpisy i pobrana treść artykułów, przechowywane lokalnie również po czyszczeniu danych podręcznych.
-- **Raport ostatniej awarii** (tylko jeśli aplikacja się zamknęła z powodu błędu): wersja
-  aplikacji, model telefonu, wersja Androida, techniczny opis błędu, stan ustawień ważnych dla
-  działania aplikacji (czy powiadomienia są włączone, oszczędzanie baterii, dokładne alarmy,
-  rodzaj połączenia z internetem) i ostatnie logi samej aplikacji (komunikaty techniczne, np.
-  o błędach połączenia ze stroną szkoły - bez danych osobowych). Przy następnym uruchomieniu możesz go skopiować, wysłać e-mailem do dewelopera,
-  zgłosić na GitHubie albo pominąć - w każdym przypadku raport jest potem usuwany.
-  Aplikacja nigdy nie wysyła go sama. Taki sam raport (bez awarii) tworzy przycisk
-  **Zgłoś problem** w Ustawieniach.
+| Dane | Po co | W kopii zapasowej Androida |
+|---|---|---|
+| **Ustawienia:** klasa, grupy zajęciowe, wygląd, powiadomienia, układ paska, ekran startowy, Przejazdy (przystanki, widoczność karty) | działanie aplikacji | tak, jeśli masz ją włączoną |
+| **Historia przystanków:** pięć ostatnich Twoich przystanków i pięć ostatnich przystanków przy szkole | szybszy wybór | tak, razem z ustawieniami |
+| **Notatki do lekcji** i ustawienia ich przypomnień | Twoje notatki | tak |
+| **Ulubione ogłoszenia** z pobraną treścią | czytanie offline | tak |
+| **Kopia danych ze strony szkoły:** plan, zastępstwa, informacje szkoły, ogłoszenia, plany nauczycieli i sal | działanie bez internetu | nie |
+| **Ostatni wynik Przejazdów:** linie, godziny i przystanki | wynik widoczny od razu po otwarciu | nie |
+| **Raport ostatniej awarii** i informacje o odświeżaniu widżetów | diagnostyka, opisana [niżej](#raporty-błędów) | nie |
 
-Aplikacja nie wysyła tych danych automatycznie. Przycisk udostępniania w planie pozwala przekazać plan dnia lub tygodnia
-(klasę, godziny, przedmioty, sale, nauczycieli i zastępstwa) albo plik kalendarza z lekcjami do aplikacji, którą sam
-wybierzesz w systemowym oknie udostępniania.
-
-Ustawienia oraz wybrane ulubione ogłoszenia wraz z pobraną treścią mogą trafić do kopii zapasowej Androida
-(Google), jeśli masz ją włączoną w telefonie - zwykła baza podręczna danych ze strony szkoły jest z niej
-wykluczona. Wszystkie te dane usuniesz w aplikacji: **Ustawienia → Dane → Usuń wszystkie dane** (aplikacja wraca
-do stanu jak po instalacji). Usuwa je też odinstalowanie aplikacji.
+Aplikacja nie wysyła tych danych automatycznie. Kopię zapasową Androida (Google) obejmują tylko dane oznaczone
+w tabeli, i to wyłącznie wtedy, gdy masz ją włączoną w telefonie. Podręczna kopia danych szkoły jest z niej
+wykluczona, żeby po przywróceniu aplikacja pobrała aktualne dane.
 
 ## Połączenia z internetem
 
-- **Strony szkoły** (plan.zse.bydgoszcz.pl, zastepstwa.zse.bydgoszcz.pl,
-  zse.bydgoszcz.pl i zse.edu.bydgoszcz.pl): aplikacja pobiera z nich publicznie dostępne
-  informacje. Po otwarciu ogłoszenia lub dodaniu go do ulubionych pobiera także treść artykułu do czytania offline. Serwery szkoły widzą, jak przy każdej stronie internetowej, adres IP
-  i wersję aplikacji.
-- **Firebase Cloud Messaging (Google)** - tylko w wersji z GitHuba (w wersji z F-Droid
-  Firebase nie ma): służy wyłącznie do powiadomień push o nowych zastępstwach,
-  ogłoszeniach i informacjach szkoły (sam sygnał z datą - aplikacja pobiera wtedy stronę zastępstw). Telefon subskrybuje ogólne tematy powiadomień wspólne dla wszystkich
-  użytkowników - nie jest przesyłana wybrana klasa ani żadne dane osobowe. Google przetwarza
-  przy tym techniczny identyfikator instalacji aplikacji, zgodnie
-  z [zasadami prywatności Google](https://policies.google.com/privacy).
-  O tym, które powiadomienia pokazać, decyduje aplikacja na telefonie, na podstawie
-  Twoich ustawień.
-- **GitHub (sprawdzanie aktualizacji)** - tylko w wersji z GitHuba: najwyżej co kilka
-  godzin aplikacja pobiera z api.github.com publiczną listę wydań eLektrona, żeby sprawdzić,
-  czy jest nowsza wersja (domyślnie tylko wydania stabilne; kanał „Beta” w Ustawieniach obejmuje
-  też wersje testowe). Po naciśnięciu **Aktualizuj** pobiera z GitHuba plik APK nowej
-  wersji (zapisywany tymczasowo w pamięci podręcznej aplikacji) i otwiera instalator systemu -
-  instalację zawsze zatwierdzasz sam. GitHub widzi przy tym adres IP i wersję aplikacji; nie są
-  wysyłane żadne inne dane. Po włączeniu **Powiadamiaj o nowej wersji** (domyślnie wyłączone)
-  to samo sprawdzenie odbywa się także w tle, przy synchronizacji, najwyżej co 12 godzin.
-  Zasady GitHuba: https://docs.github.com/site-policy/privacy-policies
+### Strony szkoły
 
-- **Plany nauczycieli i sal:** po otwarciu planu nauczyciela albo sali (i przy wolnych salach - plany wszystkich sal)
-  aplikacja pobiera je z plan.zse.bydgoszcz.pl i zapisuje na telefonie w pamięci podręcznej na dobę.
-- **Eksport do kalendarza:** plik .ics powstaje na telefonie; aplikacja niczego nie wysyła - plik trafia tam,
-  gdzie go otworzysz, udostępnisz albo zapiszesz.
-- **Obrazki w informacjach szkoły:** gdy szkoła doda obrazek do informacji na stronie zastępstw (np. skrócony plan zajęć), aplikacja pobiera go przy wyświetleniu karty (strona główna, Zastępstwa, Ogłoszenia), wyłącznie z serwerów szkoły.
-- **Zdjęcia w ogłoszeniach:** po otwarciu ogłoszenia pobierane są zdjęcia umieszczone w jego treści, wyłącznie z serwerów szkoły (obrazy z innych stron nie są pobierane - zostaje opis i link). Zdjęcia korzystają z pamięci podręcznej. Pełny tekst jest pobierany ze strony ogłoszenia przy pierwszym otwarciu (i ponownie, gdy zapisała go starsza wersja aplikacji).
+Aplikacja pobiera publicznie dostępne informacje z plan.zse.bydgoszcz.pl, zastepstwa.zse.bydgoszcz.pl,
+zse.bydgoszcz.pl i zse.edu.bydgoszcz.pl: plan lekcji, listę klas, zastępstwa, informacje szkoły i ogłoszenia.
+Po otwarciu ogłoszenia albo dodaniu go do ulubionych pobiera też jego pełną treść do czytania offline.
+Serwery szkoły widzą, jak przy każdej stronie internetowej, adres IP i wersję aplikacji.
 
-- **BUSearch (Przejazdy - dojazd do szkoły i powrót):** dopóki nie wybierzesz przystanku, Przejazdy
-  nie łączą się z BUSearch, a połączenia wyszukują dopiero po wyborze Twojego przystanku i przystanku
-  przy szkole. Po otwarciu wyboru przystanku aplikacja
-  pobiera publiczny katalog z api.busearch.pl. Katalog jest zapisywany w pamięci podręcznej;
-  wyszukiwanie nazw i wybór celu odbywają się lokalnie. Przy samym wyborze celu nie są
-  przesyłane wpisywane frazy, wybrany przystanek ani lokalizacja telefonu. Serwer widzi adres IP i wersję aplikacji.
-  Po otwarciu zakładki Przejazdy, ręcznym odświeżeniu lub oglądaniu karty na
-  stronie głównej wysyła do planera BUSearch:
-  - w drodze ze szkoły: identyfikatory stanowisk przystanków w promieniu 1 km od szkoły
-    albo stanowisk wybranego przystanku przy szkole, współrzędne Twojego przystanku i czas
-    rozpoczęcia podróży;
-  - w drodze do szkoły: współrzędne Twojego przystanku (środek przystanku, nie lokalizację
-    telefonu), stały punkt szkoły albo współrzędne wybranego przystanku przy szkole i czas
-    rozpoczęcia podróży (teraz albo do 90 minut przed najbliższą lekcją - godzina lekcji wynika
-    z planu, ale plan ani klasa nie są wysyłane).
+- **Plany nauczycieli i sal** są pobierane z plan.zse.bydgoszcz.pl po otwarciu planu nauczyciela albo sali,
+  a przy wolnych salach - plany wszystkich sal. Aplikacja zapisuje je w pamięci podręcznej telefonu i przez
+  dobę korzysta z zapisanej kopii. Potem sprawdza, czy się zmieniły: wysyła zapytanie warunkowe (serwer
+  odpowiada „bez zmian” bez przesyłania planu) albo, przy wolnych salach, jedno zapytanie o datę zmiany
+  listy planów.
+- **Obrazki w informacjach szkoły** (np. skrócony plan zajęć) są pobierane przy wyświetleniu karty,
+  wyłącznie z serwerów szkoły.
+- **Zdjęcia w ogłoszeniach** są pobierane po otwarciu ogłoszenia, wyłącznie z serwerów szkoły. Obrazy z innych
+  stron nie są pobierane - zostaje ich opis i odnośnik. Zdjęcia trafiają do pamięci podręcznej.
 
-  Dla kursów odjeżdżających w ciągu około 30 minut aplikacja pobiera też co minutę tablicę
-  odjazdów stanowiska i linii (numer stanowiska i linii), żeby pokazać opóźnienie na żywo.
-  Po dotknięciu kursu aplikacja pobiera z BUSearch pozycję pojazdu i jego przystanki
-  (wysyłany jest tylko identyfikator pojazdu z tablicy odjazdów) co 10 sekund, dopóki okno
-  z mapą jest otwarte, oraz raz przebieg trasy kursu z planera BUSearch (wysyłany jest pierwszy
-  i ostatni przystanek kursu z godziną z rozkładu, bez Twojego przystanku); mapa pobiera wtedy
-  fragmenty z tile.openstreetmap.org.
-  Twój przystanek jest więc przekazywany dostawcy tylko przy wyszukiwaniu połączeń. Historia
-  pięciu ostatnich Twoich przystanków i pięciu ostatnich przystanków przy szkole jest
-  zapisywana wyłącznie lokalnie wraz z ustawieniami; może
-  wejść do systemowej kopii zapasowej Androida. Ostatni wynik wyszukiwania połączeń (linie,
-  godziny i przystanki) jest zapisywany w pamięci podręcznej aplikacji, poza kopią zapasową,
-  żeby po ponownym otwarciu był widoczny od razu; nowe sprawdzenie odbywa się najwyżej co
-  10 minut (opóźnienia co minutę), gdy karta lub zakładka jest na ekranie. Widżet Przejazdy
-  na ekranie głównym sprawdza połączenia także przy zamkniętej aplikacji, w ciągu dnia
-  (6:00-21:00 i w porze dojazdu): w porze dojazdu (2 godziny przed lekcjami i do godziny po nich)
-  najwyżej co 5 minut, poza nią najwyżej co 15 minut, i tylko gdy zapisany wynik jest nieaktualny; wysyła wtedy to samo co wyszukiwanie w zakładce. Bez widżetu
-  Przejazdy nie łączą się z planerem w tle. Funkcja nie korzysta z GPS.
-- **Dojście ze szkoły do przystanku** jest szacowane na telefonie z odległości (bez zewnętrznego
-  planera tras pieszych); nic nie jest w tym celu wysyłane.
-- **OpenStreetMap:** wybranie widoku mapy pobiera jej fragmenty z tile.openstreetmap.org.
-  Serwer widzi adres IP, wersję aplikacji i oglądany obszar mapy. GPS, klasa, notatki i
-  nazwa wybranego celu nie są do niego wysyłane. Fragmenty mapy są przechowywane lokalnie
-  w pamięci podręcznej. Zasady prywatności: https://osmfoundation.org/wiki/Privacy_Policy
-- **Odnośniki** (np. do strony ogłoszenia albo do keepandroidopen.org w jednorazowym komunikacie
-  o weryfikacji twórców Androida) otwierają się w przeglądarce dopiero po dotknięciu - aplikacja sama
-  nie łączy się z tymi stronami.
+### Firebase Cloud Messaging (tylko wersja z GitHuba)
 
-**Wersja z F-Droid** łączy się ze stronami szkoły i, po otwarciu wyboru przystanku,
-również z katalogiem i planerem BUSearch oraz, po otwarciu mapy, z OpenStreetMap. Nie zawiera Firebase ani sprawdzania aktualizacji z GitHuba.
+Firebase służy wyłącznie do powiadomień push o nowych zastępstwach, ogłoszeniach i informacjach szkoły.
+Push jest tylko sygnałem z datą: aplikacja pobiera wtedy stronę zastępstw i sama decyduje, czy pokazać
+powiadomienie, na podstawie Twojej klasy, grup i ustawień. Telefon subskrybuje ogólne tematy wspólne dla
+wszystkich użytkowników, więc nie jest przesyłana wybrana klasa ani żadne dane osobowe. Google przetwarza
+przy tym techniczny identyfikator instalacji aplikacji, zgodnie z
+[zasadami prywatności Google](https://policies.google.com/privacy).
+
+### GitHub (tylko wersja z GitHuba)
+
+Aplikacja pobiera z api.github.com publiczną listę wydań eLektronu, żeby sprawdzić, czy jest nowsza wersja
+(domyślnie tylko wydania stabilne; kanał „Beta” obejmuje też wersje testowe). Dzieje się to w Ustawieniach →
+Aktualizacje oraz, po włączeniu powiadomienia o nowej wersji (domyślnie wyłączone), w tle najwyżej co 12 godzin.
+Po naciśnięciu **Aktualizuj** aplikacja pobiera z GitHuba plik APK nowej wersji, zapisuje go tymczasowo w pamięci
+podręcznej i otwiera instalator systemu - instalację zawsze zatwierdzasz sam. GitHub widzi adres IP i wersję
+aplikacji; inne dane nie są wysyłane. Zasady GitHuba:
+[docs.github.com/site-policy/privacy-policies](https://docs.github.com/site-policy/privacy-policies).
+
+### BUSearch (Przejazdy)
+
+Dopóki nie wybierzesz przystanków, Przejazdy nie łączą się z BUSearch.
+
+- **Wybór przystanku:** aplikacja pobiera publiczny katalog przystanków z api.busearch.pl i zapisuje go w pamięci
+  podręcznej. Wyszukiwanie nazw i wybór przystanku odbywają się na telefonie - nie są przesyłane wpisywane frazy,
+  wybrany przystanek ani lokalizacja telefonu.
+- **Wyszukiwanie połączeń** (po otwarciu zakładki Przejazdy, odświeżeniu albo przy karcie na stronie głównej)
+  wysyła do planera BUSearch:
+  - w drodze do szkoły: współrzędne Twojego przystanku (środek przystanku, nie lokalizację telefonu), stały punkt
+    szkoły albo współrzędne wybranego przystanku przy szkole oraz czas wyjazdu (teraz albo do 90 minut przed
+    najbliższą lekcją; godzina wynika z planu, ale plan ani klasa nie są wysyłane);
+  - w drodze ze szkoły: identyfikatory przystanków przy szkole (w promieniu 1 km albo wybranego przystanku),
+    współrzędne Twojego przystanku i czas wyjazdu.
+- **Opóźnienia na żywo:** dla kursów odjeżdżających w ciągu około 30 minut aplikacja co minutę pobiera tablicę
+  odjazdów przystanku i linii.
+- **Pozycja pojazdu:** po dotknięciu kursu aplikacja co 10 sekund, dopóki okno z mapą jest otwarte, pobiera
+  pozycję pojazdu i jego przystanki (wysyłany jest tylko identyfikator pojazdu), a raz - przebieg trasy kursu
+  (wysyłany jest pierwszy i ostatni przystanek kursu z godziną z rozkładu, bez Twojego przystanku).
+- **Widżet Przejazdy** sprawdza połączenia także przy zamkniętej aplikacji, od 6:00 do 21:00 i w porze dojazdu:
+  w porze dojazdu (2 godziny przed lekcjami i do godziny po nich) najwyżej co 5 minut, poza nią najwyżej co
+  15 minut, i tylko gdy zapisany wynik jest nieaktualny. Wysyła wtedy to samo co wyszukiwanie w zakładce.
+  Bez widżetu Przejazdy nie łączą się z planerem w tle.
+
+Twój przystanek jest więc przekazywany dostawcy tylko przy wyszukiwaniu połączeń. W zakładce nowe sprawdzenie
+odbywa się najwyżej co 10 minut (opóźnienia co minutę), gdy karta albo zakładka jest na ekranie. Czas dojścia
+ze szkoły do przystanku jest szacowany na telefonie z odległości, bez zewnętrznego planera tras pieszych.
+Serwery BUSearch widzą adres IP i wersję aplikacji.
+
+### OpenStreetMap
+
+Widok mapy (wybór przystanku, pozycja pojazdu) pobiera fragmenty mapy z tile.openstreetmap.org. Serwer widzi
+adres IP, wersję aplikacji i oglądany obszar mapy; klasa, notatki i nazwa wybranego przystanku nie są do niego
+wysyłane. Fragmenty mapy są przechowywane w pamięci podręcznej. Zasady:
+[osmfoundation.org/wiki/Privacy_Policy](https://osmfoundation.org/wiki/Privacy_Policy).
+
+### Odnośniki
+
+Odnośniki (np. do strony ogłoszenia albo do keepandroidopen.org w jednorazowym komunikacie o weryfikacji twórców
+Androida) otwierają się w przeglądarce dopiero po dotknięciu. Aplikacja sama nie łączy się z tymi stronami.
+
+### Wersja z F-Droid
+
+Łączy się ze stronami szkoły, a po wybraniu przystanków także z BUSearch i, po otwarciu mapy, z OpenStreetMap.
+Nie zawiera Firebase ani sprawdzania aktualizacji z GitHuba.
+
+## Udostępnianie i eksport
+
+Przycisk udostępniania w planie przekazuje plan dnia albo tygodnia (klasę, godziny, przedmioty, sale, nauczycieli
+i zastępstwa) albo plik kalendarza z lekcjami do aplikacji, którą sam wybierzesz w systemowym oknie udostępniania.
+Udostępnianie zastępstw działa tak samo. Twoje notatki nie są dodawane do udostępnianych treści.
+
+Plik kalendarza (.ics) powstaje na telefonie. Aplikacja niczego przy tym nie wysyła - plik trafia tam, gdzie go
+otworzysz, udostępnisz albo zapiszesz.
 
 ## Notatki do lekcji
 
-Notatki i ustawienie ich przypomnień są zapisywane lokalnie na telefonie, oddzielnie od danych podręcznych szkoły. Nie są wysyłane do szkoły, Firebase ani GitHuba; mogą wejść do systemowej kopii zapasowej Androida, tak jak ustawienia. Czyszczenie danych podręcznych ich nie usuwa. Przypomnienia działają lokalnie i są domyślnie wyłączone. Treść notatki jest ukrywana na ekranie blokady zgodnie z ustawieniami systemu.
+Notatki i ustawienia ich przypomnień są zapisywane na telefonie, oddzielnie od podręcznej kopii danych szkoły,
+więc czyszczenie danych podręcznych ich nie usuwa. Nie są wysyłane do szkoły, Firebase ani GitHuba. Przypomnienia
+działają na telefonie i są domyślnie wyłączone, a treść notatki jest ukrywana na ekranie blokady zgodnie
+z ustawieniami systemu.
 
-Udostępnianie zastępstw przekazuje wybrane informacje do aplikacji wskazanej przez użytkownika w systemowym oknie udostępniania. Własne notatki nie są dodawane do udostępnianego planu ani zastępstw.
+## Raporty błędów
+
+Gdy aplikacja zamknie się z powodu błędu, zapisuje raport ostatniej awarii. Taki sam raport (bez awarii) tworzy
+przycisk **Zgłoś problem** w Ustawieniach. Raport zawiera:
+
+- wersję aplikacji, model telefonu i wersję Androida;
+- techniczny opis błędu (przy awarii);
+- stan ustawień ważnych dla działania aplikacji: zgodę na powiadomienia, oszczędzanie baterii, dokładne alarmy,
+  rodzaj połączenia z internetem i ograniczenia pracy w tle;
+- informacje o odświeżaniu widżetów: godziny alarmów odświeżenia, stan oszczędzania energii w tych chwilach,
+  liczbę widżetów na ekranie i ostatni stan pokazany przez widżety planu (np. „lekcja 3 trwa”);
+- ostatnie logi samej aplikacji, czyli komunikaty techniczne, np. o błędach połączenia ze stroną szkoły.
+  Logi nie zawierają nazwisk ani Twoich przystanków.
+
+**Aplikacja nigdy nie wysyła raportu sama.** Możesz go skopiować, wysłać e-mailem, zgłosić na GitHubie albo
+pominąć; raport awarii jest potem usuwany.
+
+## Usuwanie danych
+
+- **Ustawienia → Dane → Wyczyść dane podręczne** usuwa podręczną kopię danych szkoły. Ustawienia, notatki
+  i ulubione zostają.
+- **Ustawienia → Dane → Usuń wszystkie dane** usuwa wszystkie dane aplikacji (aplikacja wraca do stanu jak po
+  instalacji), a w wersji z GitHuba wcześniej usuwa też identyfikator instalacji używany do pushy.
+- Odinstalowanie aplikacji usuwa wszystkie jej dane z telefonu.
+
+Kopię zapasową Androida zarządzasz w ustawieniach telefonu (konto Google).
 
 ## Uprawnienia
 
-- **Internet i stan sieci:** pobieranie danych ze stron szkoły, powiadomień push i przejazdów;
-  synchronizacja w tle czeka na połączenie.
-- **Powiadomienia:** informowanie o nowych zastępstwach i ogłoszeniach oraz przypomnienia
-  (możesz je wyłączyć w ustawieniach aplikacji albo telefonu).
-- **Alarmy o dokładnej godzinie:** punktualne przypomnienia o lekcjach i notatkach.
-- **Uruchamianie po starcie telefonu:** przywrócenie przypomnień i synchronizacji po ponownym
-  uruchomieniu.
-- **Instalowanie aplikacji** (tylko wersja z GitHuba): otwarcie instalatora pobranej aktualizacji.
-  Instalację zawsze zatwierdzasz sam.
+| Uprawnienie | Do czego |
+|---|---|
+| Internet i stan sieci | Pobieranie danych ze stron szkoły, pushy i Przejazdów; synchronizacja w tle czeka na połączenie. |
+| Powiadomienia | Informowanie o nowych zastępstwach, ogłoszeniach i informacjach szkoły oraz przypomnienia. |
+| Powiadomienia na żywo na pasku stanu | Odliczanie trwającej lekcji (Android 16, za Twoją zgodą). |
+| Alarmy o dokładnej godzinie | Punktualne przypomnienia o lekcjach i notatkach oraz odświeżanie widżetów przy dzwonku. |
+| Uruchamianie po starcie telefonu | Przywrócenie przypomnień, synchronizacji i widżetów po ponownym uruchomieniu. |
+| Instalowanie aplikacji (tylko wersja z GitHuba) | Otwarcie instalatora pobranej aktualizacji; instalację zawsze zatwierdzasz sam. |
+
+Aplikacja nie prosi o dostęp do lokalizacji, kontaktów, aparatu, mikrofonu ani plików.
 
 ## Dzieci
 
-Aplikacja jest przeznaczona dla uczniów, także niepełnoletnich. Nie wymaga konta, nie prosi
-o imię, nazwisko, adres e-mail ani numer telefonu i nie tworzy profili użytkowników.
+Aplikacja jest przeznaczona dla uczniów, także niepełnoletnich. Nie wymaga konta, nie prosi o imię, nazwisko,
+adres e-mail ani numer telefonu i nie tworzy profili użytkowników.
+
+## Zmiany polityki
+
+Każda zmiana połączeń albo zapisywanych danych jest opisywana w tym dokumencie i w
+[historii zmian](CHANGELOG.md). Data na górze wskazuje ostatnią aktualizację.
 
 ## Kod źródłowy i kontakt
 
-eLektron jest wolnym oprogramowaniem - każdy może sprawdzić, co robi aplikacja:
-https://github.com/stasolejnik/elektron
+eLektron jest wolnym oprogramowaniem: [github.com/stasolejnik/elektron](https://github.com/stasolejnik/elektron).
 
-Kontakt z deweloperem: **elektron@tuta.com**
-Zgłoszenia błędów: https://github.com/stasolejnik/elektron/issues
+- Kontakt: **[elektron@tuta.com](mailto:elektron@tuta.com)**
+- Zgłoszenia błędów: [github.com/stasolejnik/elektron/issues](https://github.com/stasolejnik/elektron/issues)
