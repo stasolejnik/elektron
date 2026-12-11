@@ -5,7 +5,7 @@ import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import pl.zse.bydgoszcz.elektron.presentation.subjects.SubjectsScreen

@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
@@ -31,12 +30,16 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "pl.zse.bydgoszcz.elektron"
-    compileSdk = 36
+    // compileSdk to tylko API dostępne przy kompilacji (najnowsze Compose wymaga 37.1+);
+    // zachowanie aplikacji wyznacza targetSdk.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "pl.zse.bydgoszcz.elektron"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 48
         versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -106,7 +109,7 @@ android {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
 
-    sourceSets.getByName("test").resources.srcDir("schemas")
+    sourceSets.getByName("test").resources.directories.add("schemas")
 
     testOptions {
         unitTests {
@@ -142,7 +145,7 @@ dependencies {
     implementation(libs.compose.material.icons.extended)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.work.runtime.ktx)
@@ -150,6 +153,7 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.jsoup)
     implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
     implementation(libs.osmdroid.android)
     // Kod QR w "Poleć aplikację" (MIT, bez zależności).
     implementation(libs.qrcodegen)

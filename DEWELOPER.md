@@ -20,7 +20,7 @@ szkoły albo API BUSearch. Opis aplikacji dla użytkowników: [INSTRUKCJA.md](IN
 
 ## Architektura
 
-Jeden moduł `app` (Kotlin, Jetpack Compose, minSdk 26, compileSdk 36, targetSdk 35). Kod wspólny jest
+Jeden moduł `app` (Kotlin, Jetpack Compose, minSdk 26, compileSdk 37.2, targetSdk 36). Kod wspólny jest
 w `app/src/main/`, a zależny od wariantu w `app/src/gms/` i `app/src/foss/`.
 
 | Wariant | Dystrybucja | Różnice |
@@ -74,7 +74,7 @@ Najważniejsze miejsca w `presentation`:
 
 ## Środowisko
 
-- **JDK 17 lub nowszy** (CI używa 21, cel kompilacji to Java 17) i **Android SDK** z compileSdk 36. Ścieżkę
+- **JDK 17 lub nowszy** (CI używa 21, cel kompilacji to Java 17) i **Android SDK** z platformą 37.2 (Gradle pobierze ją sam, jeśli licencje SDK są zaakceptowane). Ścieżkę
   do SDK wpisz w `local.properties` (`sdk.dir=...`); Android Studio robi to samo.
 - Po sklonowaniu włącz hook, który nie pozwala commitować plików lokalnych:
 

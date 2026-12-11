@@ -56,7 +56,7 @@ fun SchoolNoticeCard(notice: SchoolNotice,
                 )
             }
             notice.images.forEach { url ->
-                coil.compose.AsyncImage(
+                coil3.compose.AsyncImage(
                     model = url,
                     contentDescription = "Obrazek z informacji szkoły. Otwórz w pełnym rozmiarze",
                     contentScale = ContentScale.FillWidth,

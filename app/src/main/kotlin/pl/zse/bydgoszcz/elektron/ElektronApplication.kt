@@ -29,9 +29,10 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.withContext
+import okio.Path.Companion.toOkioPath
 
 @HiltAndroidApp
-class ElektronApplication : Application(), Configuration.Provider, coil.ImageLoaderFactory {
+class ElektronApplication : Application(), Configuration.Provider, coil3.SingletonImageLoader.Factory {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var syncScheduler: SyncScheduler
@@ -118,8 +119,8 @@ class ElektronApplication : Application(), Configuration.Provider, coil.ImageLoa
      * miejsca, do 250 MB) - po przekroczeniu znikają najdawniej oglądane. Katalog cache aplikacji,
      * więc system może go też wyczyścić przy braku miejsca.
      */
-    override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
-        .diskCache { coil.disk.DiskCache.Builder().directory(cacheDir.resolve("image_cache")).maxSizeBytes(IMAGE_CACHE_BYTES).build() }
+    override fun newImageLoader(context: coil3.PlatformContext): coil3.ImageLoader = coil3.ImageLoader.Builder(context)
+        .diskCache { coil3.disk.DiskCache.Builder().directory(cacheDir.resolve("image_cache").toOkioPath()).maxSizeBytes(IMAGE_CACHE_BYTES).build() }
         .build()
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {

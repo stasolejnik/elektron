@@ -24,6 +24,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -214,8 +216,11 @@ private fun Preview(tones: AccentTones) {
 @Composable
 internal fun GradientSlider(value: Float, onValueChange: (Float) -> Unit, brush: Brush, thumb: Color, label: String) {
     val outline = MaterialTheme.colorScheme.outlineVariant
+    // Material3 ma własny uchwyt i tor tylko w wersji ze stanem suwaka; wartość nadal należy do wywołującego.
+    val state = remember { SliderState(value = value) }
+    SideEffect { if (state.value != value) state.value = value }
     Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth().height(40.dp).semantics { contentDescription = label },
         thumb = {
