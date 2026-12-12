@@ -226,19 +226,22 @@ w odmianie binarnej (Protobuf). Wszystkie adresy zaczynają się od `https://api
 |---|---|---|
 | `GET /stops` (z ETag) | `TransitStopCatalog` | Katalog stanowisk; nazwy bez numerów słupków (`baseName`), zapis w pamięci podręcznej. |
 | `POST /journeys` | `TransitJourneyRepository` | Planer połączeń (`from`/`to`, `whenMs`, `maxTransfers`, `limit`, `shape`); stronicowanie przez `nextWhenMs`. |
-| `GET /stops/{id}/departures?line=` | `TransitLiveRepository.departures` | Opóźnienia na żywo i `vehicleId` (kursy w ciągu 30 minut). |
-| `GET /vehicles/{id}` | `TransitLiveRepository.vehicle` | Pozycja pojazdu (po dotknięciu kursu, co 10 s). |
-| `GET /vehicles/{id}/etas` | `TransitLiveRepository.vehicle` | Przystanki pojazdu: minięte, ETA, godziny z rozkładu. |
-| `POST /journeys` z `"shape": true` | `TransitLiveRepository.tripShape` | Przebieg trasy kursu po ulicach: planer pytany o ten kurs od pierwszego do ostatniego przystanku o godzinie z rozkładu. |
+| `GET /stops/{id}/departures?line=` (z ETag) | `TransitLiveRepository.departures` | Opóźnienia na żywo i `vehicleId` (kursy w ciągu 30 minut, co minutę). |
+| `GET /vehicles/{id}` (z ETag) | `TransitLiveRepository.vehicle` | Pozycja pojazdu i `routeVariantId` (po dotknięciu kursu, co 10 s). |
+| `GET /vehicles/{id}/etas` (z ETag) | `TransitLiveRepository.vehicle` | Przystanki pojazdu: minięte, ETA, godziny z rozkładu. |
+| `GET /vehicles/{id}/route` (z ETag) | `TransitLiveRepository.route` | Przebieg trasy pojazdu po ulicach (`pointsE5`) - raz na otwarcie mapy i po zmianie `routeVariantId`. |
 
 - **Wersja binarna:** `BusearchProto` dekoduje odpowiedź bez biblioteki Protobuf i bez `protoc` (nic nie dochodzi
   do budowania F-Droid) i zamienia ją na ten sam `JSONObject`, który zwraca wersja JSON (`/v2/cities/...`), więc
-  parsery czytają te same pola. `latE6`/`lonE6` to `lat`/`lon`, `shapeE5` to `shape` (`[[lat, lon], …]`), wartości
+  parsery czytają te same pola. `latE6`/`lonE6` to `lat`/`lon`, `shapeE5` i `pointsE5` to `shape` i `points` (`[[lat, lon], …]`), wartości
   enum to napisy z JSON. Opisane są tylko używane wiadomości i pola; nieznane pola są pomijane, a numery pól w v2
   się nie zmieniają. Nowe pole dopisz w `BusearchProto` z numerem ze schematu. Z kompresją gzip odpowiedzi są
   o około 20-45% mniejsze niż w JSON (bez niej kilka razy mniejsze).
-- **Przebieg trasy** to obejście, bo API nie ma osobnego zapytania o trasę. Gdy przestanie działać, mapa łączy
-  przystanki prostymi odcinkami.
+- **ETag:** zapytania `GET` Przejazdów (`TransitLiveRepository.get`) pamiętają ostatnie odpowiedzi (najwyżej 24)
+  i wysyłają `If-None-Match`; przy 304 BUSearch nie przesyła treści, a aplikacja używa zapamiętanej. Odpowiedzi mają
+  `Cache-Control: no-store`, więc pamięć podręczna OkHttp ich nie przechowuje - stąd własna, w pamięci procesu.
+- **Przebieg trasy** pochodzi z `/vehicles/{id}/route`. Gdy BUSearch go nie zna, mapa łączy przystanki prostymi
+  odcinkami.
 - **Dojście** ze szkoły do przystanku jest szacowane lokalnie (`TransitWalkingRepository`: odległość × 1,3 /
   75 m/min), bez zewnętrznego planera tras pieszych.
 - **Tryb „Szkoła”** (około 50 stanowisk do 1 km): `TransitPlatformSelection` wybiera stanowiska do zapytania, a

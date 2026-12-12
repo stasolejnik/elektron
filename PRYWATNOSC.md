@@ -86,8 +86,8 @@ Dopóki nie wybierzesz przystanków, Przejazdy nie łączą się z BUSearch.
 - **Opóźnienia na żywo:** dla kursów odjeżdżających w ciągu około 30 minut aplikacja co minutę pobiera tablicę
   odjazdów przystanku i linii.
 - **Pozycja pojazdu:** po dotknięciu kursu aplikacja co 10 sekund, dopóki okno z mapą jest otwarte, pobiera
-  pozycję pojazdu i jego przystanki (wysyłany jest tylko identyfikator pojazdu), a raz - przebieg trasy kursu
-  (wysyłany jest pierwszy i ostatni przystanek kursu z godziną z rozkładu, bez Twojego przystanku).
+  pozycję pojazdu i jego przystanki, a raz (i ponownie, gdy pojazd zmieni trasę) - przebieg trasy pojazdu.
+  Wysyłany jest tylko identyfikator pojazdu.
 - **Widżet Przejazdy** sprawdza połączenia także przy zamkniętej aplikacji, od 6:00 do 21:00 i w porze dojazdu:
   w porze dojazdu (2 godziny przed lekcjami i do godziny po nich) najwyżej co 5 minut, poza nią najwyżej co
   15 minut, i tylko gdy zapisany wynik jest nieaktualny. Wysyła wtedy to samo co wyszukiwanie w zakładce.

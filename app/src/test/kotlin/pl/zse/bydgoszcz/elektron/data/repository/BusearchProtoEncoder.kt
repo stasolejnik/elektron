@@ -25,6 +25,7 @@ internal object BusearchProtoEncoder {
             path.endsWith("/departures") -> BusearchProto.DEPARTURES
             path.endsWith("/etas") -> BusearchProto.ETAS
             path.endsWith("/stops") -> BusearchProto.STOPS
+            path.endsWith("/route") -> BusearchProto.ROUTE
             path.contains("/vehicles/") -> BusearchProto.VEHICLE
             else -> null
         } ?: return@Interceptor response

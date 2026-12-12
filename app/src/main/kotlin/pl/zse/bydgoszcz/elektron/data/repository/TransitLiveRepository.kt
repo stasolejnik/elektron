@@ -5,8 +5,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import pl.zse.bydgoszcz.elektron.domain.model.LiveDeparture
@@ -15,9 +13,8 @@ import pl.zse.bydgoszcz.elektron.domain.model.VehicleStop
 import pl.zse.bydgoszcz.elektron.domain.model.VehicleTrack
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.io.IOException
 import java.time.LocalTime
-import java.time.ZonedDateTime
-import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
@@ -30,8 +27,8 @@ class TransitLiveRepository @Inject constructor(private val client: OkHttpClient
     suspend fun departures(platformId: String, line: String): List<LiveDeparture> = withContext(Dispatchers.IO) {
         require(platformId.matches(Regex("[a-zA-Z0-9_-]{1,64}")))
         val url = "${BusearchProto.BASE}/stops/$platformId/departures".toHttpUrl().newBuilder()
-            .addQueryParameter("line", line.take(32)).build()
-        parse(BusearchProto.fetch(client, Request.Builder().url(url).get().build(), BusearchProto.DEPARTURES, 500_000, "Tablica odjazdów")!!)
+            .addQueryParameter("line", line.take(32)).build().toString()
+        parse(get(url, BusearchProto.DEPARTURES, 500_000, "Tablica odjazdów"))
     }
 
     /**
@@ -41,38 +38,42 @@ class TransitLiveRepository @Inject constructor(private val client: OkHttpClient
     suspend fun vehicle(vehicleId: String): VehicleTrack = withContext(Dispatchers.IO) {
         require(vehicleId.matches(VEHICLE_ID))
         val base = "${BusearchProto.BASE}/vehicles/$vehicleId"
-        val position = parseVehicle(get(base, BusearchProto.VEHICLE, "Pozycja pojazdu"))
-        val stops = runCatchingCancellable { parseEtas(get("$base/etas", BusearchProto.ETAS, "Przystanki pojazdu")) }.getOrDefault(emptyList())
+        val position = parseVehicle(get(base, BusearchProto.VEHICLE, 300_000, "Pozycja pojazdu"))
+        val stops = runCatchingCancellable { parseEtas(get("$base/etas", BusearchProto.ETAS, 300_000, "Przystanki pojazdu")) }.getOrDefault(emptyList())
         VehicleTrack(position, stops, System.currentTimeMillis())
     }
 
     /**
-     * Przebieg trasy kursu po ulicach/torach (lat, lon) - z planera BUSearch: od pierwszego przystanku kursu
-     * o jego godzinie z rozkładu do ostatniego, z "shape". Wysyłane są tylko przystanki kursu (dane publiczne).
-     * null - planer nie znalazł tego kursu (wtedy mapa łączy przystanki prostymi odcinkami).
+     * Przebieg trasy po ulicach/torach (lat, lon), na której jest teraz pojazd (`/vehicles/{id}/route`).
+     * Wysyłany jest tylko identyfikator pojazdu. null - BUSearch nie zna trasy (mapa łączy wtedy przystanki
+     * prostymi odcinkami).
      */
-    suspend fun tripShape(line: String, stops: List<VehicleStop>, now: ZonedDateTime = ZonedDateTime.now()): List<Pair<Double, Double>>? =
-        withContext(Dispatchers.IO) {
-            val first = stops.firstOrNull() ?: return@withContext null
-            val last = stops.lastOrNull() ?: return@withContext null
-            val start = first.plannedTime ?: return@withContext null
-            val stopId = first.id.toIntOrNull() ?: return@withContext null
-            var at = now.with(start).withSecond(0).withNano(0)
-            if (at.isAfter(now.plusHours(2))) at = at.minusDays(1)   // kurs zaczęty przed północą
-            val departure = at.toInstant().toEpochMilli()
-            val body = JSONObject().put("from", JSONObject().put("stopId", stopId))
-                .put("to", JSONObject().put("lat", last.latitude).put("lon", last.longitude))
-                .put("whenMs", departure - 60_000L).put("maxTransfers", 0).put("shape", true).put("limit", 8)
-            val request = Request.Builder().url(TransitJourneyRepository.JOURNEYS_URL)
-                .post(body.toString().toRequestBody("application/json".toMediaType())).build()
-            parseShape(BusearchProto.fetch(client, request, BusearchProto.JOURNEYS, 2_000_000, "Trasa kursu")!!, line, departure)
-        }
+    suspend fun route(vehicleId: String): List<Pair<Double, Double>>? = withContext(Dispatchers.IO) {
+        require(vehicleId.matches(VEHICLE_ID))
+        parseRoute(get("${BusearchProto.BASE}/vehicles/$vehicleId/route", BusearchProto.ROUTE, 1_000_000, "Trasa pojazdu"))
+    }
 
-    private suspend fun get(url: String, message: BusearchProto.Message, what: String): JSONObject =
-        BusearchProto.fetch(client, Request.Builder().url(url).get().build(), message, 300_000, what)!!
+    /**
+     * Ostatnie odpowiedzi z ETagiem. Odjazdy (co minutę) i pozycja pojazdu (co 10 s) często się nie zmieniają -
+     * wtedy BUSearch odpowiada 304 bez treści, a aplikacja używa zapamiętanej odpowiedzi.
+     */
+    private val recent = object : LinkedHashMap<String, Pair<String, JSONObject>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<String, JSONObject>>) = size > MAX_REMEMBERED
+    }
+
+    private suspend fun get(url: String, message: BusearchProto.Message, maxBytes: Long, what: String): JSONObject {
+        val cached = synchronized(recent) { recent[url] }
+        val request = Request.Builder().url(url).get().apply { cached?.let { header("If-None-Match", it.first) } }.build()
+        var etag: String? = null
+        val fresh = BusearchProto.fetch(client, request, message, maxBytes, what) { response -> etag = response.header("ETag") }
+            ?: return cached?.second ?: throw IOException("$what: 304 bez zapamiętanej odpowiedzi")
+        synchronized(recent) { etag?.takeIf { it.length <= 200 }?.let { recent[url] = it to fresh } ?: recent.remove(url) }
+        return fresh
+    }
 
     internal companion object {
         val VEHICLE_ID = Regex("[A-Za-z0-9_-]{1,32}")
+        const val MAX_REMEMBERED = 24
 
         /**
          * API v2: {"vehicle": {...}}. Pozycja jest zawsze wyliczana przez BUSearch: z przejazdów przez przystanki
@@ -86,25 +87,18 @@ class TransitLiveRepository @Inject constructor(private val client: OkHttpClient
             return VehiclePosition(o.getString("vehicleId"), o.optString("line"), o.optString("type").equals("TRAM", ignoreCase = true),
                 lat, lon, o.optDouble("bearing").takeIf { it.isFinite() }, o.optString("destination").takeIf { it.isNotBlank() },
                 estimated = o.optString("positionSource") != "board" || o.optBoolean("positionImprecise"),
-                stale = o.optBoolean("positionStale"), updatedAtMs = o.optLong("positionUpdatedAtMs").takeIf { it > 0 })
+                stale = o.optBoolean("positionStale"), updatedAtMs = o.optLong("positionUpdatedAtMs").takeIf { it > 0 },
+                routeVariantId = o.optString("routeVariantId").takeIf { it.isNotBlank() && it.length <= 64 })
         }
 
-        /** Odcinek tego kursu (ta linia, odjazd w ciągu 2 min od [departureMs]) z odpowiedzi planera - jego "shape". */
-        fun parseShape(text: String, line: String, departureMs: Long): List<Pair<Double, Double>>? = parseShape(JSONObject(text), line, departureMs)
-        fun parseShape(response: JSONObject, line: String, departureMs: Long): List<Pair<Double, Double>>? {
-            val journeys = response.optJSONArray("journeys") ?: return null
-            for (i in 0 until journeys.length()) {
-                val legs = journeys.getJSONObject(i).optJSONArray("legs") ?: continue
-                val transit = (0 until legs.length()).map { legs.getJSONObject(it) }.filter { it.optString("mode") == "transit" }
-                val leg = transit.singleOrNull() ?: continue
-                if (!leg.optString("line").equals(line, ignoreCase = true) || abs(leg.optLong("departureMs") - departureMs) > 120_000L) continue
-                val shape = leg.optJSONArray("shape") ?: continue
-                val points = (0 until minOf(shape.length(), 5_000)).mapNotNull { j ->
-                    shape.optJSONArray(j)?.let { p -> (p.optDouble(0) to p.optDouble(1)).takeIf { it.first in -90.0..90.0 && it.second in -180.0..180.0 } }
-                }
-                if (points.size >= 2) return points
+        /** API v2: {"points": [[lat, lon], ...], "stops": [...]}; za mało punktów - null. */
+        fun parseRoute(text: String): List<Pair<Double, Double>>? = parseRoute(JSONObject(text))
+        fun parseRoute(response: JSONObject): List<Pair<Double, Double>>? {
+            val array = response.optJSONArray("points") ?: return null
+            val points = (0 until minOf(array.length(), 5_000)).mapNotNull { j ->
+                array.optJSONArray(j)?.let { p -> (p.optDouble(0) to p.optDouble(1)).takeIf { it.first in -90.0..90.0 && it.second in -180.0..180.0 } }
             }
-            return null
+            return points.takeIf { it.size >= 2 }
         }
 
         /** API v2: {"stops": [{id, name, lat, lon, passed, etaMinutes, plannedTime}]}. */

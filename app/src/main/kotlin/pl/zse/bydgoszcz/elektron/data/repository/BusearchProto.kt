@@ -24,7 +24,7 @@ internal object BusearchProto {
         STRING, INT, BOOL, ENUM, MESSAGE,
         /** sint32 w milionowych częściach stopnia (`latE6`) - w JSON liczba zmiennoprzecinkowa pod nazwą bez "E6". */
         E6,
-        /** Przebieg trasy (`shapeE5`): pierwszy punkt w 1e-5 stopnia, dalej różnice - w JSON [[lat, lon], ...]. */
+        /** Przebieg trasy (`shapeE5`, `pointsE5`): pierwszy punkt w 1e-5 stopnia, dalej różnice - w JSON [[lat, lon], ...]. */
         SHAPE_E5
     }
 
@@ -68,7 +68,7 @@ internal object BusearchProto {
 
     private val vehicle = Message(s(1, "vehicleId"), s(2, "fleetNumber"), s(3, "line"), e(4, "type", "BUS", "TRAM", "TROLLEYBUS", "TRAIN"),
         e6(5, "lat"), e6(6, "lon"), i(7, "bearing"), i(8, "movementBearing"), i(9, "speedKmh"), s(10, "destination"),
-        i(20, "delaySeconds"), e(21, "positionSource", "gps", "board", "timetable", "estimated"), b(22, "boardConfirmed"),
+        s(15, "routeVariantId"), i(20, "delaySeconds"), e(21, "positionSource", "gps", "board", "timetable", "estimated"), b(22, "boardConfirmed"),
         i(23, "positionUpdatedAtMs"), i(24, "lastSeenMs"), b(25, "offline"), b(26, "positionStale"), b(27, "positionImprecise"))
     /** GET /vehicles/{id}. */
     val VEHICLE = Message(m(1, "vehicle") { vehicle })
@@ -78,6 +78,12 @@ internal object BusearchProto {
     /** GET /vehicles/{id}/etas. */
     val ETAS = Message(s(1, "vehicleId"), s(2, "line"), i(4, "delayMinutes"), i(5, "currentIndex"), i(6, "nextIndex"),
         m(7, "stops", repeated = true) { etaStop })
+
+    private val routeStop = Message(s(1, "id"), s(2, "name"), s(3, "baseName"), i(4, "poleNumber"), s(5, "code"), e6(6, "lat"), e6(7, "lon"),
+        i(8, "order"))
+    /** GET /vehicles/{id}/route - przebieg trasy, na której jest pojazd. */
+    val ROUTE = Message(s(1, "vehicleId"), s(2, "line"), s(3, "destination"), s(4, "routeVariantId"),
+        Field(5, "points", Kind.SHAPE_E5), m(6, "stops", repeated = true) { routeStop })
 
     /** Odpowiedź binarna jako JSON wersji JSON tego samego zasobu. */
     fun decode(bytes: ByteArray, message: Message): JSONObject = Reader(bytes).message(message, bytes.size, depth = 0)

@@ -115,11 +115,13 @@ data class LiveStatus(val delayMinutes: Int, val expectedMs: Long,
 
 /** Pozycja pojazdu z BUSearch ([estimated] - wyliczona z rozkładu/opóźnienia, nie z GPS). */
 data class VehiclePosition(val vehicleId: String, val line: String, val tram: Boolean, val latitude: Double, val longitude: Double,
-    val bearing: Double?, val destination: String?, val estimated: Boolean, val stale: Boolean, val updatedAtMs: Long?)
+    val bearing: Double?, val destination: String?, val estimated: Boolean, val stale: Boolean, val updatedAtMs: Long?,
+    /** Wariant trasy, na której jest pojazd; zmiana (np. po dojechaniu do pętli) oznacza nowy przebieg trasy. */
+    val routeVariantId: String? = null)
 
 /** Przystanek na trasie pojazdu: [passed] - już minięty, [etaMinutes] - za ile tam będzie. */
 data class VehicleStop(val id: String, val name: String, val latitude: Double, val longitude: Double, val passed: Boolean, val etaMinutes: Int?,
-    /** Godzina z rozkładu (do pobrania przebiegu trasy kursu). */
+    /** Godzina z rozkładu. */
     val plannedTime: LocalTime? = null)
 
 /** Pozycja i przystanki pojazdu z jednego odświeżenia. */

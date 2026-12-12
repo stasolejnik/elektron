@@ -65,16 +65,22 @@ class BusearchProtoTest {
         assertTrue(proto.getJSONArray("journeys").length() > 0)
         assertEquals(json.optLong("nextWhenMs"), proto.optLong("nextWhenMs"))
         // Przebieg trasy (różnicowo w 1e-5 stopnia) - te same punkty co [[lat, lon], ...] w JSON.
-        // Kurs bez przesiadki (parseShape szuka kursu jednym pojazdem).
-        val journeys = proto.getJSONArray("journeys")
-        val leg = (0 until journeys.length()).map { journeys.getJSONObject(it).getJSONArray("legs") }.map { legs ->
-            (0 until legs.length()).map { legs.getJSONObject(it) }.filter { it.optString("mode") == "transit" }
-        }.first { it.size == 1 }.single()
-        assertTrue(leg.getJSONArray("shape").length() > 10)
-        val shapeOf = { o: JSONObject -> TransitLiveRepository.parseShape(o, leg.getString("line"), leg.getLong("departureMs")) }
-        val fromProto = shapeOf(proto)!!; val fromJson = shapeOf(json)!!
+        val legs = { o: JSONObject -> (0 until o.getJSONArray("journeys").length()).flatMap { i ->
+            val l = o.getJSONArray("journeys").getJSONObject(i).getJSONArray("legs"); (0 until l.length()).map { l.getJSONObject(it) } } }
+        val pairs = legs(proto).zip(legs(json)).filter { it.first.has("shape") }
+        assertTrue(pairs.isNotEmpty())
+        pairs.forEach { (p, j) -> assertEquals(j.getJSONArray("shape").length(), p.getJSONArray("shape").length()) }
+    }
+
+    @Test fun routeMatchesJson() {
+        // Pobrane 12.12.2026 w obu formatach: przebieg trasy pojazdu ze stałego zasobu /vehicles/{id}/route.
+        val (proto, json) = compare("v2_compare_route", BusearchProto.ROUTE)
+        val fromProto = TransitLiveRepository.parseRoute(proto)!!; val fromJson = TransitLiveRepository.parseRoute(json)!!
+        assertTrue(fromJson.size > 100)
         assertEquals(fromJson.size, fromProto.size)
         fromJson.zip(fromProto).forEach { (j, p) -> assertEquals(j.first, p.first, 2e-5); assertEquals(j.second, p.second, 2e-5) }
+        assertEquals(json.getJSONArray("stops").length(), proto.getJSONArray("stops").length())
+        assertEquals(null, TransitLiveRepository.parseRoute(JSONObject("""{"points":[[53.1,18.0]]}""")))
     }
 
     @Test fun departuresMatchJson() {

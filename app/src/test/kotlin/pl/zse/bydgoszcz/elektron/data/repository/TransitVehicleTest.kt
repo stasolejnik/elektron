@@ -1,5 +1,11 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -38,5 +44,37 @@ class TransitVehicleTest {
             {"line":"2","atMs":1794341760000,"source":"timetable"}]}""")
         assertEquals("ISKA6900", board.first().vehicleId)
         assertEquals(null, board.last().vehicleId)
+    }
+
+    /** Trasa z /vehicles/{id}/route (tylko identyfikator pojazdu), a odświeżanie z ETagiem: 304 to zapamiętana odpowiedź. */
+    @Test fun routeAndUnchangedResponsesComeFromRememberedEtag() = runBlocking {
+        val requests = mutableListOf<Pair<String, String?>>()
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+            val request = chain.request()
+            val ifNoneMatch = request.header("If-None-Match")
+            requests += request.url.encodedPath to ifNoneMatch
+            val builder = Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+            if (ifNoneMatch == "W/\"v1\"") builder.code(304).message("Not Modified").body("".toResponseBody(null)).build()
+            else {
+                val body = when {
+                    request.url.encodedPath.endsWith("/route") -> resource("v2_compare_route.json")
+                    request.url.encodedPath.endsWith("/departures") -> """{"departures":[{"line":"8","atMs":1794342047586,"source":"live","delayMinutes":2}]}"""
+                    else -> error("Nieoczekiwane zapytanie ${request.url}")
+                }
+                builder.code(200).message("OK").header("ETag", "W/\"v1\"").body(body.toResponseBody("application/json".toMediaType())).build()
+            }
+        }.build()
+        val repository = TransitLiveRepository(client)
+
+        val route = repository.route("ISKA8547")!!
+        assertTrue(route.size > 100)
+        assertEquals("/v2/app/cities/bydgoszcz/vehicles/ISKA8547/route", requests.single().first)
+
+        val first = repository.departures("196", "8")
+        val second = repository.departures("196", "8")
+        assertEquals(first, second)
+        assertEquals(2, second.single().delayMinutes)
+        val boards = requests.filter { it.first.endsWith("/departures") }
+        assertEquals(listOf(null, "W/\"v1\""), boards.map { it.second })
     }
 }

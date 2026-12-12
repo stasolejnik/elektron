@@ -268,7 +268,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
      */
     data class VehicleView(val vehicleId: String?, val platformId: String, val line: String,
         val track: VehicleTrack? = null, val loading: Boolean = false, val failed: Boolean = false,
-        /** Przebieg trasy kursu po ulicach (lat, lon); null - jeszcze nie ma albo planer go nie podał. */
+        /** Przebieg trasy pojazdu po ulicach (lat, lon); null - jeszcze nie ma albo BUSearch go nie zna. */
         val shape: List<Pair<Double, Double>>? = null)
     val vehicle = MutableStateFlow<VehicleView?>(null)
     private var vehicleJob: Job? = null
@@ -288,16 +288,19 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
         val repository = liveRepository ?: return
         if (vehicleJob?.isActive == true) return
         vehicleJob = viewModelScope.launch {
-            var shapeTried = view.shape != null
+            // Przebieg trasy: raz na otwarcie i ponownie, gdy pojazd przejdzie na inny wariant trasy (np. na pętli).
+            var shapeFor: String? = if (view.shape != null) view.track?.position?.routeVariantId.orEmpty() else null
             while (true) {
                 runCatchingCancellable { repository.vehicle(id) }
                     .onSuccess { track ->
                         vehicle.update { it?.copy(track = track, loading = false, failed = false) }
-                        // Przebieg trasy raz na otwarcie (planer jest wolniejszy niż pozycja).
-                        if (!shapeTried && track.stops.size >= 2) {
-                            shapeTried = true
+                        val variant = track.position.routeVariantId.orEmpty()
+                        if (shapeFor != variant) {
+                            val changed = shapeFor != null
+                            shapeFor = variant
+                            if (changed) vehicle.update { it?.copy(shape = null) }
                             launch {
-                                runCatchingCancellable { repository.tripShape(track.position.line.ifBlank { view.line }, track.stops) }
+                                runCatchingCancellable { repository.route(id) }
                                     .getOrNull()?.let { shape -> vehicle.update { it?.copy(shape = shape) } }
                             }
                         }
