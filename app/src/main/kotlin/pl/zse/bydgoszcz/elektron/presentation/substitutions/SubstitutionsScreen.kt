@@ -65,6 +65,8 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionChanges
 import androidx.compose.runtime.LaunchedEffect
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -82,6 +84,10 @@ fun SubstitutionsScreen(
         viewModel.setVisible(visible)
         onDispose { viewModel.setVisible(false) }
     }
+    LifecycleStartEffect(viewModel) {
+        viewModel.setStarted(true)
+        onStopOrDispose { viewModel.setStarted(false) }
+    }
 
     val lastError by viewModel.lastError.collectAsStateWithLifecycle()
     val lastSuccess by viewModel.lastSuccess.collectAsStateWithLifecycle()
@@ -98,6 +104,7 @@ fun SubstitutionsScreen(
     val ready by viewModel.ready.collectAsStateWithLifecycle()
     val otherGroups by viewModel.otherGroups.collectAsStateWithLifecycle()
     val showOtherGroups by viewModel.showOtherGroups.collectAsStateWithLifecycle()
+    val marks by viewModel.marks.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val context = LocalContext.current
     val personal = LocalPersonalization.current
@@ -209,7 +216,7 @@ fun SubstitutionsScreen(
                         }
                     }
                     items(group.items, key = { it.id }) {
-                        SubstitutionRow(it, onOpenLesson, { share(listOf(it)) }, Modifier.animateItem(placementSpec = null).semantics(mergeDescendants = true) {})
+                        SubstitutionRow(it, onOpenLesson, { share(listOf(it)) }, Modifier.animateItem(placementSpec = null).semantics(mergeDescendants = true) {}, marks[it.id])
                     }
                     // Zajęcia łączone, dla których szkoła nie podała klasy - pod zastępstwami klasy, z wyjaśnieniem.
                     if (group.unassigned.isNotEmpty()) {
@@ -227,7 +234,7 @@ fun SubstitutionsScreen(
                                 // Bez otwierania lekcji: tej lekcji nie ma w planie klasy - chyba że pasuje do lekcji ucznia.
                                 SubstitutionRow(it, onOpenLesson.takeIf { possible }, { share(listOf(it)) }, Modifier.semantics(mergeDescendants = true) {
                                     contentDescription = if (possible) "Możliwe zastępstwo na Twojej lekcji" else "Zastępstwo bez przypisanej klasy"
-                                })
+                                }, marks[it.id])
                                 if (possible) Text("Możliwe zastępstwo: ten nauczyciel uczy Cię na ${it.lessonNumber}. lekcji",
                                     style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(start = 16.dp, top = 2.dp, bottom = 4.dp))
@@ -254,7 +261,7 @@ fun SubstitutionsScreen(
                             // (po filtrze grup) - inaczej sam plan na ten dzień.
                             SubstitutionRow(it, onOpenLesson, { share(listOf(it)) }, Modifier.animateItem(placementSpec = null).alpha(0.55f).semantics(mergeDescendants = true) {
                                 contentDescription = "Zastępstwo innej grupy"
-                            })
+                            }, marks[it.id])
                         }
                     }
                 }
@@ -264,13 +271,29 @@ fun SubstitutionsScreen(
 }
 
 
+/** Plakietka "Nowe"/"Zmienione" przy nagłówku zastępstwa - wygląd jak plakietka grupy w planie lekcji. */
+@Composable
+private fun ChangeBadge(text: String) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.padding(start = 8.dp)
+    ) {
+        Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+    }
+}
+
 @Composable
 private fun SubstitutionRow(
     s: Substitution,
     /** null - bez otwierania lekcji (zastępstwo bez klasy, nie ma go w planie). */
     onOpenLesson: ((LessonTarget) -> Unit)?,
     onShare: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Nowe albo zmienione od poprzedniego otwarcia zakładki; null - bez zmian. */
+    mark: SubstitutionChanges.Mark? = null
 ) {
     ElektronCard(
         // Cały wiersz jako jeden element dla TalkBack (także gdy wołający podał własny modyfikator).
@@ -289,8 +312,11 @@ private fun SubstitutionRow(
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 // Nagłówek: nauczyciel zastępujący (bez zastępcy - informacja), pod nim sala.
-                Text(SubstitutionDisplay.headline(s), style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(SubstitutionDisplay.headline(s), style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    mark?.let { ChangeBadge(it.label) }
+                }
                 SubstitutionDisplay.place(s)?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)

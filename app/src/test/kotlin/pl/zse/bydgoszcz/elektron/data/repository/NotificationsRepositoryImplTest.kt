@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +35,17 @@ class NotificationsRepositoryImplTest {
         val ids = setOf("https://zse.bydgoszcz.pl/a-w1,10,117294.html", "https://zse.bydgoszcz.pl/b-w1,400,1.html")
         repo.setSeenAnnouncementIds(ids)
         assertEquals(ids, repo.getSeenAnnouncementIds())
+    }
+
+    @Test
+    fun viewedSubstitutionsDistinguishNeverOpenedFromEmpty() = runTest {
+        // null - zakładka Zastępstwa jeszcze nie otwierana (bez znaczników "Nowe"); pusty zbiór - otwierana, bez zastępstw.
+        assertNull(repo.getViewedSubstitutions())
+        repo.setViewedSubstitutions(emptySet())
+        assertEquals(emptySet<String>(), repo.getViewedSubstitutions())
+        val keys = setOf("sub:1|3|2B|0|KOWALSKI\u0002id\u00011f", "sub:1|5|2B|1|LIS\u0002id2\u0001a")
+        repo.setViewedSubstitutions(keys)
+        assertEquals(keys, repo.getViewedSubstitutions())
     }
 
     @Test

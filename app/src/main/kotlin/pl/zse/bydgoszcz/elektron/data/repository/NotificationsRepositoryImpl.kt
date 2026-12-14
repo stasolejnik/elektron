@@ -68,6 +68,12 @@ class NotificationsRepositoryImpl @Inject constructor(
     override suspend fun setSeenSubstitutionFingerprints(fingerprints: Set<String>) = withContext(Dispatchers.IO) {
         syncStateDao.upsert(SyncStateEntity(KEY_SEEN_SUB_FINGERPRINTS, Instant.now().epochSecond, "ok", encodeIds(fingerprints)))
     }
+    override suspend fun getViewedSubstitutions(): Set<String>? = withContext(Dispatchers.IO) {
+        syncStateDao.get(KEY_VIEWED_SUBS)?.let { decodeIds(it.message) }
+    }
+    override suspend fun setViewedSubstitutions(keys: Set<String>) = withContext(Dispatchers.IO) {
+        syncStateDao.upsert(SyncStateEntity(KEY_VIEWED_SUBS, Instant.now().epochSecond, "ok", encodeIds(keys)))
+    }
     override suspend fun isSeenStoreReady(): Boolean = withContext(Dispatchers.IO) {
         syncStateDao.get(KEY_SEEN_STORE_READY) != null
     }
@@ -157,6 +163,7 @@ class NotificationsRepositoryImpl @Inject constructor(
         private const val KEY_SEEN_ANNS = "seen_announcement_ids_v2"
         private const val KEY_SEEN_SUB_FINGERPRINTS = "seen_substitution_fingerprints"
         private const val KEY_SEEN_STORE_READY = "seen_store_v2_ready"
+        private const val KEY_VIEWED_SUBS = "viewed_substitutions"
         private const val ID_SEPARATOR = "\n"
         private const val KEY_INIT_DONE = "initial_sync_done"
         private const val KEY_LAST_SYNC = "last_sync"

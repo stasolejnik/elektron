@@ -96,11 +96,17 @@ Zakładka pokazuje zmiany dla Twojej klasy i grup na kolejne dni oraz **informac
 zawsze w całości i z obrazkami. Dotknięcie zastępstwa otwiera tę lekcję w planie. Zastępstwo znika z zakładki
 po swojej lekcji, ale zostaje w planie. Nieobsadzony etat (w systemie szkoły „Vacat”) widać jako „wakat”.
 
+Zastępstwo, które pojawiło się od Twojego poprzedniego wejścia do zakładki, ma plakietkę **„Nowe”**, a to,
+w którym szkoła coś poprawiła (sala, zastępca, uwagi), plakietkę **„Zmienione”**. Plakietki znikają przy
+następnym wejściu do zakładki.
+
 **Bez przypisanej klasy** to część z zastępstwami zajęć łączonych, przy których szkoła nie podała klasy.
 Sprawdź, czy któreś Cię nie dotyczy:
 
 - gdy w uwagach takiego zastępstwa szkoła wymienia Twoją klasę (np. „1A - lekcja w s. 218”), trafia ono
   do Twojego planu z dopiskiem **„Klasa podana w uwagach szkoły”**; klasa z dopiskiem „bez zmian” go nie dostaje;
+- gdy uwagi wymieniają tylko inne klasy (np. „5D-j2,5I-j2”), zastępstwo dotyczy tamtych klas i nie ma go w tej
+  części, chyba że pasuje do Twojej lekcji jako „Możliwe zastępstwo”;
 - gdy nauczyciel i numer lekcji pasują do Twojej lekcji, wpis jest na górze tej części z dopiskiem
   **„Możliwe zastępstwo”** i otwiera tę lekcję w planie.
 

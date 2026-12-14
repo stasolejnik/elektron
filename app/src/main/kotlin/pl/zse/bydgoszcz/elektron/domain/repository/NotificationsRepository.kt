@@ -27,6 +27,14 @@ interface NotificationsRepository {
     suspend fun setSeenSubstitutionFingerprints(fingerprints: Set<String>) {}
 
     /**
+     * Zastępstwa obejrzane w zakładce ([pl.zse.bydgoszcz.elektron.domain.model.SubstitutionChanges.key]) - punkt
+     * odniesienia znaczników "Nowe" i "Zmienione". Osobno od zbioru "widzianych" przez powiadomienia, który
+     * zmienia się przy każdej synchronizacji. null - zakładka jeszcze nie była otwierana.
+     */
+    suspend fun getViewedSubstitutions(): Set<String>? = null
+    suspend fun setViewedSubstitutions(keys: Set<String>) {}
+
+    /**
      * true po pierwszym przebiegu SyncWorkera w formacie v2 zbioru "widzianych" ID.
      * Dopóki false, worker tylko zapisuje stan i nie powiadamia — migracja ze starego
      * (zepsutego) formatu nie może skończyć się lawiną powiadomień.
