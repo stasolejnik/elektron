@@ -2,6 +2,7 @@ package pl.zse.bydgoszcz.elektron.work
 
 import kotlinx.coroutines.flow.first
 import pl.zse.bydgoszcz.elektron.domain.model.LessonGroups
+import pl.zse.bydgoszcz.elektron.domain.model.PossibleSubstitutions
 import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionRelevance
 import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
@@ -37,14 +38,20 @@ class SubstitutionNotifier @Inject constructor(
         if (settings.notifyUnassigned.first()) unassigned(fresh).forEach { sink.postSubstitution(it, it.originalSubject) }
     }
 
-    /** Nowe zastępstwa bez klasy, których lekcja jeszcze się nie skończyła (dzwonki z planu klasy użytkownika). */
+    /**
+     * Nowe zastępstwa bez klasy, których lekcja jeszcze się nie skończyła (dzwonki z planu klasy użytkownika). Bez
+     * wpisów, które szkoła przypisała w uwagach klasom (te dostają powiadomienie jako zastępstwo klasy), chyba że
+     * nauczyciel uczy użytkownika na tej lekcji - jak w zakładce Zastępstwa.
+     */
     private suspend fun unassigned(subs: List<Substitution>): List<Substitution> {
-        val classless = subs.filter { it.classShortName.isBlank() }
-        if (classless.isEmpty()) return emptyList()
+        if (subs.none { it.classShortName.isBlank() }) return emptyList()
         val classId = settings.selectedClassId.first()
         val lessons = if (classId == null) emptyList() else runCatchingCancellable {
-            timetableRepo.getLessonsOnce(classId, classless.minOf { it.date }, classless.maxOf { it.date })
+            timetableRepo.getLessonsOnce(classId, subs.minOf { it.date }, subs.maxOf { it.date })
         }.getOrDefault(emptyList())
+        val possible = subs.filter { sub -> lessons.any { l -> l.date == sub.date && l.number == sub.lessonNumber &&
+            l.groups.any { PossibleSubstitutions.matches(sub, it) } } }.mapTo(HashSet()) { it.id }
+        val classless = SubstitutionRelevance.unassignedShown(subs, emptyList(), possible)
         val ends = SubstitutionRelevance.lessonEnds(lessons)
         val now = LocalDateTime.now()
         return classless.filter { it.date >= now.toLocalDate() }.filterNot { SubstitutionRelevance.isOver(it, now, ends) }

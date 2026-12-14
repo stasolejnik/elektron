@@ -15,7 +15,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -25,7 +28,9 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import pl.zse.bydgoszcz.elektron.domain.model.LessonGroups
 import pl.zse.bydgoszcz.elektron.domain.model.Substitution
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionChanges
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionRelevance
+import pl.zse.bydgoszcz.elektron.domain.repository.NotificationsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.SubstitutionsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
@@ -39,6 +44,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import android.util.Log
+import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -46,10 +53,15 @@ class SubstitutionsViewModel @Inject constructor(
     private val repo: SubstitutionsRepository,
     settings: SettingsRepository,
     timetableRepo: TimetableRepository,
-    private val coordinator: SyncCoordinator
+    private val coordinator: SyncCoordinator,
+    private val notifications: NotificationsRepository
 ) : ViewModel() {
     private val visible = MutableStateFlow(false)
     fun setVisible(value: Boolean) { visible.value = value }
+
+    /** Aplikacja na pierwszym planie (STARTED) - tylko wtedy zakładkę naprawdę widać. */
+    private val started = MutableStateFlow(false)
+    fun setStarted(value: Boolean) { started.value = value }
 
 
     val refreshMessage = MutableStateFlow<String?>(null)
@@ -151,16 +163,15 @@ class SubstitutionsViewModel @Inject constructor(
         val others = otherGroups.filterNot { SubstitutionRelevance.isOver(it, now, ends) }
             .sortedWith(compareBy({ it.date }, { it.lessonNumber }))
         val passedByDay = over.groupingBy { it.date }.eachCount()
-        // Bez klasy: do końca swojej lekcji (dzwonki z planu klasy), jak zastępstwa klasy.
-        // Wpis, który klasa ucznia ma już jako kopię z uwag szkoły, nie powtarza się w części "Bez przypisanej klasy".
-        val fromNotes = relevant.filter { it.fromNotes }.mapTo(HashSet()) { Triple(it.date, it.lessonNumber, it.originalTeacher) }
-        val unassignedByDay = subs.filter { it.classShortName.isBlank() && it.date >= today }
-            .filterNot { Triple(it.date, it.lessonNumber, it.originalTeacher) in fromNotes }
+        // Wpisy bez klasy pasujące do lekcji ucznia (dzień, numer, nauczyciel grupy) - jak "Możliwe zastępstwo" w planie.
+        val possible = LessonGroups.filter(lessons, groups).flatMap { it.possibleSubstitutions }.mapTo(HashSet()) { it.id }
+        // Bez klasy: do końca swojej lekcji (dzwonki z planu klasy), jak zastępstwa klasy. Bez wpisów, które szkoła
+        // przypisała w uwagach innym klasom, i bez tych, które klasa ucznia ma już jako kopię z uwag.
+        val unassignedByDay = SubstitutionRelevance.unassignedShown(subs, relevant, possible)
+            .filter { it.date >= today }
             .filterNot { SubstitutionRelevance.isOver(it, now, ends) }
             .groupBy { it.date }
         val othersByDay = others.groupingBy { it.date }.eachCount()
-        // Wpisy bez klasy pasujące do lekcji ucznia (dzień, numer, nauczyciel grupy) - jak "Możliwe zastępstwo" w planie.
-        val possible = LessonGroups.filter(lessons, groups).flatMap { it.possibleSubstitutions }.mapTo(HashSet()) { it.id }
         Content(
             days = shown.groupBy { it.date }.toSortedMap().let { byDay ->
                 (byDay.keys + unassignedByDay.keys + notices.filter { (d, n) -> d >= today && n.hasContent }.keys).toSortedSet().map { d ->
@@ -174,6 +185,44 @@ class SubstitutionsViewModel @Inject constructor(
             otherGroups = others
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Content(emptyList(), false, ready = false))
+
+    /**
+     * Obejrzane przy poprzednim otwarciu zakładki - punkt odniesienia znaczników "Nowe" i "Zmienione"
+     * (null - bez znaczników). Odświeżany przy każdym wejściu na zakładkę, nie przy powrocie aplikacji z tła:
+     * znaczniki zostają, gdy uczeń na chwilę przełączy się na inną aplikację.
+     */
+    private val viewedBefore = MutableStateFlow<Set<String>?>(null)
+
+    init {
+        viewModelScope.launch {
+            var baselineLoaded = false
+            var hiddenAtNs = 0L
+            visible.collectLatest { shown ->
+                if (!shown) { hiddenAtNs = System.nanoTime(); return@collectLatest }
+                // Obrót ekranu, zmiana motywu albo czcionki odtwarzają ekran: na ułamek sekundy jest "niewidoczny".
+                // Nowy punkt odniesienia dopiero po prawdziwym wyjściu z zakładki, inaczej plakietki znikałyby przy obrocie.
+                if (!baselineLoaded || System.nanoTime() - hiddenAtNs > REVISIT_AFTER_NS) {
+                    viewedBefore.value = notifications.getViewedSubstitutions()
+                    baselineLoaded = true
+                }
+                // Zapis obejrzanych tylko na pierwszym planie: zastępstwo pobrane w tle (aplikacja schowana
+                // na tej zakładce, potem zamknięta przez system) nie może zniknąć ze znaczników niewidziane.
+                combine(started, startDay.flatMapLatest { repo.observeFrom(it) }) { fg, subs -> subs.takeIf { fg } }
+                    .filterNotNull()
+                    .map { subs -> subs.mapTo(HashSet(), SubstitutionChanges::key) }
+                    .distinctUntilChanged()
+                    .collect { keys ->
+                        runCatchingCancellable { notifications.setViewedSubstitutions(keys) }
+                            .onFailure { Log.w(TAG, "Nie udało się zapisać obejrzanych zastępstw", it) }
+                    }
+            }
+        }
+    }
+
+    /** ID zastępstwa -> "Nowe"/"Zmienione" względem poprzedniego otwarcia zakładki. */
+    val marks: StateFlow<Map<String, SubstitutionChanges.Mark>> = combine(viewedBefore, content) { viewed, c ->
+        SubstitutionChanges.marks(c.days.flatMap { it.items + it.unassigned } + c.otherGroups, viewed)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val days: StateFlow<List<DayGroup>> = content.map { it.days }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -201,6 +250,8 @@ class SubstitutionsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 }
 
+private const val TAG = "SubstitutionsVM"
+private const val REVISIT_AFTER_NS = 2_000_000_000L
 private val PL = Locale.forLanguageTag("pl-PL")
 private val DAY_FMT = DateTimeFormatter.ofPattern("d MMMM", PL)
 

@@ -114,6 +114,14 @@ class ClasslessSubstitutionsTest {
         assertEquals(emptyList<String>(), ClasslessSubstitutions.classesInNotes("5Z przychodzi później", known))
     }
 
+    @Test fun classesWithJointGroupLabelsInNotes() {
+        // Wychowanie fizyczne grup łączonych, 14.12.2026: klasy z etykietą grupy, po przecinku bez spacji.
+        val known = setOf("1B", "1D", "1H", "5D", "5I")
+        assertEquals(listOf("5D", "5I"), ClasslessSubstitutions.classesInNotes("5D-j2,5I-j2", known))
+        assertEquals(listOf("1B", "1H"),
+            ClasslessSubstitutions.classesInNotes("1B-j2 - j.angielski (226),1H (wf-j2) - zajęcia odwołane", known))
+    }
+
     @Test fun notesCopyNeedsTheLessonWhenThePlanIsStored() {
         val e = entry.copy(notes = "Osoby z 4F świetlica, osoby z 4A przychodzą później")
         val copies = ClasslessSubstitutions.fromNotes(listOf(e), setOf("4A", "4F")) { _, _, cls -> if (cls == "4F") false else null }

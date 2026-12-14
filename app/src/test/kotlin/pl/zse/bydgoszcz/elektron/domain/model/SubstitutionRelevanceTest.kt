@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.domain.model
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,6 +32,21 @@ class SubstitutionRelevanceTest {
     @Test
     fun noPlanHidesNothing() {
         assertFalse(SubstitutionRelevance.todayFinished(emptyList(), LocalTime.of(23, 0)))
+    }
+
+    @Test
+    fun entryAssignedInNotesLeavesTheUnassignedPartOfOtherClasses() {
+        // 14.12.2026: "Wychowanie fizyczne - Uczniowie przychodzą później", uwagi "5D-j2,5I-j2". Kopie dla 5D i 5I;
+        // uczeń 1D nie powinien widzieć wpisu w części "Bez przypisanej klasy".
+        val joined = Substitution("j", day, 1, "", null, "Uczniowie przychodzą później", null, "5D-j2,5I-j2", "Jan Nowak", "Wychowanie fizyczne")
+        val copies = listOf("5D", "5I").map { joined.copy(id = "j|$it${Substitution.FROM_NOTES_ID_SUFFIX}", classShortName = it) }
+        val noNotes = Substitution("k", day, 3, "", null, "Zajęcia Świetlicowe", null, null, "Jan Nowak", "Wychowanie fizyczne")
+        val all = listOf(joined, noNotes) + copies
+        assertEquals(listOf(noNotes), SubstitutionRelevance.unassignedShown(all, own = emptyList(), possible = emptySet()))
+        // Nauczyciel uczy ucznia na tej lekcji ("Możliwe zastępstwo") - zostaje, uwagi mogły pominąć jego klasę.
+        assertEquals(listOf(joined, noNotes), SubstitutionRelevance.unassignedShown(all, own = emptyList(), possible = setOf("j")))
+        // Klasa z własną kopią z uwag nie widzi wpisu drugi raz, nawet jako możliwego.
+        assertEquals(listOf(noNotes), SubstitutionRelevance.unassignedShown(all, own = listOf(copies[0]), possible = setOf("j")))
     }
 
     @Test

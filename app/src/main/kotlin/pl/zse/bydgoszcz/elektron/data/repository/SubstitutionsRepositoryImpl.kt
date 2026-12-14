@@ -110,7 +110,8 @@ class SubstitutionsRepositoryImpl @Inject constructor(
                             (it.classShortName.isEmpty() && (it.lessonNumber to it.originalTeacher) in freshLessons)) }
                         if (replaced.isNotEmpty()) dao.deleteByIds(replaced.map { it.id })
                         // Bez planu wpis bez klasy nie dostał klasy, ale wcześniej przypisany zostaje - bez drugiej kopii bez klasy.
-                        // Kopie z klasą z uwag szkoły się nie liczą - wpis bez klasy zostaje dla uczniów innych klas.
+                        // Kopie z klasą z uwag szkoły się nie liczą - wpis bez klasy zostaje w bazie (zakładka pokazuje go
+                        // innym klasom tylko jako możliwe zastępstwo, SubstitutionRelevance.unassignedShown).
                         val oldAssigned = old.filter { it.classShortName.isNotEmpty() && !it.id.endsWith(Substitution.FROM_NOTES_ID_SUFFIX) }
                             .mapTo(HashSet()) { it.lessonNumber to it.originalTeacher }
                         dao.upsertAll(fresh.filter { oldById[it.id] != it &&
