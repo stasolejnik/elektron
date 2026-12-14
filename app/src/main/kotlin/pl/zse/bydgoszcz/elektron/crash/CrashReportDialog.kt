@@ -31,14 +31,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberCopyText
 
 /** Okno po awarii aplikacji (raport z poprzedniego uruchomienia). */
 @Composable
@@ -65,10 +64,10 @@ fun ReportDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberCopyText()
     var info by remember { mutableStateOf<String?>(null) }
     val copy = {
-        clipboard.setText(AnnotatedString(report))
+        copyText(report)
         info = "Skopiowano raport do schowka."
     }
 

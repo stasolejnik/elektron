@@ -39,6 +39,7 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
 
 /**
  * Eksport planu do kalendarza: zakres, przypomnienie i plik .ics - otwarcie w aplikacji kalendarza,
@@ -105,7 +106,7 @@ internal fun CalendarExportSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

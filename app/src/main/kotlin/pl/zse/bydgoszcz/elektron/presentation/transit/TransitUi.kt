@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.SpaceDashboard
 import androidx.compose.material3.*
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -107,7 +108,7 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
             })
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-                TabRow(selectedTabIndex = if (mapMode) 1 else 0) {
+                SecondaryTabRow(selectedTabIndex = if (mapMode) 1 else 0) {
                     Tab(selected = !mapMode, onClick = { mapMode = false }, text = { Text("Lista") })
                     Tab(selected = mapMode, onClick = { focus.clearFocus(); keyboard?.hide(); mapMode = true }, text = { Text("Mapa") })
                 }

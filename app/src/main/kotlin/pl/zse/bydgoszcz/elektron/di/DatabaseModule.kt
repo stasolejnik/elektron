@@ -22,7 +22,7 @@ object DatabaseModule {
             // aplikacji nie kasuje już bazy. Kasowanie zostaje tylko przy downgrade
             // (instalacja starszej wersji na nowszą), gdzie migracji w dół nie piszemy.
             .addMigrations(*DatabaseMigrations.ALL)
-            .fallbackToDestructiveMigrationOnDowngrade()
+            .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = false)
             .build()
 
     @Provides fun provideSchoolClassDao(db: AppDatabase) = db.schoolClassDao()

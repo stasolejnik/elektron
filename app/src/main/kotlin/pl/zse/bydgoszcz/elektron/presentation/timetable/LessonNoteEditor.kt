@@ -15,8 +15,8 @@ import pl.zse.bydgoszcz.elektron.domain.model.*
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberCopyText
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,8 +48,8 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
                 supportingText = { Text("${text.length}/${LessonNote.MAX_LENGTH}") })
             error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error)
-                val clipboard = LocalClipboardManager.current
-                TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { Text("Kopiuj szkic") }
+                val copyText = rememberCopyText()
+                TextButton(onClick = { copyText(text) }) { Text("Kopiuj szkic") }
             }
             if (!LessonNote.canEdit(lesson, AppClock.now())) Text("Lekcja już się rozpoczęła. Zapis zmieni tekst notatki, ale nie wyśle przypomnienia o tej lekcji.", style = MaterialTheme.typography.bodySmall)
             Text("Przypomnienia o notatkach włączysz w Ustawieniach → Powiadomienia.",
@@ -76,7 +76,7 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
 @Composable
 internal fun rememberNoteSheetState(dirty: Boolean, saving: Boolean, onDiscard: () -> Unit): SheetState {
     val confirm = rememberNoteSheetConfirmation(dirty, saving, onDiscard)
-    return rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = confirm)
+    return rememberExpandedSheetState(confirm)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,7 +102,7 @@ internal fun rememberNoteSheetConfirmation(dirty: Boolean, saving: Boolean, onDi
 @Composable
 internal fun RestoredNoteDraft(viewModel: LessonNotesViewModel) {
     val text by viewModel.editorText.collectAsStateWithLifecycle()
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberCopyText()
     var discard by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = { discard = true }, sheetState = rememberNoteSheetState(true, false) { discard = true }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp).navigationBarsPadding(),
@@ -111,7 +111,7 @@ internal fun RestoredNoteDraft(viewModel: LessonNotesViewModel) {
             Text("Nie udało się odnaleźć lekcji. Skopiuj treść, zanim odrzucisz szkic.")
             SelectionContainer { Text(text) }
             Row {
-                TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { Text("Kopiuj szkic") }
+                TextButton(onClick = { copyText(text) }) { Text("Kopiuj szkic") }
                 TextButton(onClick = { discard = true }) { Text("Odrzuć szkic") }
             }
         }

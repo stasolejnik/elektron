@@ -18,7 +18,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,6 +34,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.SubjectStyles
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
 import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
 import pl.zse.bydgoszcz.elektron.presentation.schoolplans.SchoolPlansViewModel
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -65,7 +65,7 @@ internal fun LessonDetailsSheet(
     // Od razu cała treść (bez stanu "do połowy"): przy zastępstwie okno jest dłuższe i dawniej
     // trzeba było je ręcznie rozwijać. Gdy treść się nie mieści (mały ekran, duża czcionka,
     // poziomo), okno sięga do góry ekranu, a treść przewija się w środku.
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberExpandedSheetState()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())

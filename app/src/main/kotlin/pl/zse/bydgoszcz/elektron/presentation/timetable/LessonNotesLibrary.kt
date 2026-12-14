@@ -15,6 +15,7 @@ import pl.zse.bydgoszcz.elektron.ElektronActivity
 import pl.zse.bydgoszcz.elektron.domain.model.*
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import java.time.format.DateTimeFormatter
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
 
 /** Dostęp również do notatek ze starych lub usuniętych z planu lekcji. */
@@ -29,7 +30,7 @@ internal fun LessonNotesLibrary(notes: List<LessonNote>, viewModel: LessonNotesV
     val error by viewModel.error.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.clearError() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 600.dp), contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text("Moje notatki", style = MaterialTheme.typography.headlineSmall) }

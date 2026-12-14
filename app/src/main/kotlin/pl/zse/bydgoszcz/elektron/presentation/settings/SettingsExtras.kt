@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import androidx.compose.material3.SliderState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.semantics.contentDescription
 import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableFloatStateOf
@@ -396,6 +398,7 @@ internal fun RemindersSection(current: ReminderSettings, status: LessonReminderS
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WidgetsSection(current: WidgetLook, onChange: (WidgetLook) -> Unit) {
     GroupedSection("Widżety", icon = Icons.Outlined.Widgets, footer = "Dotyczy wszystkich widżetów eLektronu na ekranie głównym. W motywie Auto przy przezroczystości powyżej 40% kolor tekstu dopasowuje się do tapety (jasna tapeta - ciemny tekst).") {
@@ -410,11 +413,12 @@ internal fun WidgetsSection(current: WidgetLook, onChange: (WidgetLook) -> Unit)
             Text("${transparency.roundToInt()}%", style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        val slider = remember { SliderState(transparency, 0, 0f..100f) }
+        SideEffect { if (slider.value != transparency) slider.value = transparency }
         Slider(
-            value = transparency,
+            state = slider,
             onValueChange = { transparency = (it / 5f).roundToInt() * 5f },
             onValueChangeFinished = { onChange(current.copy(opacity = 100 - transparency.roundToInt())) },
-            valueRange = 0f..100f,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 .semantics { contentDescription = "Przezroczystość tła widżetów" }
         )

@@ -34,6 +34,7 @@ import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
 
 /**
  * Ogłoszenie w aplikacji: tytuł, data i cała treść w jednej przewijanej kolumnie, zdjęcia w tym
@@ -62,7 +63,7 @@ internal fun AnnouncementArticleSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberExpandedSheetState(),
         containerColor = colors.surfaceContainerLow,
         contentColor = colors.onSurface
     ) {

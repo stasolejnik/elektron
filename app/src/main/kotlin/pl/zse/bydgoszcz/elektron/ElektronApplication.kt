@@ -3,6 +3,10 @@ package pl.zse.bydgoszcz.elektron
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import coil3.annotation.ExperimentalCoilApi
+import coil3.network.cachecontrol.CacheControlCacheStrategy
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.serviceLoaderEnabled
 import dagger.hilt.android.HiltAndroidApp
 import pl.zse.bydgoszcz.elektron.crash.CrashReporter
 import pl.zse.bydgoszcz.elektron.work.PushTopics
@@ -42,7 +46,6 @@ class ElektronApplication : Application(), Configuration.Provider, coil3.Singlet
     @Inject lateinit var transitPreferences: TransitPreferencesRepository
     @Inject lateinit var transitJourneys: TransitJourneyRepository
     private var nightMode = -1
-
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
@@ -118,8 +121,15 @@ class ElektronApplication : Application(), Configuration.Provider, coil3.Singlet
      * Zdjęcia ogłoszeń: pamięć podręczna na dysku najwyżej 50 MB (domyślnie Coil brał do 2% wolnego
      * miejsca, do 250 MB) - po przekroczeniu znikają najdawniej oglądane. Katalog cache aplikacji,
      * więc system może go też wyczyścić przy braku miejsca.
+     *
+     * Coil 3 domyślnie trzyma pobrane obrazki bez względu na nagłówki HTTP. Serwer zastępstw wysyła dla
+     * obrazków w informacjach szkoły `Cache-Control: no-store`, a szkoła podmienia je pod tym samym adresem
+     * (np. skrócony plan zajęć) - bez [CacheControlCacheStrategy] aplikacja pokazywałaby starą wersję.
      */
+    @OptIn(ExperimentalCoilApi::class)
     override fun newImageLoader(context: coil3.PlatformContext): coil3.ImageLoader = coil3.ImageLoader.Builder(context)
+        .serviceLoaderEnabled(false)
+        .components { add(OkHttpNetworkFetcherFactory(cacheStrategy = { CacheControlCacheStrategy() })) }
         .diskCache { coil3.disk.DiskCache.Builder().directory(cacheDir.resolve("image_cache").toOkioPath()).maxSizeBytes(IMAGE_CACHE_BYTES).build() }
         .build()
 

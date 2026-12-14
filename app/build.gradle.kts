@@ -154,6 +154,8 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    // Zdjęcia według nagłówków Cache-Control, jak w Coil 2 (szkoła podmienia obrazki pod tym samym adresem).
+    implementation(libs.coil.network.cache.control)
     implementation(libs.osmdroid.android)
     // Kod QR w "Poleć aplikację" (MIT, bez zależności).
     implementation(libs.qrcodegen)

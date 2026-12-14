@@ -38,6 +38,7 @@ import java.util.concurrent.TimeUnit
 import android.content.Context
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,7 +106,7 @@ internal fun TransitMap(stops: List<TransitDestination>, destination: TransitDes
     // Title scrolls if necessary; Close and Choose always keep their own touch space.
     selected?.let { stop ->
         ModalBottomSheet(onDismissRequest = { if (!latestSaving) selected = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            sheetState = rememberExpandedSheetState()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f).heightIn(max = titleMaxHeight).verticalScroll(rememberScrollState())) {

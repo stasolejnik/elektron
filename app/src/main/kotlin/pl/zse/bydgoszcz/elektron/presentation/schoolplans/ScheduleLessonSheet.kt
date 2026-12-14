@@ -25,6 +25,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import kotlinx.coroutines.flow.Flow
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
 
 /**
  * Szczegóły lekcji z planu nauczyciela / sali (jak w zakładce Plan): dzień, numer i godziny, oddziały, sala i nauczyciel.
@@ -42,7 +43,7 @@ internal fun ScheduleLessonSheet(
     val lessons = remember(schedule, date, number) { schedule.day(date.dayOfWeek.value).filter { it.number == number } }
     val subs by remember(date) { substitutions(date) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val bell = schedule.bells[number]
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(start = 24.dp, end = 24.dp, bottom = 24.dp).navigationBarsPadding()) {
             Text(lessons.mapNotNull { it.subject }.distinct().joinToString(" / ").ifEmpty { "Lekcja" },
