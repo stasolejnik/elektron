@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto
+import pl.zse.bydgoszcz.elektron.domain.model.ScheduleLesson
 import org.junit.Assert
 
 /** Zajęcia łączone ("Wychowanie fizyczne - Zajęcia Świetlicowe", 9.10.2026): klasa i grupa z planu. */
@@ -112,6 +113,30 @@ class ClasslessSubstitutionsTest {
         assertEquals(emptyList<String>(), ClasslessSubstitutions.classesInNotes("IV etap, V liceum", known))
         // Klasy spoza listy szkoły się nie liczą.
         assertEquals(emptyList<String>(), ClasslessSubstitutions.classesInNotes("5Z przychodzi później", known))
+    }
+
+    @Test fun jointGroupWithoutTeacherInClassPlansIsAssignedFromTheTeacherPlan() {
+        // 17.12.2026, lekcja 8: plany 1D i 1I mają tylko "wf -j2 #1DI" (bez nauczyciela), plan nauczycielki
+        // "1D-j2,1I-j2 wf". Dawniej wpis zostawał bez klasy, choć uczeń 1D miał tę lekcję.
+        val wf = SubstitutionDto("17.12.2026", "Anna Nowak", 8, "", null, "Zajęcia Świetlicowe", null, null, subject = "Wychowanie fizyczne")
+        val known = setOf("1D", "1I", "2B")
+        val plan = listOf(ScheduleLesson(4, 8, "wf", listOf("1D gr. 2", "1I gr. 2"), null, null, "Hala3", "s66"))
+        val assigned = ClasslessSubstitutions.fromTeacherPlan(listOf(wf), known) { plan }
+        assertEquals(listOf("1D" to 2, "1I" to 2), assigned.map { it.classShortName to it.groupNumber })
+        // Inny przedmiot w planie nauczyciela o tej godzinie - nie zgadujemy.
+        val other = listOf(ScheduleLesson(4, 8, "matematyka", listOf("2B"), null, null, "108", "s9"))
+        assertTrue(ClasslessSubstitutions.fromTeacherPlan(listOf(wf), known) { other }.isEmpty())
+        // Oddział spoza listy klas szkoły i lekcja całej klasy (bez grupy).
+        val whole = listOf(ScheduleLesson(4, 8, "wf", listOf("9Z", "2B"), null, null, null, null))
+        assertEquals(listOf("2B" to null), ClasslessSubstitutions.fromTeacherPlan(listOf(wf), known) { whole }.map { it.classShortName to it.groupNumber })
+    }
+
+    @Test fun lowercaseHIsAClassOnlyAfterTheWordClass() {
+        val known = setOf("1H", "1I", "5H")
+        assertEquals(listOf("1I", "1H"), ClasslessSubstitutions.classesInNotes(
+            "Klasa 1i na wycieczce - uczniowie nieuczestniczący w wycieczce przychodzą na zajęcia z klasą 1h", known))
+        assertEquals(emptyList<String>(), ClasslessSubstitutions.classesInNotes("Uwaga! Od 0h lek. do 5h lek. zamiana sal pc2 pc5", known))
+        assertEquals(listOf("5H"), ClasslessSubstitutions.classesInNotes("oddział 5h zwolniony", known))
     }
 
     @Test fun classesWithJointGroupLabelsInNotes() {

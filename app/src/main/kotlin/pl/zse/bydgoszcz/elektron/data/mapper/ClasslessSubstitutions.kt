@@ -2,6 +2,7 @@ package pl.zse.bydgoszcz.elektron.data.mapper
 
 import pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto
 import pl.zse.bydgoszcz.elektron.domain.model.LessonGroups
+import pl.zse.bydgoszcz.elektron.domain.model.ScheduleLesson
 import java.text.Normalizer
 import java.util.Locale
 
@@ -100,6 +101,27 @@ internal object ClasslessSubstitutions {
             .replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT).trim()
 
     /**
+     * Wpisy, których nie przypisał zapisany plan klasy, a plan nieobecnego nauczyciela podaje oddziały tej lekcji:
+     * "1D-j2,1I-j2 wf" -> 1D i 1I, grupa 2. Grupa łączona ma w planach klas tylko "#1DI" bez nauczyciela, więc bez
+     * planu nauczyciela wpis zostawał bez klasy, choć uczeń miał tę lekcję. [lessonsOf] - lekcje z planu nauczyciela
+     * w dniu i o numerze wpisu. Przedmiot musi się zgadzać; oddziały tylko z listy klas szkoły [known].
+     */
+    fun fromTeacherPlan(entries: List<SubstitutionDto>, known: Set<String>, lessonsOf: (SubstitutionDto) -> List<ScheduleLesson>): List<SubstitutionDto> {
+        val upperKnown = known.associateBy { it.uppercase(Locale.ROOT) }
+        return entries.flatMap { entry ->
+            lessonsOf(entry).filter { entry.subject == null || subjectMatches(entry.subject, it.subject) }
+                .flatMap { it.classes }
+                .mapNotNull { name ->
+                    val short = upperKnown[normalizeClass(name.substringBefore(' '))] ?: return@mapNotNull null
+                    entry.copy(classShortName = short, groupNumber = PLAN_GROUP.find(name)?.groupValues?.get(1)?.toIntOrNull())
+                }
+        }.distinctBy { listOf(it.dateRaw, it.lessonNumber, it.classShortName, it.groupNumber, it.originalTeacher) }
+    }
+
+    /** Grupa oddziału w planie nauczyciela: "1D gr. 2". */
+    private val PLAN_GROUP = Regex("gr\\.\\s*(\\d+)")
+
+    /**
      * Wpisy bez klasy, których [resolve] nie przypisał żadnej lekcji z zapisanego planu - zostają bez klasy
      * (classShortName ""). Ten sam wpis to ten sam dzień, lekcja i nieobecny nauczyciel.
      */
@@ -113,6 +135,8 @@ internal object ClasslessSubstitutions {
     private val ROMAN_CLASS = Regex("(?<![\\p{L}\\d])(IV|V|I{1,3}) ?(\\p{Lu})(?![\\p{L}\\d])")
     private val ROMAN = mapOf("I" to 1, "II" to 2, "III" to 3, "IV" to 4, "V" to 5)
     private val UNCHANGED_AFTER = Regex("^\\s*[-–:]?\\s*(bez\\s+zmian|normalnie|zgodnie\\s+z\\s+planem|wg\\.?\\s+planu|wed[lł]ug\\s+planu)", RegexOption.IGNORE_CASE)
+    /** "z klasą 1h", "oddział 2h", "kl. 3h" - mała "h" po słowie klasa to klasa, a nie godzina lekcyjna. */
+    private val CLASS_WORD_BEFORE = Regex("(?:klas\\p{L}*|oddzia\\p{L}*|kl\\.)\\s*$", RegexOption.IGNORE_CASE)
     private val UNCHANGED_BEFORE = Regex("bez\\s+zmian\\s*(dla|:)", RegexOption.IGNORE_CASE)
 
     /**
@@ -127,13 +151,15 @@ internal object ClasslessSubstitutions {
 
     /**
      * Klasy wymienione w uwagach szkoły: "4A-", "2D", "2i", rzymskie "IVJ" - tylko te z listy klas [known].
-     * Bez spacji między cyfrą a literą ("na 4 h lek." to godziny), a mała "h" nigdy nie jest klasą ("1h lekcji").
+     * Bez spacji między cyfrą a literą ("na 4 h lek." to godziny), a mała "h" jest klasą tylko po słowie klasa
+     * ("z klasą 1h"; "1h lekcji" to godzina).
      */
     fun classesInNotes(notes: String?, known: Set<String>): List<String> {
         if (notes.isNullOrBlank()) return emptyList()
         val found = ARABIC_CLASS.findAll(notes).mapNotNull { m ->
             val letter = m.groupValues[2]
-            if (letter == "h" || unchanged(notes, m.range)) null else m.groupValues[1] + letter.uppercase(Locale.ROOT)
+            val hours = letter == "h" && !CLASS_WORD_BEFORE.containsMatchIn(notes.substring(0, m.range.first))
+            if (hours || unchanged(notes, m.range)) null else m.groupValues[1] + letter.uppercase(Locale.ROOT)
         } + ROMAN_CLASS.findAll(notes).mapNotNull { m ->
             if (unchanged(notes, m.range)) null else "${ROMAN.getValue(m.groupValues[1])}${m.groupValues[2]}"
         }

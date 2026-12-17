@@ -6,6 +6,8 @@ import android.util.Log
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -26,14 +28,21 @@ import pl.zse.bydgoszcz.elektron.data.remote.parser.ZastepstwaParser
 import pl.zse.bydgoszcz.elektron.domain.model.ClassNames
 import pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotices
+import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import java.time.format.DateTimeFormatter
 import pl.zse.bydgoszcz.elektron.data.local.getForLessons
+import pl.zse.bydgoszcz.elektron.data.local.LessonEntity
 
 @Singleton
 class SubstitutionsRepositoryImpl @Inject constructor(
     private val source: SubstitutionsSource,
     private val dao: SubstitutionDao,
-    private val db: AppDatabase
+    private val db: AppDatabase,
+    /** Plany nauczycieli - dla wpisów bez klasy, których nie przypisał zapisany plan klasy; null w testach bez sieci. */
+    private val schedules: SchoolSchedulesRepository? = null,
+    /** Wybrana klasa - informacja szkoły tylko z liniami dla niej; null w testach (całość). */
+    private val settings: SettingsRepository? = null
 ) : SubstitutionsRepository {
 
     override suspend fun syncAll(): Result<Unit> = withContext(Dispatchers.IO) {
@@ -144,7 +153,18 @@ class SubstitutionsRepositoryImpl @Inject constructor(
         // przyczyną. Inne dni zastępowane normalnie (odwołane zastępstwa znikają).
         fun noPlan(unresolved: List<SubstitutionDto>): Set<Long> =
             unresolved.mapNotNullTo(HashSet()) { e -> day(e)?.takeIf { teachers.isEmpty() || it !in daysWithPlan } }
-        if (lessons.isEmpty()) return emptyList<SubstitutionDto>() to noPlan(entries)
+        fun key(dto: SubstitutionDto) = Triple(dto.dateRaw, dto.lessonNumber, dto.originalTeacher)
+        val byClassPlan = if (lessons.isEmpty()) emptyList() else resolveByClassPlans(entries, lessons, teachers)
+        val assignedByClassPlan = byClassPlan.mapTo(HashSet(), ::key)
+        val byTeacherPlan = teacherPlanAssignments(entries.filter { key(it) !in assignedByClassPlan })
+        val resolved = byClassPlan + byTeacherPlan
+        Log.i(TAG, "Zastępstwa bez klasy: ${entries.size}, przypisane: ${byClassPlan.size} z planów klas, ${byTeacherPlan.size} z planów nauczycieli")
+        val assigned = resolved.mapTo(HashSet(), ::key)
+        return resolved to noPlan(entries.filter { key(it) !in assigned })
+    }
+
+    private suspend fun resolveByClassPlans(entries: List<SubstitutionDto>, lessons: List<LessonEntity>,
+        teachers: Map<String, String>): List<SubstitutionDto> {
         val groups = db.lessonGroupDao().getForLessons(lessons.map { it.id }).groupBy { it.lessonId }
         val slots = lessons.flatMap { lesson ->
             val dateRaw = LocalDate.ofEpochDay(lesson.dateEpochDay).format(PL_DATE)
@@ -154,10 +174,30 @@ class SubstitutionsRepositoryImpl @Inject constructor(
                     g.teacherCode?.let(teachers::get) ?: g.teacherFullName, g.classRef)
             }
         }
-        val resolved = ClasslessSubstitutions.resolve(entries, slots, teachers.values)
-            .also { Log.i(TAG, "Zastępstwa bez klasy: ${entries.size}, przypisane: ${it.size}") }
-        val assigned = resolved.mapTo(HashSet()) { Triple(it.dateRaw, it.lessonNumber, it.originalTeacher) }
-        return resolved to noPlan(entries.filter { Triple(it.dateRaw, it.lessonNumber, it.originalTeacher) !in assigned })
+        return ClasslessSubstitutions.resolve(entries, slots, teachers.values)
+    }
+
+    /**
+     * Wpisy bez klasy przypisane według planu nieobecnego nauczyciela (ClasslessSubstitutions.fromTeacherPlan). Plan z
+     * pamięci podręcznej planów (doba) albo pobrany; bez niego wpis zostaje bez klasy. Nauczyciel tylko jednoznaczny
+     * (nazwisko i inicjał imienia).
+     */
+    private suspend fun teacherPlanAssignments(unresolved: List<SubstitutionDto>): List<SubstitutionDto> {
+        val schedules = schedules ?: return emptyList()
+        if (unresolved.isEmpty()) return emptyList()
+        val teachers = db.teacherDao().getAll()
+        val plans = unresolved.map { it.originalTeacher }.distinct().associateWith { name ->
+            val id = teachers.filter { ClasslessSubstitutions.teacherMatches(name, it.fullName) }.singleOrNull()
+                ?.url?.substringAfterLast('/')?.removeSuffix(".html") ?: return@associateWith null
+            runCatchingCancellable { schedules.get(id).schedule }
+                .onFailure { Log.w(TAG, "Plan nauczyciela $id niedostępny", it) }.getOrNull()
+        }
+        if (plans.values.all { it == null }) return emptyList()
+        val known = db.schoolClassDao().getAll().mapTo(HashSet()) { it.shortName }
+        return ClasslessSubstitutions.fromTeacherPlan(unresolved, known) { entry ->
+            val day = runCatching { LocalDate.parse(entry.dateRaw, PL_DATE) }.getOrNull() ?: return@fromTeacherPlan emptyList()
+            plans[entry.originalTeacher]?.lessons.orEmpty().filter { it.day == day.dayOfWeek.value && it.number == entry.lessonNumber }
+        }
     }
 
     /**
@@ -197,7 +237,20 @@ class SubstitutionsRepositoryImpl @Inject constructor(
                         .joinToString("\n").trim(),
                     e.images.lines().filter { it.isNotBlank() }, e.updated)
             } }
+            .combine(noticeAudience()) { notices, (short, known) ->
+                notices.mapValues { (_, notice) ->
+                    SchoolNotices.forClass(notice, short) { line -> ClasslessSubstitutions.classesInNotes(line, known) }
+                }
+            }
             .distinctUntilChanged()
+
+    /** Klasa ucznia i lista klas szkoły - komu pokazać linie informacji szkoły z klasą. */
+    private fun noticeAudience(): Flow<Pair<String?, Set<String>>> {
+        val settings = settings ?: return flowOf(null to emptySet())
+        return combine(settings.selectedClassId, db.schoolClassDao().observeAll()) { id, classes ->
+            classes.firstOrNull { it.id == id }?.shortName to classes.mapTo(HashSet()) { it.shortName }
+        }.distinctUntilChanged()
+    }
 
     override fun observeForDay(day: LocalDate): Flow<List<Substitution>> =
         dao.observeForDay(day.toEpochDay()).map { it.map(SubstitutionMapper::toDomain) }

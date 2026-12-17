@@ -50,7 +50,7 @@ W **Ustawieniach → Powiadomienia** włączysz też:
 |---|---|
 | **Zastępstwa bez przypisanej klasy** | Zajęcia łączone (np. WF), przy których szkoła nie podała klasy. Domyślnie wyłączone. |
 | **Nowe ogłoszenia** | Nowe wpisy na stronie szkoły. |
-| **Informacje szkoły** | Wiadomości dopisane na stronie zastępstw, np. o skróconych lekcjach albo apelu. |
+| **Informacje szkoły** | Wiadomości dopisane na stronie zastępstw, np. o skróconych lekcjach albo apelu. Linia, która wymienia klasy (np. „Klasa 4d na wycieczce…”), jest widoczna tylko dla tych klas. |
 | **Nowa wersja aplikacji** | Tylko wersja z GitHuba. Sprawdzanie w tle najwyżej co 12 godzin. |
 | **Powiadomienia na żywo** | W dni lekcyjne od 15 minut przed pierwszą lekcją do końca ostatniej: co trwa, ile zostało i co dalej. |
 | **Ciche godziny** | Powiadomienia w wybranych godzinach bez dźwięku i wibracji; nic nie ginie. |
@@ -101,7 +101,9 @@ w którym szkoła coś poprawiła (sala, zastępca, uwagi), plakietkę **„Zmie
 następnym wejściu do zakładki.
 
 **Bez przypisanej klasy** to część z zastępstwami zajęć łączonych, przy których szkoła nie podała klasy.
-Sprawdź, czy któreś Cię nie dotyczy:
+Aplikacja najpierw szuka klasy sama: w zapisanym planie klasy, a gdy grupa łączona nie ma w nim nauczyciela
+(np. „wf -j2 #1AF”), w planie nieobecnego nauczyciela. Znaleziona klasa dostaje zastępstwo jak zwykle.
+Pozostałe zostają w tej części. Sprawdź, czy któreś Cię nie dotyczy:
 
 - gdy w uwagach takiego zastępstwa szkoła wymienia Twoją klasę (np. „1A - lekcja w s. 218”), trafia ono
   do Twojego planu z dopiskiem **„Klasa podana w uwagach szkoły”**; klasa z dopiskiem „bez zmian” go nie dostaje;

@@ -1,6 +1,7 @@
 package pl.zse.bydgoszcz.elektron.domain.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -62,5 +63,24 @@ class SchoolNoticesTest {
         val before = mapOf(today to SchoolNotice("Uwaga:\nKlasa 5H+5J odbywają lekcje wg planu 5H1."))
         assertTrue(SchoolNotices.toNotify(before, mapOf(today to SchoolNotice("UWAGA:  Klasa 5H+5J odbywają lekcje wg planu 5H1.")), today).isEmpty())
         assertEquals(1, SchoolNotices.toNotify(before, mapOf(today to SchoolNotice("UWAGA: Klasa 5H+5J odbywają lekcje wg planu 5H.")), today).size)
+    }
+
+    @Test fun linesNamingClassesAreShownOnlyToThoseClasses() {
+        // Informacja szkoły z 17.12.2026: każda linia o innych klasach.
+        val notice = SchoolNotice(listOf(
+            "Klasa 4d na wycieczce - uczniowie nieuczestniczący w wycieczce przychodzą na zajęcia z klasą 4e",
+            "Klasa 3d na wycieczce - uczniowie nieuczestniczący w wycieczce przychodzą na zajęcia z klasą 3a",
+            "Oddawanie krwi w sali 12"
+        ).joinToString("\n"), updated = "Publikacja: środa godz. 18:22")
+        val mentioned = { line: String -> Regex("(?<![\\p{L}\\d])([1-5]\\p{L})(?![\\p{L}\\d])").findAll(line).map { it.value.uppercase() }.toList() }
+        assertEquals("Oddawanie krwi w sali 12", SchoolNotices.forClass(notice, "1D", mentioned).text)
+        assertEquals(notice.text.lines().let { "${it[0]}\n${it[2]}" }, SchoolNotices.forClass(notice, "4e", mentioned).text)
+        // Same linie o innych klasach - nic do pokazania (karta znika), godzina publikacji zostaje.
+        val trips = SchoolNotice(notice.text.lines().take(2).joinToString("\n"), updated = notice.updated)
+        val forOther = SchoolNotices.forClass(trips, "1D", mentioned)
+        assertFalse(forOther.hasContent)
+        assertEquals(notice.updated, forOther.updated)
+        // Bez wybranej klasy - całość.
+        assertEquals(notice, SchoolNotices.forClass(notice, null, mentioned))
     }
 }

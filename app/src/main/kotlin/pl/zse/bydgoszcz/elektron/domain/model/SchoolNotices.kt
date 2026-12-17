@@ -19,6 +19,20 @@ data class SchoolNotice(val text: String, val images: List<String> = emptyList()
 /** Informacje szkoły ze strony zastępstw (np. o oddawaniu krwi) - który dzień pokazać na stronie głównej. */
 object SchoolNotices {
     /**
+     * Informacja dla ucznia klasy [classShortName]: linia, która wymienia klasy ("Klasa 4d na wycieczce - … z klasą
+     * 4e", "Klasa 5H+5J …"), zostaje tylko dla tych klas; linia bez klasy - dla wszystkich. Szkoła pisze każdą sprawę
+     * w osobnej linii. [mentioned] - klasy wymienione w linii (z listy klas szkoły). Bez wybranej klasy - całość.
+     */
+    fun forClass(notice: SchoolNotice, classShortName: String?, mentioned: (String) -> List<String>): SchoolNotice {
+        if (classShortName.isNullOrBlank() || notice.text.isBlank()) return notice
+        val kept = notice.text.lines().filter { line ->
+            val classes = mentioned(line)
+            classes.isEmpty() || classes.any { it.equals(classShortName, ignoreCase = true) }
+        }
+        return notice.copy(text = kept.joinToString("\n").trim())
+    }
+
+    /**
      * Powiadomienia: nowa albo zmieniona treść informacji na dziś i kolejne dni (sama godzina
      * aktualizacji ani same obrazki - nie). Najwyżej 3, od najbliższego dnia.
      */
