@@ -301,7 +301,7 @@ class SubstitutionsRepositoryImplTest {
     @Test fun failedTeacherDownloadKeepsPreviouslyAssignedGroup() = runTest {
         val d = today.plusDays(1)
         val saved = dto(d, 3).copy(originalTeacher = "Jan Kowalski", groupNumber = 2)
-        source.items = listOf(saved)
+        source.items = listOf(saved, saved.copy(lessonNumber = 4))
         repo.syncAll().getOrThrow()
         db.teacherDao().upsertAll(listOf(TeacherEntity("JK", "J.Kowalski", "https://plan.zse.bydgoszcz.pl/plany/n999.html")))
         db.lessonDao().upsertAll(listOf(LessonEntity("lesson", "o3", "2D", d.toEpochDay(),

@@ -186,15 +186,33 @@ class SubstitutionsRepositoryImpl @Inject constructor(
         val schedules = schedules ?: return emptyList()
         if (unresolved.isEmpty()) return emptyList()
         val teachers = db.teacherDao().getAll()
+        val unavailable = mutableSetOf<String>()
         val plans = unresolved.map { it.originalTeacher }.distinct().associateWith { name ->
             val id = teachers.filter { ClasslessSubstitutions.teacherMatches(name, it.fullName) }.singleOrNull()
                 ?.url?.substringAfterLast('/')?.removeSuffix(".html") ?: return@associateWith null
             runCatchingCancellable { schedules.get(id).schedule }
-                .onFailure { Log.w(TAG, "Plan nauczyciela $id niedostępny", it) }.getOrNull()
+                .onFailure {
+                    unavailable += name
+                    Log.w(TAG, "Plan nauczyciela $id niedostępny", it)
+                }.getOrNull()
         }
-        if (plans.values.all { it == null }) return emptyList()
+        // Tylko przy awarii pobrania. Jeśli wpis nadal jest na stronie, zachowaj jego przypisanie
+        // z bazy. Nie przywracaj innych lekcji usuniętych przez szkołę ani kopii z uwag.
+        val retained = unresolved.filter { it.originalTeacher in unavailable }.groupBy { it.dateRaw }
+            .flatMap { (raw, entries) ->
+                val day = runCatching { LocalDate.parse(raw, PL_DATE).toEpochDay() }.getOrNull()
+                    ?: return@flatMap emptyList()
+                val saved = dao.getForRange(day, day).filter {
+                    it.classShortName.isNotBlank() && !it.id.endsWith(Substitution.FROM_NOTES_ID_SUFFIX)
+                }
+                entries.flatMap { entry ->
+                    saved.filter { it.lessonNumber == entry.lessonNumber && it.originalTeacher == entry.originalTeacher }
+                        .map { entry.copy(classShortName = it.classShortName, groupNumber = it.groupNumber) }
+                }
+            }
+        if (plans.values.all { it == null }) return retained
         val known = db.schoolClassDao().getAll().mapTo(HashSet()) { it.shortName }
-        return ClasslessSubstitutions.fromTeacherPlan(unresolved, known) { entry ->
+        return retained + ClasslessSubstitutions.fromTeacherPlan(unresolved, known) { entry ->
             val day = runCatching { LocalDate.parse(entry.dateRaw, PL_DATE) }.getOrNull() ?: return@fromTeacherPlan emptyList()
             plans[entry.originalTeacher]?.lessons.orEmpty().filter { it.day == day.dayOfWeek.value && it.number == entry.lessonNumber }
         }
