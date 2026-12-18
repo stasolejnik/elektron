@@ -19,7 +19,7 @@ z jakimi serwerami się łączy i co im przekazuje.
 
 | Dane | Po co | W kopii zapasowej Androida |
 |---|---|---|
-| **Ustawienia:** klasa, grupy zajęciowe, wygląd, powiadomienia, układ paska, ekran startowy, Przejazdy (przystanki, widoczność karty) | działanie aplikacji | tak, jeśli masz ją włączoną |
+| **Ustawienia:** klasa, grupy zajęciowe, daty ukryte w planie (bez przyczyny), wygląd, powiadomienia, układ paska, ekran startowy, Przejazdy (przystanki, widoczność karty) | działanie aplikacji | tak, jeśli masz ją włączoną |
 | **Historia przystanków:** pięć ostatnich Twoich przystanków i pięć ostatnich przystanków przy szkole | szybszy wybór | tak, razem z ustawieniami |
 | **Notatki do lekcji** i ustawienia ich przypomnień | Twoje notatki | tak |
 | **Ulubione ogłoszenia** z pobraną treścią | czytanie offline | tak |
@@ -52,9 +52,10 @@ Serwery szkoły widzą, jak przy każdej stronie internetowej, adres IP i wersj�
 
 ### Firebase Cloud Messaging (tylko wersja z GitHuba)
 
-Firebase służy wyłącznie do powiadomień push o nowych zastępstwach, ogłoszeniach i informacjach szkoły.
-Push jest tylko sygnałem z datą: aplikacja pobiera wtedy stronę zastępstw i sama decyduje, czy pokazać
-powiadomienie, na podstawie Twojej klasy, grup i ustawień. Telefon subskrybuje ogólne tematy wspólne dla
+Firebase służy wyłącznie do powiadomień push o zastępstwach, ogłoszeniach i informacjach szkoły.
+Wiadomość o zastępstwie może zawierać dane wpisu z publicznej strony szkoły. Przy wycofaniu wpisu
+wystarcza sygnał z datą i identyfikatorem dnia. Aplikacja pobiera stronę i sama decyduje, czy pokazać
+powiadomienie, na podstawie Twojej klasy, grup i ustawień. Ukryte przez Ciebie daty nie trafiają do watchera ani Firebase. Telefon subskrybuje ogólne tematy wspólne dla
 wszystkich użytkowników, więc nie jest przesyłana wybrana klasa ani żadne dane osobowe. Google przetwarza
 przy tym techniczny identyfikator instalacji aplikacji, zgodnie z
 [zasadami prywatności Google](https://policies.google.com/privacy).

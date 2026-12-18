@@ -44,6 +44,7 @@ konta, nie zbiera danych osobowych, nie ma reklam i działa także bez internetu
 
 - **Powiadomienie o nowym zastępstwie** Twojej klasy i grup: dzień, lekcja, przedmiot i nauczyciel.
   W wersji z GitHuba przychodzi zwykle w ciągu kilku minut od publikacji na stronie szkoły.
+- Powiadomienie także wtedy, gdy szkoła wycofa zastępstwo Twojej klasy i grupy.
 - **Zastępstwa naniesione na plan**, informacje szkoły w całości (także z obrazkami) i zastępstwa zajęć
   łączonych, przy których szkoła nie podała klasy.
 - **Możliwe zastępstwo:** gdy szkoła nie poda klasy, a nauczyciel i numer lekcji pasują do Twojej lekcji,
@@ -55,6 +56,7 @@ konta, nie zbiera danych osobowych, nie ma reklam i działa także bez internetu
 - Widok dnia i tygodnia z lekcjami **tylko Twoich grup** (języki, WF, religia, zajęcia praktyczne).
 - Szczegóły lekcji: sala, nauczyciel, grupa, zastępstwo i notatka.
 - **Skrócone lekcje** odczytywane z informacji szkoły oraz dni wolne: święta, przerwy świąteczne, ferie i wakacje.
+- **Własny dzień wolny** - oko przy dacie ukrywa lekcje na ten dzień, przekreślone oko je przywraca.
 - **Notatki do lekcji** (np. „kartkówka”) z przypomnieniem dzień wcześniej albo tuż przed lekcją.
 - **Eksport do kalendarza** (plik .ics): do końca tygodnia, na 4 tygodnie albo do końca roku szkolnego.
 

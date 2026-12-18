@@ -169,6 +169,13 @@ Gdy strona zmieni wygląd, aplikacja pokazuje ostatni zapisany plan i komunikat 
    Zgodność pilnuje `WatcherIdCompatibilityTest` (plik `*.watcher.ids` wygenerowany przez watcher).
 5. **Wydaj poprawkę jak najszybciej:** wersja z GitHuba trafia do ludzi od razu, F-Droid po kilku dniach.
 
+### Własne dni wolne i czas szkoły
+
+Własne dni wolne to daty w DataStore (`personal_days_off`). `TimetableRepositoryImpl` oznacza
+`Lesson.personalDayOff` przy odczycie, bez zmiany szablonu tygodnia w Room. `SubstitutionDisplay.takesPlace`
+pomija takie lekcje. Eksport pomija wskazane daty także w tygodniach wyliczanych z szablonu.
+Czas szkoły to `AppClock.schoolZone`. Ciche godziny liczą się według zegara telefonu.
+
 ## Powiadomienia push
 
 Tylko wariant `gms`. Push skraca czas, po którym telefon dowiaduje się o nowym zastępstwie albo ogłoszeniu
@@ -176,6 +183,12 @@ Tylko wariant `gms`. Push skraca czas, po którym telefon dowiaduje się o nowym
 czy pokazać powiadomienie (klasa, grupy, ustawienia). Synchronizacja w tle działa niezależnie. Wpis bez klasy
 przychodzi z pustą klasą i `unassigned` = `1`; aplikacja sprawdza wtedy stronę, jeśli ma włączone powiadomienia
 o zastępstwach albo o zastępstwach bez przypisanej klasy.
+
+Zmiana uwag zachowuje ID. Watcher wysyła wtedy `notesChanged=1`, a odbiornik sprawdza stronę
+także dla znanego ID. Po zniknięciu wpisu watcher wysyła jeden sygnał `notice` na dzień.
+`SubstitutionsRepositoryImpl.syncWithPrevious` przekazuje po transakcji poprzednie wpisy z kompletnie
+zastąpionych dni. `SubstitutionChanges.withdrawn` odrzuca poprawki i wpisy nieznane telefonowi.
+`SubstitutionNotifier` stosuje filtry klasy, grup i dzwonków. Znacznik powiadomienia zostaje ten sam.
 
 | Element | Gdzie | Rola |
 |---|---|---|

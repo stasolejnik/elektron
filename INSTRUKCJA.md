@@ -67,6 +67,13 @@ Plan ma widok **Dzień** i **Tydzień**. Dni przewijasz strzałkami albo przeci�
 dotknięcie daty wraca do dzisiejszego dnia. Trwająca lekcja jest wyróżniona obramowaniem, paskiem postępu
 i czasem do dzwonka.
 
+**Własny dzień wolny.** Gdy masz np. wycieczkę, w widoku **Dzień** przejdź do właściwej daty i dotknij
+**oka** obok strzałek. Zamiast lekcji zobaczysz „Dzień wolny”, a w tygodniu „Wolne”. Dotknij
+**przekreślonego oka**, żeby przywrócić lekcje. Działa też bez internetu i dotyczy tylko tej daty.
+Notatki zostają. Nie będzie przypomnień o tych lekcjach i notatkach ani odliczania do dzwonka.
+Strona główna, widżety i dojazd do szkoły szukają następnej lekcji w pozostałe dni. Zastępstwa klasy
+nadal możesz sprawdzać i dostawać o nich powiadomienia. Tekst planu do udostępnienia zawiera zwykły plan klasy.
+
 **Szczegóły lekcji** otwiera dotknięcie: dzień, godziny, sala, nauczyciel, grupa, zastępstwo i notatka.
 Dotknięcie sali albo nauczyciela otwiera jego [plan](#plany-nauczycieli-i-sal-wolne-sale). Przy zajęciach
 łączonych z inną klasą zamiast nauczyciela widać, z którą klasą są.
@@ -91,6 +98,11 @@ Przyciski nad planem:
 - **Udostępnij** - dzień albo tydzień jako tekst albo [eksport do kalendarza](#eksport-do-kalendarza).
 
 ## Zastępstwa
+
+**Wycofane zastępstwo.** Jeśli szkoła usunie znany już wpis Twojej klasy i grupy, dostaniesz
+powiadomienie „Wycofano zastępstwo”. Dotknij **Pokaż w planie**, żeby sprawdzić, co teraz masz
+na tej lekcji. Obowiązuje to samo ustawienie co dla nowych zastępstw. Aplikacja czeka na kompletny
+odczyt tego dnia i pomija lekcje, które już się skończyły.
 
 Zakładka pokazuje zmiany dla Twojej klasy i grup na kolejne dni oraz **informacje szkoły** dopisane pod datą,
 zawsze w całości i z obrazkami. Dotknięcie zastępstwa otwiera tę lekcję w planie. Zastępstwo znika z zakładki
@@ -182,8 +194,8 @@ z Twoimi grupami i własnymi nazwami przedmiotów, bez zastępstw i notatek.
 
 - **Zakres:** do końca tygodnia, 4 tygodnie albo do końca roku szkolnego.
 - **Przypomnienie:** opcjonalnie 5, 10 albo 15 minut przed każdą lekcją.
-- **Pomijane dni:** weekendy, święta, przerwy świąteczne, ferie i wakacje. Dni wolnych ustalanych przez
-  dyrektora aplikacja nie zna.
+- **Pomijane dni:** weekendy, święta, przerwy świąteczne, ferie, wakacje i dni ukryte przez Ciebie w planie.
+  Zmiana w aplikacji nie usuwa wydarzeń już zaimportowanych do kalendarza.
 
 Plik otworzysz w aplikacji kalendarza, udostępnisz albo zapiszesz. Na komputerze zaimportujesz go np.
 w Kalendarzu Google (Ustawienia → Importuj i eksportuj). Najwygodniej wczytać go do osobnego kalendarza,
