@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.domain.model
 
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -29,7 +30,10 @@ object SubstitutionRelevance {
      * więc liczą się też lekcje innych grup i innych dni (zastępstwo za lekcję, której
      * użytkownik nie ma po filtrze grup, też ma koniec).
      */
-    fun lessonEnds(lessons: List<Lesson>, today: java.time.LocalDate): Map<Int, LocalTime> =
+    fun lessonEnds(
+        lessons: List<Lesson>,
+        today: LocalDate = LocalDate.now(CalendarExport.SCHOOL_ZONE)
+    ): Map<Int, LocalTime> =
         lessons.groupBy { it.number }.mapValues { (_, sameNumber) ->
             // Inne dni są tylko rezerwą, gdy dziś tego numeru nie ma w planie.
             sameNumber.filter { it.date == today }.maxOfOrNull { it.timeTo } ?: sameNumber.maxOf { it.timeTo }
