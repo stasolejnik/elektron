@@ -297,4 +297,28 @@ class SubstitutionsRepositoryImplTest {
             assertEquals(0, it.getInt(0))
         }
     }
+
+    @Test fun failedTeacherDownloadKeepsPreviouslyAssignedGroup() = runTest {
+        val d = today.plusDays(1)
+        val saved = dto(d, 3).copy(originalTeacher = "Jan Kowalski", groupNumber = 2)
+        source.items = listOf(saved)
+        repo.syncAll().getOrThrow()
+        db.teacherDao().upsertAll(listOf(TeacherEntity("JK", "J.Kowalski", "https://plan.zse.bydgoszcz.pl/plany/n999.html")))
+        db.lessonDao().upsertAll(listOf(LessonEntity("lesson", "o3", "2D", d.toEpochDay(),
+            d.dayOfWeek.value, 3, "09:50", "10:35", null)))
+        val joined = saved.copy(classShortName = "", groupNumber = null, subject = "Wychowanie fizyczne")
+        val page = object : SubstitutionsSource {
+            override suspend fun fetchSubstitutions() = emptyList<SubstitutionDto>()
+            override suspend fun fetchPage() = SubstitutionsPage(setOf(d.format(fmt)), emptyList(), classless = listOf(joined))
+        }
+        val attempted = java.util.concurrent.atomic.AtomicBoolean()
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor {
+            attempted.set(true)
+            throw java.io.IOException("Brak sieci")
+        }.build()
+        val schedules = SchoolSchedulesRepository(androidx.test.core.app.ApplicationProvider.getApplicationContext(), client)
+        SubstitutionsRepositoryImpl(page, db.substitutionDao(), db, schedules).syncAll().getOrThrow()
+        assertTrue(attempted.get())
+        assertEquals(listOf("2D" to 2), repo.getAllFrom(d).map { it.classShortName to it.groupNumber })
+    }
 }
