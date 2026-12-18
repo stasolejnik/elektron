@@ -131,4 +131,16 @@ class ShortenedLessonsTest {
         assertSame(ShortenedLessons.SCHOOL_TIMES, ShortenedLessons.detect("Dla wszystkich klas lekcje skrócone do 30 minut.", thursday)!!.times)
         assertNull(ShortenedLessons.detect("Dla klas pierwszych lekcje skrócone do 30 minut.", thursday)!!.times)
     }
+
+    @Test fun suspensionMustBeAffirmativeAndSchoolWide() {
+        assertNull(ShortenedLessons.detect("Zajęcia nie są odwołane od 1 lekcji."))
+        assertNull(ShortenedLessons.detect("1a - zajęcia odwołane od 1 lekcji."))
+        assertEquals(0, ShortenedLessons.detect("Zajęcia odwołane od 0 lekcji.")?.suspendedFrom)
+        assertEquals(3, ShortenedLessons.detect("Zajęcia odwołane od 3h lekcyjnej.")?.suspendedFrom)
+    }
+
+    @Test fun partialNoticeNeverChangesSchoolHours() {
+        assertNull(ShortenedLessons.detect("Lekcje skrócone dla klasy 1A:\n1. 8:00-8:25\n2. 8:30-8:55\n3. 9:00-9:25")!!.times)
+        assertNull(ShortenedLessons.detect("Lekcje skrócone dla klas pierwszych od 2 godziny lekcyjnej.")!!.times)
+    }
 }

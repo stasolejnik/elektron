@@ -35,8 +35,9 @@ object ShortenedLessons {
     private val NEGATION = Regex("(nie\\s+(b[eę]d[aą]|b[eę]dzie|zostan[aą]|s[aą]|ma)\\s+(\\p{L}+\\s+){0,2}skr[oó]c|bez\\s+skr[oó]c|odwo[lł]an\\p{L}*\\s+skr[oó]con)")
     private val MINUTES = Regex("(\\d{2})\\s*(-\\s*)?(min\\b|minut)")
     // Część klas: "dla klas", "klasy 1", "1A", "I B" w tym samym zdaniu.
-    private val PARTIAL = Regex("klas|\\b[1-5]\\s?\\p{Lu}\\b|\\b(I{1,3}|IV|V)\\s?\\p{Lu}\\b|grup|rocznik")
+    private val PARTIAL = Regex("(?i:klas|grup|rocznik)|\\b[1-5]\\s?(?!h\\b)\\p{L}\\b|\\b(I{1,3}|IV|V)\\s?\\p{Lu}\\b")
     // Kropka po liczbie to numer lekcji ("od 9. lekcji"), ale nie godzina ("od 9.40", "do 10.35").
+    private val NOT_SUSPENDED = Regex("nie\\s+(?:(?:s[aą]|b[eę]d[aą]|zostan[aą])\\s+)?(?:odwo[lł]an|zawieszon|zwolnien)")
     private val SUSPENDED = Regex("(zawieszon\\p{L}*|odwo[lł]an\\p{L}*|nie\\s+odb[eę]d[aą]\\s+si[eę]|zwolnien\\p{L}*)\\s+(\\p{L}+\\s+){0,2}od\\s+(\\d{1,2})\\s*(h|\\.(?!\\d)|-?ej|\\s*godz\\p{L}*\\s+lekcyjn|\\s*lekcji)")
     private val UNTIL = Regex("zaj[eę]cia\\s+(odb[eę]d[aą]\\s+si[eę]\\s+|trwaj[aą]\\s+|b[eę]d[aą]\\s+)?do\\s+(\\d{1,2})\\s*(h|\\.(?!\\d)|\\s*godz\\p{L}*\\s+lekcyjn|\\s*lekcji)")
     // "Dla wszystkich klas", "cała szkoła" - wszyscy, a nie część klas.
@@ -80,23 +81,23 @@ object ShortenedLessons {
         if (sentences.any { NEGATION.containsMatchIn(it.lowercase()) }) return null
         val shortSentences = sentences.filter { SHORT.containsMatchIn(it.lowercase()) }
         val shortened = shortSentences.isNotEmpty()
-        val partial = shortSentences.any { mentionsPart(it.replace(Regex("(?i)skr[oó]con\\p{L}*"), "")) &&
-            !it.lowercase().contains("lekcyjn") }
+        val partial = shortSentences.any { mentionsPart(it.replace(Regex("(?i)skr[oó]con\\p{L}*"), "")) }
 
         val suspended = sentences.firstNotNullOfOrNull { s ->
             val l = s.lowercase()
+            if (NOT_SUSPENDED.containsMatchIn(l)) return@firstNotNullOfOrNull null
             if (mentionsPart(s.replace(Regex("(?i)(\\d{1,2})\\s*h\\b"), ""))) return@firstNotNullOfOrNull null
             SUSPENDED.find(l)?.groupValues?.get(3)?.toIntOrNull()
                 ?: UNTIL.find(l)?.groupValues?.get(2)?.toIntOrNull()?.plus(1)
-        }?.takeIf { it in 1..12 }
+        }?.takeIf { it in 0..12 }
 
         if (!shortened) return suspended?.let { Day(null, it, shortened = false) }
 
         val listed = listedTimes(raw)
         val minutes = shortSentences.flatMap { s -> MINUTES.findAll(s.lowercase()).mapNotNull { it.groupValues[1].toIntOrNull() } }.toSet()
         val times = when {
-            listed != null -> listed
             partial -> null
+            listed != null -> listed
             minutes.isEmpty() || minutes == setOf(30) -> SCHOOL_TIMES
             else -> null
         }
