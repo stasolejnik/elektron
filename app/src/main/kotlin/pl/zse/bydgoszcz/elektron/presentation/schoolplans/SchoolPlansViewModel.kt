@@ -131,8 +131,17 @@ class SchoolPlansViewModel @Inject constructor(
         // domyślnie trwająca albo najbliższa. Także wtedy, gdy poprzednie sprawdzenie planów jeszcze trwa w tle.
         val today = nextSchoolDays(AppClock.today())
         val newDay = _free.value.days.firstOrNull() != today.first()
-        if (newDay) _free.value = _free.value.copy(days = today, date = today.first(), number = null, result = null)
-        if (freeJob?.isActive == true) return
+        if (newDay) _free.value = _free.value.copy(days = today, date = today.first(), number = null, result = null, dayOff = null)
+        if (freeJob?.isActive == true) {
+            // Wynik mógł już trafić na ekran, choć zadanie jeszcze się kończy.
+            // Bez przeliczenia dla nowego dnia zostawał wtedy pusty ekran.
+            if (newDay) batch?.let { loaded ->
+                viewModelScope.launch {
+                    if (batch === loaded && _free.value.number == null) show(loaded, _free.value.refreshing)
+                }
+            }
+            return
+        }
         // Powrót do zakładki: plany sal już wczytane (świeże) - bez ponownego ładowania i migającego postępu.
         val loaded = batch
         if (!force && loaded != null && loaded.schedules.isNotEmpty() &&
@@ -209,12 +218,12 @@ class SchoolPlansViewModel @Inject constructor(
 
     fun selectDay(date: LocalDate) {
         val state = _free.value
-        _free.value = state.copy(date = date, number = if (date == state.date) state.number else defaultNumber(date, state.bells))
+        _free.value = state.copy(date = date, result = null, dayOff = null, number = if (date == state.date) state.number else defaultNumber(date, state.bells))
         viewModelScope.launch { recompute() }
     }
 
     fun selectNumber(number: Int) {
-        _free.value = _free.value.copy(number = number)
+        _free.value = _free.value.copy(number = number, result = null)
         viewModelScope.launch { recompute() }
     }
 
@@ -230,7 +239,9 @@ class SchoolPlansViewModel @Inject constructor(
         val later = daySubs.filter { it.lessonNumber > number }.groupBy({ it.lessonNumber }, { it.roomOrInfo })
         val last = state.bells.keys.maxOrNull() ?: number
         val result = FreeRooms.compute(roomList, loaded.schedules.mapValues { it.value.schedule }, date.dayOfWeek.value, number, last, subs, later)
-        if (_free.value.date == date && _free.value.number == number) _free.value = _free.value.copy(result = result, dayOff = dayOff)
+        if (batch === loaded && _free.value.date == date && _free.value.number == number) {
+            _free.value = _free.value.copy(result = result, dayOff = dayOff)
+        }
     }
 
     companion object {

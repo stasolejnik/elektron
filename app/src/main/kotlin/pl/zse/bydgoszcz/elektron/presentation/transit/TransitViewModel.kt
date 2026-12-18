@@ -183,10 +183,10 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
             }
         }
     }
-    private fun cancelJourneyRequest() {
+    private fun cancelJourneyRequest(loadingNext: Boolean = false) {
         journeyJob?.cancel(); journeyJob = null; journeyKey = null
         // W trakcie odczytu zapisu (pierwsze otwarcie) nadal "ładowanie" - bez mignięcia pustej karty.
-        journeyLoading.value = restoringCache; moreLoading.value = false
+        journeyLoading.value = restoringCache || loadingNext; moreLoading.value = false
     }
     private fun cancelWalkingRequest() { walkingJob?.cancel(); walkingJob = null; walkingKey = null }
     private val journeyConsumers = mutableSetOf<Any>()
@@ -209,11 +209,15 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
             // Bez "Brak nadchodzących połączeń" na karcie w trakcie odczytu.
             journeyLoading.value = true
             viewModelScope.launch {
-                try { restoreCachedJourneys() } finally {
+                try {
+                    restoreCachedJourneys()
+                    // Odczyt zapisu i ewentualne pobranie to jedno ładowanie.
+                    restoringCache = false
+                    refreshJourneys(restoreMinimumCount)
+                } finally {
                     restoringCache = false
                     if (journeyJob?.isActive != true) journeyLoading.value = false
                 }
-                refreshJourneys(restoreMinimumCount)
             }
             return
         }
@@ -346,7 +350,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
             return
         }
         if (walkingKey != key) cancelWalkingRequest()
-        cancelJourneyRequest()
+        cancelJourneyRequest(loadingNext = !more)
         journeyKey = key
         journeyMinimumCount = requestedCount
         journeyLoading.value = !more; moreLoading.value = more; journeyError.value = null
