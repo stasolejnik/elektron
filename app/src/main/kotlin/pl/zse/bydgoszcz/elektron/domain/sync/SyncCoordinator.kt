@@ -466,7 +466,7 @@ class SyncCoordinator @Inject constructor(
                     // poprawka zastępuje poprzednie powiadomienie tej lekcji (ten sam znacznik).
                     val fresh = currentSubs.filter { it.id !in seenSubs } +
                         SubstitutionNotice.changedNotes(currentSubs, seenSubs, seenFingerprints)
-                    if (classId != null) substitutionNotifier.notifyFresh(fresh)
+                    if (classId != null) substitutionNotifier.notifyFresh(fresh, currentSubs)
                     if (noticesBefore != null && classId != null && settings.notifyNotices.first()) runCatchingCancellable {
                         val today = LocalDate.now()
                         val after = substitutionsRepo.observeNotices(today).first()

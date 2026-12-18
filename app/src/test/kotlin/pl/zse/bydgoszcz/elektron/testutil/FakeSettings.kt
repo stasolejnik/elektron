@@ -19,6 +19,7 @@ class FakeSettings(
     reminders: ReminderSettings = ReminderSettings()
 ) : SettingsRepository {
     val classIdFlow = MutableStateFlow(classId)
+    override val notifyUnassigned = MutableStateFlow(false)
     val notifySubs = MutableStateFlow(true)
     val notifyAnns = MutableStateFlow(false)
     val reminderFlow = MutableStateFlow(reminders)
