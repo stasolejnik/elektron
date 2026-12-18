@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.widget
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.data.repository.TransitJourneyRepository
 import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
 import pl.zse.bydgoszcz.elektron.domain.model.Lesson
@@ -73,7 +74,7 @@ internal object TransitWidgetData {
     const val AUTO_TO_HOUR = 21
 
     fun build(prefs: TransitPreferences, lessons: List<Lesson>, result: TransitJourneyRepository.Result?, now: LocalDateTime,
-        zone: ZoneId = ZoneId.systemDefault(), status: Status = Status(), auto: Boolean = autoRefresh(lessons, now)): State {
+        zone: ZoneId = AppClock.schoolZone, status: Status = Status(), auto: Boolean = autoRefresh(lessons, now)): State {
         val target = if (prefs.visible) "transit" else "dashboard"
         val destination = prefs.destination
         if (!prefs.canLoadJourneys || destination == null)

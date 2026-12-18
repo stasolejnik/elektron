@@ -69,7 +69,6 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionChanges
 import androidx.compose.runtime.LaunchedEffect
 import java.time.LocalDateTime
-import java.time.ZoneId
 import androidx.compose.runtime.remember
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -152,7 +151,7 @@ fun SubstitutionsScreen(
                 lastSuccess?.let { at -> item(key = "freshness") {
                     // Jak "Sprawdzono 12:50" w Przejazdach (dawniej "Zastępstwa sprawdzono: 3.11, 12:49" w zakładce Zastępstwa).
                     Text("Sprawdzono " + DateTexts.past(
-                        LocalDateTime.ofInstant(at, ZoneId.systemDefault()), AppClock.today()),
+                        LocalDateTime.ofInstant(at, AppClock.schoolZone), AppClock.today()),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } }
                 if (groups.isEmpty() && isLoading && !isRefreshing) {

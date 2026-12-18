@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.domain.model
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -37,7 +38,7 @@ object CalendarExport {
         val description: String
     )
 
-    val SCHOOL_ZONE: ZoneId = ZoneId.of("Europe/Warsaw")
+    val SCHOOL_ZONE: ZoneId = AppClock.schoolZone
 
     /** Pierwszy dzień eksportu: dziś, a w weekend - najbliższy poniedziałek. */
     fun startDate(today: LocalDate): LocalDate = when (today.dayOfWeek) {

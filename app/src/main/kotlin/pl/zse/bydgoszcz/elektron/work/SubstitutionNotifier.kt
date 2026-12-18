@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import kotlinx.coroutines.flow.first
 import pl.zse.bydgoszcz.elektron.domain.model.LessonGroups
 import pl.zse.bydgoszcz.elektron.domain.model.PossibleSubstitutions
@@ -53,7 +54,7 @@ class SubstitutionNotifier @Inject constructor(
             l.groups.any { PossibleSubstitutions.matches(sub, it) } } }.mapTo(HashSet()) { it.id }
         val classless = SubstitutionRelevance.unassignedShown(subs, emptyList(), possible)
         val ends = SubstitutionRelevance.lessonEnds(lessons)
-        val now = LocalDateTime.now()
+        val now = LocalDateTime.now(AppClock.schoolZone)
         return classless.filter { it.date >= now.toLocalDate() }.filterNot { SubstitutionRelevance.isOver(it, now, ends) }
     }
 
@@ -71,7 +72,7 @@ class SubstitutionNotifier @Inject constructor(
         }.getOrDefault(emptyList())
         // Bez powiadomień o zastępstwach, których lekcja już minęła (np. poranne odczytane po południu).
         val ends = SubstitutionRelevance.lessonEnds(lessons)
-        val now = LocalDateTime.now()
+        val now = LocalDateTime.now(AppClock.schoolZone)
         val visibleLessons = LessonGroups.filter(lessons, groups)
         return forClass
             .filter { LessonGroups.substitutionRelevant(it, lessons, groups) }

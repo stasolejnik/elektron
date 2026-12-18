@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
@@ -34,7 +35,7 @@ internal object TransitPlatformSelection {
      * Stanowisko z kursem, którego wszystkie linie do celu są już na bliższym pytanym stanowisku, idzie do [Selection.rest]:
      * ten sam pojazd przejeżdża przez bliższy przystanek (np. 33N z trzech kolejnych przystanków).
      */
-    fun select(candidates: List<Pair<String, Double>>, entry: TransitPlatformMemory.Entry?, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Selection {
+    fun select(candidates: List<Pair<String, Double>>, entry: TransitPlatformMemory.Entry?, nowMs: Long, zone: ZoneId = AppClock.schoolZone): Selection {
         val sorted = candidates.sortedBy { it.second }
         val useful = entry?.useful.orEmpty().filterValues { nowMs - it in 0 until USEFUL_DAYS * DAY_MS }.keys
         val ordered = sorted.sortedBy { if (it.first in useful) 0 else 1 }.map { it.first }
@@ -53,7 +54,7 @@ internal object TransitPlatformSelection {
         return Selection(first, rest)
     }
 
-    fun needsFullCheck(entry: TransitPlatformMemory.Entry?, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+    fun needsFullCheck(entry: TransitPlatformMemory.Entry?, nowMs: Long, zone: ZoneId = AppClock.schoolZone): Boolean {
         val checks = entry?.fullChecks.orEmpty()
         val minute = minuteOfDay(nowMs, zone)
         return checks.none { at ->

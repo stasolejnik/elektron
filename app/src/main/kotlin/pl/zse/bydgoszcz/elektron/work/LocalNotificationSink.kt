@@ -100,7 +100,7 @@ class LocalNotificationSink @Inject constructor(
         // Treść jak w aplikacji (SubstitutionNotice). Nazwa przedmiotu po personalizacji.
         val styles = runCatchingCancellable { settings.subjectStyles.first() }.getOrDefault(emptyMap())
         val subject = SubjectStyles.displayName(originalSubject, styles)
-        val content = SubstitutionNotice.content(sub, subject, LocalDate.now())
+        val content = SubstitutionNotice.content(sub, subject, LocalDate.now(AppClock.schoolZone))
         // Jeden wpis w panelu na lekcję: poprawione zastępstwo (nowe ID) zastępuje poprzednią wersję.
         val tag = SubstitutionNotice.tag(sub)
         val pi = PendingIntent.getActivity(

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -23,7 +24,6 @@ import pl.zse.bydgoszcz.elektron.domain.model.ReminderMode
 import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import java.time.LocalDateTime
-import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -56,7 +56,7 @@ class LessonReminderScheduler @Inject constructor(
         scope.launch { reschedule() }
     }
 
-    suspend fun reschedule(now: LocalDateTime = LocalDateTime.now()) = mutex.withLock {
+    suspend fun reschedule(now: LocalDateTime = LocalDateTime.now(AppClock.schoolZone)) = mutex.withLock {
         runCatchingCancellable { noteReminders?.reschedule(now) }.onFailure {
             Log.w(TAG, "Nie udało się przeliczyć przypomnień notatek", it)
         }
@@ -89,7 +89,7 @@ class LessonReminderScheduler @Inject constructor(
         }
 
         val (what, body) = LessonReminders.describe(reminder.lesson, settings.subjectStyles.first())
-        val zone = ZoneId.systemDefault()
+        val zone = AppClock.schoolZone
         val intent = baseIntent()
             .putExtra(EXTRA_CLASS, reminder.lesson.classId)
             .putExtra(EXTRA_NUMBER, reminder.lesson.number)

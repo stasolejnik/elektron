@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException
 import android.util.Log
@@ -123,8 +124,8 @@ class TimetableRepositoryImpl @Inject constructor(
                 // Zawsze od bieżącego tygodnia, także przy odświeżeniu przyszłego: dawniej zapis
                 // zaczynał się od oglądanego tygodnia, a koordynator i tak oznaczał plan jako świeży,
                 // więc dzisiejszy dzień (widżety, przypomnienia) zostawał ze starą salą na kilka godzin.
-                val monday = LocalDate.now().with(JavaDayOfWeek.MONDAY)
-                val anchorMonday = maxOf(anchorDate, LocalDate.now()).with(JavaDayOfWeek.MONDAY)
+                val monday = LocalDate.now(AppClock.schoolZone).with(JavaDayOfWeek.MONDAY)
+                val anchorMonday = maxOf(anchorDate, LocalDate.now(AppClock.schoolZone)).with(JavaDayOfWeek.MONDAY)
                 // Bieżące WEEKS_AHEAD tygodni + oglądany tydzień (bez tygodni pomiędzy - tydzień +40 nie
                 // zapisuje 41 tygodni lekcji).
                 val anchorOffset = ChronoUnit.WEEKS.between(monday, anchorMonday)
@@ -205,7 +206,7 @@ class TimetableRepositoryImpl @Inject constructor(
                     }
                 }
                 // Dawniej stare tygodnie zostawały w bazie na zawsze (tysiące wierszy po roku).
-                val cutoff = LocalDate.now().minusWeeks(KEEP_PAST_WEEKS)
+                val cutoff = LocalDate.now(AppClock.schoolZone).minusWeeks(KEEP_PAST_WEEKS)
                 lessonDao.deleteOlderThan(cutoff.toEpochDay())
             }
         }
