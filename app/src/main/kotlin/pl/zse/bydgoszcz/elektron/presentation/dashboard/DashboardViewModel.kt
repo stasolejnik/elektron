@@ -223,7 +223,7 @@ class DashboardViewModel @Inject constructor(
 
         // Koniec lekcji wg dzwonków (z całego planu klasy, przed filtrem grup) - zastępstwo
         // znika ze strony głównej po swojej lekcji, także za lekcję innej grupy.
-        val lessonEnds = SubstitutionRelevance.lessonEnds(c.lessons)
+        val lessonEnds = SubstitutionRelevance.lessonEnds(c.lessons, today)
         val nowDt = LocalDateTime.of(today, now)
 
         // Bug #2, druga część: gdy klasa nie jest jeszcze znana, pokazujemy PUSTĄ listę,

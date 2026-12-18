@@ -29,8 +29,11 @@ object SubstitutionRelevance {
      * więc liczą się też lekcje innych grup i innych dni (zastępstwo za lekcję, której
      * użytkownik nie ma po filtrze grup, też ma koniec).
      */
-    fun lessonEnds(lessons: List<Lesson>): Map<Int, LocalTime> =
-        lessons.groupBy { it.number }.mapValues { (_, l) -> l.maxOf { it.timeTo } }
+    fun lessonEnds(lessons: List<Lesson>, today: java.time.LocalDate): Map<Int, LocalTime> =
+        lessons.groupBy { it.number }.mapValues { (_, sameNumber) ->
+            // Inne dni są tylko rezerwą, gdy dziś tego numeru nie ma w planie.
+            sameNumber.filter { it.date == today }.maxOfOrNull { it.timeTo } ?: sameNumber.maxOf { it.timeTo }
+        }
 
     /**
      * Zastępstwo już minęło (jego lekcja się skończyła) - znika z zakładki Zastępstwa i ze

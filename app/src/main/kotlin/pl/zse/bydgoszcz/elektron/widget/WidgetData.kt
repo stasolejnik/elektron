@@ -311,7 +311,7 @@ object WidgetDataLoader {
         val today = nowDt.toLocalDate()
         val now = nowDt.toLocalTime()
         val lessons = ep.timetable().getLessonsOnce(classId, today, today.plusDays(14))
-        val ends = SubstitutionRelevance.lessonEnds(lessons)
+        val ends = SubstitutionRelevance.lessonEnds(lessons, today)
         val notesByKey = runCatchingCancellable { ep.lessonNotes().notes.first() }.getOrDefault(emptyList()).associateBy { it.key }
         val shownLessons = LessonGroups.filter(lessons, groups).associateBy { LessonNote.key(it) }
         val subs = ep.substitutions().getAllFrom(today)

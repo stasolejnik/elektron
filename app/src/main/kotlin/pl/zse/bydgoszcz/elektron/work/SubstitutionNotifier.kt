@@ -52,8 +52,8 @@ class SubstitutionNotifier @Inject constructor(
         val possible = subs.filter { sub -> lessons.any { l -> l.date == sub.date && l.number == sub.lessonNumber &&
             l.groups.any { PossibleSubstitutions.matches(sub, it) } } }.mapTo(HashSet()) { it.id }
         val classless = SubstitutionRelevance.unassignedShown(subs, emptyList(), possible)
-        val ends = SubstitutionRelevance.lessonEnds(lessons)
         val now = LocalDateTime.now()
+        val ends = SubstitutionRelevance.lessonEnds(lessons, now.toLocalDate())
         return classless.filter { it.date >= now.toLocalDate() }.filterNot { SubstitutionRelevance.isOver(it, now, ends) }
     }
 
@@ -70,8 +70,8 @@ class SubstitutionNotifier @Inject constructor(
             timetableRepo.getLessonsOnce(classId, forClass.minOf { it.date }, forClass.maxOf { it.date })
         }.getOrDefault(emptyList())
         // Bez powiadomień o zastępstwach, których lekcja już minęła (np. poranne odczytane po południu).
-        val ends = SubstitutionRelevance.lessonEnds(lessons)
         val now = LocalDateTime.now()
+        val ends = SubstitutionRelevance.lessonEnds(lessons, now.toLocalDate())
         val visibleLessons = LessonGroups.filter(lessons, groups)
         return forClass
             .filter { LessonGroups.substitutionRelevant(it, lessons, groups) }
