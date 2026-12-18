@@ -321,4 +321,23 @@ class SubstitutionsRepositoryImplTest {
         assertTrue(attempted.get())
         assertEquals(listOf("2D" to 2), repo.getAllFrom(d).map { it.classShortName to it.groupNumber })
     }
+
+    @Test fun withdrawalsOnlyFromFullyReplacedDaysAndOnlyOnce() = runTest {
+        val d = today.plusDays(1)
+        source.items = listOf(dto(today, 1), dto(d, 1), dto(d.plusDays(1), 1))
+        repo.syncAll().getOrThrow()
+        val page = object : SubstitutionsSource {
+            override suspend fun fetchSubstitutions() = emptyList<SubstitutionDto>()
+            override suspend fun fetchPage() = SubstitutionsPage(setOf(today.format(fmt), d.format(fmt)),
+                emptyList(), incompleteDates = setOf(today.format(fmt)))
+        }
+        val sync = SubstitutionsRepositoryImpl(page, db.substitutionDao(), db)
+        val previous = mutableListOf<LocalDate>()
+        repeat(2) {
+            val result = sync.syncWithPrevious { rows -> previous += rows.map { it.date } }
+            assertTrue(result.exceptionOrNull() is IncompleteSchoolDataException)
+        }
+        assertEquals(listOf(d), previous)
+        assertEquals(listOf(today, d.plusDays(1)), repo.getAllFrom(today).map { it.date })
+    }
 }

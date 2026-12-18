@@ -29,6 +29,8 @@ import java.time.LocalDate
 class SubstitutionNotifierTest {
 
     private class RecordingSink : NotificationSink {
+        val removed = mutableListOf<String>()
+        override suspend fun postWithdrawal(sub: Substitution) { removed += sub.id }
         val posted = mutableListOf<Pair<Substitution, String?>>()
         override suspend fun postSubstitution(sub: Substitution, originalSubject: String?) { posted += sub to originalSubject }
         override suspend fun postAnnouncement(ann: Announcement) {}
@@ -96,5 +98,14 @@ class SubstitutionNotifierTest {
         val copy = sub("b" + Substitution.FROM_NOTES_ID_SUFFIX)
         notifier.notifyFresh(listOf(original, copy))
         assertEquals(listOf(copy.id), sink.posted.map { it.first.id })
+    }
+
+    @Test fun withdrawalsRespectGroupsDateClassAndNotificationSwitch() = runBlocking {
+        settings.groupSelectionsFlow.value = mapOf("ang" to "1/2", "niem" to "-")
+        notifier.notifyWithdrawn(listOf(sub("own"), sub("other", cls = "2A"), sub("group", group = 2),
+            sub("past", date = LocalDate.now().minusDays(1))))
+        settings.notifySubs.value = false
+        notifier.notifyWithdrawn(listOf(sub("disabled")))
+        assertEquals(listOf("own"), sink.removed)
     }
 }

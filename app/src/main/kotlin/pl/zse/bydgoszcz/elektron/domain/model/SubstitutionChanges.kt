@@ -31,5 +31,22 @@ object SubstitutionChanges {
         }.toMap()
     }
 
+    /** [previous] obejmuje wyłącznie dni, które szkoła opublikowała w całości.
+     * Korekta sali, zastępcy lub podziału grup nie oznacza powrotu do zwykłego planu.
+     * Jeśli ten sam wpis stracił przypisanie do klasy, również nie ogłaszamy wycofania.
+     */
+    fun withdrawn(previous: List<Substitution>, current: List<Substitution>, seen: Set<String>): List<Substitution> {
+        if (previous.isEmpty()) return emptyList()
+        val byLesson = current.groupBy { it.date to it.lessonNumber }
+        return previous.filter { old ->
+            old.classShortName.isNotBlank() && old.id in seen && !old.id.startsWith("dev|") &&
+                byLesson[old.date to old.lessonNumber].orEmpty().none { sub ->
+                    (sub.classShortName.equals(old.classShortName, ignoreCase = true) &&
+                        (sub.groupNumber == null || old.groupNumber == null || sub.groupNumber == old.groupNumber)) ||
+                        (sub.classShortName.isBlank() && sub.originalTeacher == old.originalTeacher)
+                }
+        }.distinctBy(SubstitutionNotice::tag)
+    }
+
     private const val SEPARATOR = '\u0002'
 }

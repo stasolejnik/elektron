@@ -52,4 +52,15 @@ class SubstitutionChangesTest {
         val second = math.copy(id = "2B|3|Lis|s. 111", originalTeacher = "Lis")
         assertEquals(mapOf(second.id to Mark.NEW), SubstitutionChanges.marks(listOf(math, second), viewed(math)))
     }
+
+    @Test fun onlySeenAssignedEntriesWithoutReplacementAreWithdrawn() {
+        val old = listOf(math, pe)
+        val seen = old.map { it.id }.toSet()
+        val moved = math.copy(id = "new", roomOrInfo = "205")
+        assertEquals(listOf(pe), SubstitutionChanges.withdrawn(old, listOf(moved), seen))
+        assertTrue(SubstitutionChanges.withdrawn(old, emptyList(), emptySet()).isEmpty())
+        assertTrue(SubstitutionChanges.withdrawn(old, listOf(moved, pe.copy(classShortName = "")), seen).isEmpty())
+        assertTrue(SubstitutionChanges.withdrawn(old, listOf(moved, pe.copy(groupNumber = null)), seen).isEmpty())
+        assertEquals(listOf(pe), SubstitutionChanges.withdrawn(listOf(pe), listOf(pe.copy(groupNumber = 2)), seen))
+    }
 }

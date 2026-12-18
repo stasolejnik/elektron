@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.domain.sync
 
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionChanges
+import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.model.ClassListChange
 import pl.zse.bydgoszcz.elektron.domain.model.ClassMismatchException
@@ -108,6 +110,11 @@ class SyncCoordinator @Inject constructor(
     /** Data do reguły dni bez lekcji (testy podają stały dzień lekcyjny). */
     internal var localDate: () -> LocalDate = { LocalDate.now(AppClock.schoolZone) }
     val operationError = MutableStateFlow<String?>(null)
+    fun refreshLocalPlan() {
+        reminders.requestReschedule()
+        widgetUpdater.requestUpdate()
+    }
+
     fun consumeOperationError() { operationError.value = null }
 
     /** Praca: [request] (null - zmiana klasy), liczba czekających wołających. */
@@ -312,6 +319,7 @@ class SyncCoordinator @Inject constructor(
             onFailure { Log.w(TAG, "$key: synchronizacja nieudana", it); failed[key] = it }
         }
         // Informacje szkoły przed pobraniem strony zastępstw - powiadomienie o nowych i zmienionych.
+        var previous = emptyList<Substitution>()
         val noticesBefore = if (SyncOutcome.SUBSTITUTIONS in sources)
             runCatchingCancellable { substitutionsRepo.observeNotices(LocalDate.now(AppClock.schoolZone)).first() }.getOrNull()
             else null
@@ -356,7 +364,7 @@ class SyncCoordinator @Inject constructor(
                 if (SyncOutcome.SUBSTITUTIONS in sources) launch {
                     sidebarJob?.join()
                     timetableJob?.join()
-                    substitutionsRepo.syncAll().record(SyncOutcome.SUBSTITUTIONS)
+                    substitutionsRepo.syncWithPrevious { previous = it }.record(SyncOutcome.SUBSTITUTIONS)
                 }
                 if (SyncOutcome.ANNOUNCEMENTS in sources) launch { announcementsRepo.syncAll().record(SyncOutcome.ANNOUNCEMENTS) }
             }
@@ -416,7 +424,7 @@ class SyncCoordinator @Inject constructor(
             }
             if (SyncOutcome.freshDataLoaded(written)) notificationsRepo.setLastSyncAt(Instant.now())
             if (subsWritten || SyncOutcome.ANNOUNCEMENTS in outcome.succeeded) {
-                notifyNew(classId, notify, substitutionsLoaded = subsWritten, noticesBefore = noticesBefore.takeIf { subsWritten })
+                notifyNew(classId, notify, previous.takeIf { subsWritten }.orEmpty(), substitutionsLoaded = subsWritten, noticesBefore = noticesBefore.takeIf { subsWritten })
             }
             return outcome
         } finally {
@@ -449,7 +457,7 @@ class SyncCoordinator @Inject constructor(
      * po instalacji / resecie (isInitialSyncDone, gotowość zbioru "widzianych" v2) i pierwsza
      * po zmianie klasy ([allowed] = false) tylko zapisują stan.
      */
-    private suspend fun notifyNew(classId: String?, allowed: Boolean, substitutionsLoaded: Boolean,
+    private suspend fun notifyNew(classId: String?, allowed: Boolean, previous: List<Substitution>, substitutionsLoaded: Boolean,
         noticesBefore: Map<LocalDate, SchoolNotice>? = null) {
         // Blokada dzielona z pushami ogłoszeń FCM (ElektronFirebaseMessagingService) - bez duplikatów.
         notificationsRepo.withNotifyLock {
@@ -467,7 +475,11 @@ class SyncCoordinator @Inject constructor(
                     // poprawka zastępuje poprzednie powiadomienie tej lekcji (ten sam znacznik).
                     val fresh = currentSubs.filter { it.id !in seenSubs } +
                         SubstitutionNotice.changedNotes(currentSubs, seenSubs, seenFingerprints)
-                    if (classId != null) substitutionNotifier.notifyFresh(fresh, currentSubs)
+                    if (classId != null) {
+                        val removed = SubstitutionChanges.withdrawn(previous, currentSubs, seenSubs)
+                        substitutionNotifier.notifyWithdrawn(removed)
+                        substitutionNotifier.notifyFresh(fresh, currentSubs)
+                    }
                     if (noticesBefore != null && classId != null && settings.notifyNotices.first()) runCatchingCancellable {
                         val today = LocalDate.now(AppClock.schoolZone)
                         val after = substitutionsRepo.observeNotices(today).first()

@@ -28,10 +28,13 @@ class SubstitutionNotifier @Inject constructor(
     private val sink: NotificationSink
 ) {
 
-    /**
-     * Po synchronizacji: powiadamia o [fresh] - zastępstwach jeszcze nie "widzianych".
-     * Wołający trzyma NotificationsRepository.withNotifyLock i sam aktualizuje zbiór widzianych.
-     */
+    /** Ten sam wybór klasy, grup i godzin co dla nowego zastępstwa. */
+    suspend fun notifyWithdrawn(removed: List<Substitution>) {
+        if (removed.isEmpty() || !settings.notificationsSubstitutions.first()) return
+        relevant(removed).forEach { (sub, _) -> sink.postWithdrawal(sub) }
+    }
+
+    /** Wołający trzyma NotificationsRepository.withNotifyLock i aktualizuje zbiór widzianych. */
     suspend fun notifyFresh(fresh: List<Substitution>, current: List<Substitution> = fresh) {
         if (fresh.isEmpty()) return
         if (settings.notificationsSubstitutions.first()) relevant(fresh).forEach { (sub, subject) -> sink.postSubstitution(sub, subject) }

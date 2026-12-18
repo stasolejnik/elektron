@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.flowOf
 
 interface SubstitutionsRepository {
     suspend fun syncAll(): Result<Unit>
+    /** Poprzednie wpisy tylko z dni zastąpionych pełną stroną. */
+    suspend fun syncWithPrevious(onPrevious: (List<Substitution>) -> Unit): Result<Unit> = syncAll()
 
     /** Usuwa zastępstwa symulowane w trybie dewelopera. Zwraca liczbę usuniętych. */
     suspend fun deleteSimulated(): Int = 0

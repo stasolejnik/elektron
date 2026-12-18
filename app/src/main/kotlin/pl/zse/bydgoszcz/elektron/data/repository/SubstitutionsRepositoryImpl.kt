@@ -46,7 +46,9 @@ class SubstitutionsRepositoryImpl @Inject constructor(
     private val settings: SettingsRepository? = null
 ) : SubstitutionsRepository {
 
-    override suspend fun syncAll(): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun syncAll(): Result<Unit> = syncWithPrevious {}
+
+    override suspend fun syncWithPrevious(onPrevious: (List<Substitution>) -> Unit): Result<Unit> = withContext(Dispatchers.IO) {
         runCatchingCancellable {
             val page = source.fetchPage()
             // Zajęcia łączone (wpis bez klasy) - klasa i grupa z zapisanego planu. Bez dopasowania zapisywane
@@ -87,6 +89,7 @@ class SubstitutionsRepositoryImpl @Inject constructor(
             if (incompleteDays.isNotEmpty()) {
                 Log.w(TAG, "Niekompletnie odczytane dni ${page.incompleteDates} - zostawiam dotychczasowe wpisy")
             }
+            val previous = mutableListOf<Substitution>()
             db.withTransaction {
                 // Zastępowane są tylko dni pokazane na stronie. Dzień późniejszy niż na stronie zostaje: szkoła
                 // sama wybiera dzień eksportu i powrót do wcześniejszej daty nie oznacza odwołania późniejszej
@@ -127,11 +130,13 @@ class SubstitutionsRepositoryImpl @Inject constructor(
                         dao.upsertAll(fresh.filter { oldById[it.id] != it &&
                             !(it.classShortName.isEmpty() && (it.lessonNumber to it.originalTeacher) in oldAssigned) })
                     } else if (old.toSet() != fresh.toSet()) {
+                        previous.addAll(old.map(SubstitutionMapper::toDomain))
                         dao.deleteForDay(day)
                         dao.upsertAll(fresh)
                     }
                 }
             }
+            onPrevious(previous)
             dao.deleteOlderThan(LocalDate.now(AppClock.schoolZone).minusDays(60).toEpochDay())
             db.schoolNoticeDao().deleteOlderThan(LocalDate.now(AppClock.schoolZone).minusDays(60).toEpochDay())
             if (page.incompleteDates.isNotEmpty()) throw IncompleteSchoolDataException()

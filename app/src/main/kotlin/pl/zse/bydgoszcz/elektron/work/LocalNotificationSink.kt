@@ -101,6 +101,20 @@ class LocalNotificationSink @Inject constructor(
         val styles = runCatchingCancellable { settings.subjectStyles.first() }.getOrDefault(emptyMap())
         val subject = SubjectStyles.displayName(originalSubject, styles)
         val content = SubstitutionNotice.content(sub, subject, LocalDate.now(AppClock.schoolZone))
+        postLessonChange(sub, content)
+    }
+
+    override suspend fun postWithdrawal(sub: Substitution) {
+        if (!canNotify()) return
+        val day = SubstitutionNotice.dayLabel(sub.date, LocalDate.now(AppClock.schoolZone))
+        val group = sub.groupNumber?.let { " (grupa $it)" }.orEmpty()
+        val text = "Wpis zniknął ze strony szkoły. Sprawdź aktualny plan lekcji."
+        postLessonChange(sub, SubstitutionNotice.Content(
+            "$day, ${sub.lessonNumber}. lekcja$group: wycofano zastępstwo", text, text
+        ))
+    }
+
+    private suspend fun postLessonChange(sub: Substitution, content: SubstitutionNotice.Content) {
         // Jeden wpis w panelu na lekcję: poprawione zastępstwo (nowe ID) zastępuje poprzednią wersję.
         val tag = SubstitutionNotice.tag(sub)
         val pi = PendingIntent.getActivity(

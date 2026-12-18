@@ -7,6 +7,7 @@ import java.time.LocalDate
 
 interface NotificationSink {
     suspend fun postSubstitution(sub: Substitution, originalSubject: String? = null)
+    suspend fun postWithdrawal(sub: Substitution) {}
     suspend fun postAnnouncement(ann: Announcement)
     /** Komunikat o planie klasy (np. "Wybierz klasę ponownie"); [deepLink] - ekran po dotknięciu. */
     suspend fun postGeneric(title: String, body: String, deepLink: String?)
