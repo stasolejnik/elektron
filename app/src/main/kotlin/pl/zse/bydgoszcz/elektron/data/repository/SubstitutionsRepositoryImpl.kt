@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.data.mapper.ClasslessSubstitutions
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import android.util.Log
@@ -131,8 +132,8 @@ class SubstitutionsRepositoryImpl @Inject constructor(
                     }
                 }
             }
-            dao.deleteOlderThan(LocalDate.now().minusDays(60).toEpochDay())
-            db.schoolNoticeDao().deleteOlderThan(LocalDate.now().minusDays(60).toEpochDay())
+            dao.deleteOlderThan(LocalDate.now(AppClock.schoolZone).minusDays(60).toEpochDay())
+            db.schoolNoticeDao().deleteOlderThan(LocalDate.now(AppClock.schoolZone).minusDays(60).toEpochDay())
             if (page.incompleteDates.isNotEmpty()) throw IncompleteSchoolDataException()
         }
     }

@@ -38,7 +38,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.zse.bydgoszcz.elektron.domain.model.*
 import pl.zse.bydgoszcz.elektron.presentation.common.*
 import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
 import pl.zse.bydgoszcz.elektron.domain.model.TransitCommute
@@ -55,7 +54,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.animation.core.animateFloatAsState
 
 private val transitTime = DateTimeFormatter.ofPattern("HH:mm")
-private val transitZone get() = ZoneId.systemDefault()
+private val transitZone get() = AppClock.schoolZone
 internal fun formatTransitTime(timeMs: Long, referenceMs: Long = AppClock.millis()): String {
     val time = Instant.ofEpochMilli(timeMs).atZone(transitZone)
     val today = Instant.ofEpochMilli(referenceMs).atZone(transitZone).toLocalDate()

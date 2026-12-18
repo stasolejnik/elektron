@@ -29,7 +29,6 @@ import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import java.time.LocalDateTime
-import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 import pl.zse.bydgoszcz.elektron.domain.util.LogOnChange
@@ -235,7 +234,7 @@ class LiveLessonScheduler @Inject constructor(
      * systemu, a przy symulacji (tryb dewelopera) czas aplikacji jest przesunięty o [AppClock.offsetMs].
      */
     private fun realMillis(at: LocalDateTime): Long =
-        at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() - AppClock.offsetMs.value
+        at.atZone(AppClock.schoolZone).toInstant().toEpochMilli() - AppClock.offsetMs.value
 
     private fun cancelAlarms() {
         val am = context.getSystemService(AlarmManager::class.java) ?: return

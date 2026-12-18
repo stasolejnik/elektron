@@ -37,7 +37,6 @@ import android.os.Bundle
 import android.os.SystemClock
 import androidx.compose.ui.unit.DpSize
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
@@ -193,7 +192,7 @@ class WidgetUpdater @Inject constructor(
     fun scheduleTick(at: LocalDateTime): Job = scope.launch(Dispatchers.IO) {
         tickMutex.lock()
         try {
-            val zone = ZoneId.systemDefault()
+            val zone = AppClock.schoolZone
             val delay = Duration.between(AppClock.now().atZone(zone), at.atZone(zone)).plusSeconds(1)
                 // Najmniej kilka sekund, nie minuta: odświeżenie na pełną minutę bywa za 20 s, a minimum 1 min
                 // przesuwało je o prawie minutę ("zostało X min" spóźnione względem powiadomienia na żywo).

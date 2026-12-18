@@ -33,7 +33,6 @@ import pl.zse.bydgoszcz.elektron.domain.model.TransitStops
 import pl.zse.bydgoszcz.elektron.domain.model.VehicleTrack
 import android.os.SystemClock
 import android.util.Log
-import java.time.ZoneId
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -60,7 +59,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
         /** Do szkoły: od kiedy szukać (epoch ms). */
         val searchFromMs: Long? = null) {
         val toSchool get() = direction == TransitDirection.TO_SCHOOL
-        val targetMs get() = target?.start?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+        val targetMs get() = target?.start?.atZone(AppClock.schoolZone)?.toInstant()?.toEpochMilli()
     }
     private var schoolLessons: List<Lesson> = emptyList()
     private var manualDirection: Pair<TransitDirection, TransitDirection>? = null
@@ -74,7 +73,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
         if (manual == null) manualDirection = null
         val direction = manual?.second ?: auto
         val target = TransitCommute.target(schoolLessons, now)
-        val from = TransitCommute.searchFrom(target?.start, now).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val from = TransitCommute.searchFrom(target?.start, now).atZone(AppClock.schoolZone).toInstant().toEpochMilli()
         // Pełne minuty - wartość nie zmienia się przy każdym przeliczeniu (stabilny klucz zapytania).
         return Commute(direction, auto, target, (from / 60_000L) * 60_000L)
     }

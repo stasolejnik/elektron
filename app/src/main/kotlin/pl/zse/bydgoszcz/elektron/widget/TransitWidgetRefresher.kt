@@ -23,7 +23,6 @@ import pl.zse.bydgoszcz.elektron.domain.model.TransitDirection
 import pl.zse.bydgoszcz.elektron.domain.model.TransitJourneys
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
-import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -90,7 +89,7 @@ class TransitWidgetRefresher @Inject constructor(
         val interval = if (TransitCommute.dashboardDirection(lessons, now) != null) MIN_INTERVAL_MS else IDLE_INTERVAL_MS
         val direction = TransitWidgetData.direction(lessons, now)
         val toSchool = direction == TransitDirection.TO_SCHOOL
-        val zone = ZoneId.systemDefault()
+        val zone = AppClock.schoolZone
         val target = TransitCommute.target(lessons, now)
         val fromMs = if (toSchool) TransitCommute.searchFrom(target?.start, now).atZone(zone).toInstant().toEpochMilli() / 60_000L * 60_000L else null
         val cached = journeys.loadLast(nowMs)

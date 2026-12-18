@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.domain.sync
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.model.ClassListChange
 import pl.zse.bydgoszcz.elektron.domain.model.ClassMismatchException
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
@@ -60,13 +61,13 @@ import java.time.LocalTime
  * Co pobrać: źródła (klucze z SyncOutcome) i od jakiej daty plan (tydzień oglądany w Planie).
  * Dwa żądania są "tą samą pracą" tylko przy równych źródłach i dacie.
  */
-data class SyncRequest(val sources: Set<String>, val anchorDate: LocalDate = LocalDate.now(), val background: Boolean = false,
+data class SyncRequest(val sources: Set<String>, val anchorDate: LocalDate = LocalDate.now(AppClock.schoolZone), val background: Boolean = false,
     /** Otwarcie aplikacji: jak w tle, ale zastępstwa zawsze (bez rzadszego sprawdzania nocą i w dni wolne). */
     val onOpen: Boolean = false) {
     companion object {
         val ALL_SOURCES = setOf(SyncOutcome.SIDEBAR, SyncOutcome.TIMETABLE, SyncOutcome.SUBSTITUTIONS, SyncOutcome.ANNOUNCEMENTS)
-        fun full(anchorDate: LocalDate = LocalDate.now(), background: Boolean = false) = SyncRequest(ALL_SOURCES, anchorDate, background)
-        fun of(vararg sources: String, anchorDate: LocalDate = LocalDate.now()) = SyncRequest(sources.toSet(), anchorDate)
+        fun full(anchorDate: LocalDate = LocalDate.now(AppClock.schoolZone), background: Boolean = false) = SyncRequest(ALL_SOURCES, anchorDate, background)
+        fun of(vararg sources: String, anchorDate: LocalDate = LocalDate.now(AppClock.schoolZone)) = SyncRequest(sources.toSet(), anchorDate)
     }
 }
 
@@ -103,9 +104,9 @@ class SyncCoordinator @Inject constructor(
     private val flights = mutableListOf<Flight>()
     private val running = MutableStateFlow(0)
     /** Zegar do reguły nocnej synchronizacji w tle (testy podają stałą godzinę). */
-    internal var localTime: () -> LocalTime = { LocalTime.now() }
+    internal var localTime: () -> LocalTime = { LocalTime.now(AppClock.schoolZone) }
     /** Data do reguły dni bez lekcji (testy podają stały dzień lekcyjny). */
-    internal var localDate: () -> LocalDate = { LocalDate.now() }
+    internal var localDate: () -> LocalDate = { LocalDate.now(AppClock.schoolZone) }
     val operationError = MutableStateFlow<String?>(null)
     fun consumeOperationError() { operationError.value = null }
 
@@ -312,7 +313,7 @@ class SyncCoordinator @Inject constructor(
         }
         // Informacje szkoły przed pobraniem strony zastępstw - powiadomienie o nowych i zmienionych.
         val noticesBefore = if (SyncOutcome.SUBSTITUTIONS in sources)
-            runCatchingCancellable { substitutionsRepo.observeNotices(LocalDate.now()).first() }.getOrNull()
+            runCatchingCancellable { substitutionsRepo.observeNotices(LocalDate.now(AppClock.schoolZone)).first() }.getOrNull()
             else null
         // Nazwa wybranej klasy przed pobraniem - do wykrycia nowego roku szkolnego (ClassListChange) także
         // wtedy, gdy plan idzie bez listy klas. Pusta baza (kopia zapasowa ją pomija): nazwa z ustawień.
@@ -433,7 +434,7 @@ class SyncCoordinator @Inject constructor(
 
     /** Wybór grupy, której nie ma już w nowym planie, wraca do "wszystkie grupy" (patrz [LessonGroups.staleSelections]). */
     private suspend fun dropStaleGroupChoices(classId: String) {
-        val monday = LocalDate.now().with(DayOfWeek.MONDAY)
+        val monday = LocalDate.now(AppClock.schoolZone).with(DayOfWeek.MONDAY)
         val lessons = timetableRepo.getLessonsOnce(classId, monday, monday.plusWeeks(5))
         if (lessons.isEmpty()) return
         for (subject in LessonGroups.staleSelections(lessons, settings.groupSelections(classId).first())) {
@@ -459,7 +460,7 @@ class SyncCoordinator @Inject constructor(
                 val seenSubs = notificationsRepo.getSeenSubstitutionIds()
                 val seenFingerprints = notificationsRepo.getSeenSubstitutionFingerprints()
                 val seenAnns = notificationsRepo.getSeenAnnouncementIds()
-                val currentSubs = substitutionsRepo.getAllFrom(LocalDate.now().minusDays(1))
+                val currentSubs = substitutionsRepo.getAllFrom(LocalDate.now(AppClock.schoolZone).minusDays(1))
                 val currentAnns = announcementsRepo.getAll()
                 if (initialDone) {
                     // Nowe zastępstwa i te, w których szkoła zmieniła same uwagi (np. "za ostatnią lekcję") -
@@ -468,7 +469,7 @@ class SyncCoordinator @Inject constructor(
                         SubstitutionNotice.changedNotes(currentSubs, seenSubs, seenFingerprints)
                     if (classId != null) substitutionNotifier.notifyFresh(fresh, currentSubs)
                     if (noticesBefore != null && classId != null && settings.notifyNotices.first()) runCatchingCancellable {
-                        val today = LocalDate.now()
+                        val today = LocalDate.now(AppClock.schoolZone)
                         val after = substitutionsRepo.observeNotices(today).first()
                         SchoolNotices.toNotify(noticesBefore, after, today)
                             .forEach { (day, notice) -> sink.postSchoolNotice(day, notice) }

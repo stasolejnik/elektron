@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -39,7 +40,7 @@ class NoteReminderScheduler @Inject constructor(
     @Volatile private var scheduled: String? = null
     private var cleared = false
     fun requestReschedule(force: Boolean = false) { scope.launch { reschedule(force = force) } }
-    suspend fun reschedule(now: LocalDateTime = LocalDateTime.now(), force: Boolean = false) = mutex.withLock { rescheduleLocked(now, force) }
+    suspend fun reschedule(now: LocalDateTime = LocalDateTime.now(AppClock.schoolZone), force: Boolean = false) = mutex.withLock { rescheduleLocked(now, force) }
     private suspend fun rescheduleLocked(now: LocalDateTime, force: Boolean = false) {
         runCatchingCancellable {
             val reminder = next(now)
@@ -48,15 +49,15 @@ class NoteReminderScheduler @Inject constructor(
                 if (!cleared) { cancelAlarm(); awaitOperation(wm.cancelUniqueWork(WORK_NAME)) }
                 scheduled = null; cleared = true
             } else {
-                val planned = reminder.plannedAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val planned = reminder.plannedAt.atZone(AppClock.schoolZone).toInstant().toEpochMilli()
                 val key = "${reminder.note.key}/${reminder.note.revision}/$planned"
                 if (!force && key == scheduled) return@runCatchingCancellable
-                val delay = Duration.between(now.atZone(ZoneId.systemDefault()).toInstant(),
-                    reminder.at.atZone(ZoneId.systemDefault()).toInstant()).toMillis().coerceAtLeast(0)
+                val delay = Duration.between(now.atZone(AppClock.schoolZone).toInstant(),
+                    reminder.at.atZone(AppClock.schoolZone).toInstant()).toMillis().coerceAtLeast(0)
                 // Alarm: WorkManager w trybie Doze potrafi przesunąć pracę o długi czas ("15 min przed
                 // lekcją" po dzwonku). Zlecenie WorkManagera zostaje jako zapas (np. gdy alarm przepadnie);
                 // drugie powiadomienie nie powstanie - deliver() zajmuje notatkę (claimReminder).
-                setAlarm(reminder.note.key, reminder.note.revision, reminder.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+                setAlarm(reminder.note.key, reminder.note.revision, reminder.at.atZone(AppClock.schoolZone).toInstant().toEpochMilli())
                 awaitOperation(wm.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE,
                     OneTimeWorkRequestBuilder<NoteReminderWorker>().setInitialDelay(delay, TimeUnit.MILLISECONDS)
                         .setInputData(workDataOf("key" to reminder.note.key, "revision" to reminder.note.revision)).build()))
@@ -108,7 +109,7 @@ class NoteReminderScheduler @Inject constructor(
         val (all, lessons) = eligibleLessons(now)
         return NoteReminders.next(all, lessons, now, notes.reminderTiming.first())
     }
-    suspend fun deliver(key: String, revision: Long, now: LocalDateTime = LocalDateTime.now()) = mutex.withLock {
+    suspend fun deliver(key: String, revision: Long, now: LocalDateTime = LocalDateTime.now(AppClock.schoolZone)) = mutex.withLock {
         try { deliverLocked(key, revision, now) } catch (e: Throwable) {
             // Ponowi WorkManager. Bez tego klucz zostawał "zaplanowany": po ostatniej próbie
             // kolejne przeliczenia (synchronizacja, edycja notatek) nie ustawiały już niczego.

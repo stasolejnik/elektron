@@ -45,7 +45,6 @@ import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
 import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
 import pl.zse.bydgoszcz.elektron.domain.util.LogOnChange
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Dispatchers
@@ -336,7 +335,7 @@ object WidgetDataLoader {
         if (subsLog.changed(summary)) Log.i("SubstitutionsWidget", "Stan: $summary")
         val lastSuccess = runCatchingCancellable {
             ep.syncCoordinator().observeSourceLastSuccess(SyncOutcome.SUBSTITUTIONS).first()
-        }.getOrNull()?.let { LocalDateTime.ofInstant(it, ZoneId.systemDefault()) }
+        }.getOrNull()?.let { LocalDateTime.ofInstant(it, AppClock.schoolZone) }
         val freshness = SubstitutionsFreshness.of(lastSuccess, nowDt)
         val refreshAt = listOfNotNull(nextSubstitutionChange(nowDt, subs.map { it.target }, ends), freshness.staleAt).min()
         return SubsWidgetState.Ready(ClassNames.clean(short), subs, refreshAt, checked = freshness.label)

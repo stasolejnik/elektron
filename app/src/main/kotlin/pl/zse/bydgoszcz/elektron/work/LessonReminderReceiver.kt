@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -16,7 +17,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import pl.zse.bydgoszcz.elektron.domain.model.LessonReminders
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneId
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -46,10 +46,10 @@ class LessonReminderReceiver : BroadcastReceiver() {
     }
 
     private suspend fun handle(ep: ReminderEntryPoint, intent: Intent) {
-        val now = LocalDateTime.now()
+        val now = LocalDateTime.now(AppClock.schoolZone)
         val startMs = intent.getLongExtra(LessonReminderScheduler.EXTRA_START, 0L)
         if (startMs > 0) {
-            val zone = ZoneId.systemDefault()
+            val zone = AppClock.schoolZone
             val start = LocalDateTime.ofInstant(Instant.ofEpochMilli(startMs), zone)
             val number = intent.getIntExtra(LessonReminderScheduler.EXTRA_NUMBER, -1)
             val delivery = ep.scheduler().delivery(

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -84,7 +85,7 @@ class ElektronFirebaseMessagingService : FirebaseMessagingService() {
         if (data["id"].isNullOrBlank() || (data["classShortName"].isNullOrBlank() && !unassigned)) return
         val date = runCatching { LocalDate.parse(data["date"]) }.getOrNull() ?: return
         if ((data["lessonNumber"]?.toIntOrNull() ?: return) !in 0..12) return
-        if (date < LocalDate.now().minusDays(1)) return
+        if (date < LocalDate.now(AppClock.schoolZone).minusDays(1)) return
         val selected = settings.selectedClassId.first() ?: return
         val short = timetableRepo.observeClasses().first().firstOrNull { it.id == selected }?.shortName ?: return
         if (unassigned) {
@@ -109,7 +110,7 @@ class ElektronFirebaseMessagingService : FirebaseMessagingService() {
      */
     private suspend fun handleNotice(data: Map<String, String>) {
         val date = runCatching { LocalDate.parse(data["date"]) }.getOrNull() ?: return
-        if (date < LocalDate.now()) return
+        if (date < LocalDate.now(AppClock.schoolZone)) return
         if (settings.selectedClassId.first() == null) return
         val outcome = withTimeoutOrNull(8_000) {
             coordinator.sync(SyncRequest.of(
