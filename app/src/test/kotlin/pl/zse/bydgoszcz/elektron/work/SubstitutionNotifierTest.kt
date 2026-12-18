@@ -87,4 +87,14 @@ class SubstitutionNotifierTest {
         notifier.notifyFresh(listOf(sub("old", date = LocalDate.now().minusDays(1))))
         assertTrue(sink.posted.isEmpty())
     }
+
+    @Test fun ownCopyFromNotesSuppressesMatchingClasslessNotification() = runBlocking {
+        settings.notifyUnassigned.value = true
+        db.teacherDao().upsertAll(listOf(
+            pl.zse.bydgoszcz.elektron.data.local.TeacherEntity("Ab", "Y.Nauczyciel", "n1.html")))
+        val original = sub("a", cls = "")
+        val copy = sub("b" + Substitution.FROM_NOTES_ID_SUFFIX)
+        notifier.notifyFresh(listOf(original, copy))
+        assertEquals(listOf(copy.id), sink.posted.map { it.first.id })
+    }
 }

@@ -31,11 +31,11 @@ class SubstitutionNotifier @Inject constructor(
      * Po synchronizacji: powiadamia o [fresh] - zastępstwach jeszcze nie "widzianych".
      * Wołający trzyma NotificationsRepository.withNotifyLock i sam aktualizuje zbiór widzianych.
      */
-    suspend fun notifyFresh(fresh: List<Substitution>) {
+    suspend fun notifyFresh(fresh: List<Substitution>, current: List<Substitution> = fresh) {
         if (fresh.isEmpty()) return
         if (settings.notificationsSubstitutions.first()) relevant(fresh).forEach { (sub, subject) -> sink.postSubstitution(sub, subject) }
         // Bez przypisanej klasy (zajęcia łączone) - osobne ustawienie, domyślnie wyłączone.
-        if (settings.notifyUnassigned.first()) unassigned(fresh).forEach { sink.postSubstitution(it, it.originalSubject) }
+        if (settings.notifyUnassigned.first()) unassigned(fresh, current).forEach { sink.postSubstitution(it, it.originalSubject) }
     }
 
     /**
@@ -43,15 +43,19 @@ class SubstitutionNotifier @Inject constructor(
      * wpisów, które szkoła przypisała w uwagach klasom (te dostają powiadomienie jako zastępstwo klasy), chyba że
      * nauczyciel uczy użytkownika na tej lekcji - jak w zakładce Zastępstwa.
      */
-    private suspend fun unassigned(subs: List<Substitution>): List<Substitution> {
+    private suspend fun unassigned(subs: List<Substitution>, current: List<Substitution>): List<Substitution> {
         if (subs.none { it.classShortName.isBlank() }) return emptyList()
         val classId = settings.selectedClassId.first()
         val lessons = if (classId == null) emptyList() else runCatchingCancellable {
             timetableRepo.getLessonsOnce(classId, subs.minOf { it.date }, subs.maxOf { it.date })
         }.getOrDefault(emptyList())
-        val possible = subs.filter { sub -> lessons.any { l -> l.date == sub.date && l.number == sub.lessonNumber &&
+        val short = classId?.let { id -> timetableRepo.observeClasses().first().firstOrNull { it.id == id }?.shortName }
+        val own = current.filter { short != null && SubstitutionRelevance.matchesClass(it, short) }
+        val visible = if (classId == null) lessons else LessonGroups.filter(lessons, settings.groupSelections(classId).first())
+        val possible = subs.filter { sub -> visible.any { l -> l.date == sub.date && l.number == sub.lessonNumber &&
             l.groups.any { PossibleSubstitutions.matches(sub, it) } } }.mapTo(HashSet()) { it.id }
-        val classless = SubstitutionRelevance.unassignedShown(subs, emptyList(), possible)
+        val freshIds = subs.mapTo(HashSet()) { it.id }
+        val classless = SubstitutionRelevance.unassignedShown(current, own, possible).filter { it.id in freshIds }
         val ends = SubstitutionRelevance.lessonEnds(lessons)
         val now = LocalDateTime.now()
         return classless.filter { it.date >= now.toLocalDate() }.filterNot { SubstitutionRelevance.isOver(it, now, ends) }
