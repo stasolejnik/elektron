@@ -15,6 +15,7 @@ import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionNotice
 import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
@@ -91,7 +92,7 @@ class ElektronFirebaseMessagingService : FirebaseMessagingService() {
             // albo zapisze w części "Bez przypisanej klasy". Bez żadnych powiadomień o zastępstwach - nic do roboty.
             if (!settings.notificationsSubstitutions.first() && !settings.notifyUnassigned.first()) return
         } else if (!data.getValue("classShortName").equals(short, ignoreCase = true)) return
-        if (data.getValue("id") in notificationsRepo.getSeenSubstitutionIds()) return
+        if (!SubstitutionNotice.shouldSync(data, notificationsRepo.getSeenSubstitutionIds())) return
         // FCM może dostarczyć stary wpis już usunięty ze strony. Payload jest sygnałem do
         // sprawdzenia, a nie źródłem prawdy; zapis, powiadomienia i alarmy wykonuje koordynator.
         val outcome = withTimeoutOrNull(8_000) {

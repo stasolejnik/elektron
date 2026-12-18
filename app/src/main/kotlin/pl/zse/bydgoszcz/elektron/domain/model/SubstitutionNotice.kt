@@ -75,5 +75,9 @@ object SubstitutionNotice {
         return current.filter { it.id in seenIds && it.id in withFingerprint && fingerprint(it) !in seenFingerprints }
     }
 
+    /** Zmiana uwag zachowuje ID. O powiadomieniu decyduje porównanie po pobraniu strony. */
+    fun shouldSync(data: Map<String, String>, seen: Set<String>): Boolean =
+        data["notesChanged"] == "1" || data.getValue("id") !in seen
+
     private const val FINGERPRINT_SEPARATOR = '\u0001'
 }

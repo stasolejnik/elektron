@@ -75,4 +75,11 @@ class SubstitutionNoticeTest {
         assertEquals(seen.id, changed.id)
         assertNotEquals(SubstitutionNotice.fingerprint(seen), SubstitutionNotice.fingerprint(changed))
     }
+
+    @Test fun changedNotesTriggerSyncEvenForSeenId() {
+        val push = mapOf("id" to "a")
+        assertTrue(SubstitutionNotice.shouldSync(push, emptySet()))
+        assertFalse(SubstitutionNotice.shouldSync(push, setOf("a")))
+        assertTrue(SubstitutionNotice.shouldSync(push + ("notesChanged" to "1"), setOf("a")))
+    }
 }
