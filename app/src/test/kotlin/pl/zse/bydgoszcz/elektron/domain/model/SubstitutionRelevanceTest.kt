@@ -52,7 +52,7 @@ class SubstitutionRelevanceTest {
     @Test
     fun substitutionDisappearsAfterItsLesson() {
         val lessons = listOf(lesson(1, "08:00", "08:45"), lesson(7, "13:40", "14:25"))
-        val ends = SubstitutionRelevance.lessonEnds(lessons)
+        val ends = SubstitutionRelevance.lessonEnds(lessons, day)
         val sub = Substitution("s", day, 7, "1D", 2, "Zajęcia Świetlicowe", null, null, "X")
         assertFalse(SubstitutionRelevance.isOver(sub, LocalDateTime.of(day, LocalTime.of(14, 0)), ends))
         assertTrue(SubstitutionRelevance.isOver(sub, LocalDateTime.of(day, LocalTime.of(14, 25)), ends))
@@ -60,5 +60,12 @@ class SubstitutionRelevanceTest {
         assertTrue(SubstitutionRelevance.isOver(sub, LocalDateTime.of(day.plusDays(1), LocalTime.of(7, 0)), ends))
         // Nieznany numer lekcji - do końca dnia.
         assertFalse(SubstitutionRelevance.isOver(sub.copy(lessonNumber = 9), LocalDateTime.of(day, LocalTime.of(20, 0)), ends))
+    }
+
+    @Test fun todaysBellWinsOverAnotherDaysLongerLesson() {
+        val today = lesson(1, "07:40", "08:10")
+        val tomorrow = lesson(1, "08:00", "08:45").copy(date = day.plusDays(1))
+        val ends = SubstitutionRelevance.lessonEnds(listOf(tomorrow, today), day)
+        assertEquals(today.timeTo, ends[1])
     }
 }

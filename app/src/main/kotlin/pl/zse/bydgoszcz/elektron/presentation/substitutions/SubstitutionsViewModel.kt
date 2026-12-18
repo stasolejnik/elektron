@@ -154,7 +154,7 @@ class SubstitutionsViewModel @Inject constructor(
         val today = now.toLocalDate()
         // Zastępstwo znika z zakładki po końcu SWOJEJ lekcji (dzwonki z planu klasy, także lekcje
         // innych grup) - w planie lekcji zostaje. Dawniej dopiero po wszystkich lekcjach dnia.
-        val ends = SubstitutionRelevance.lessonEnds(lessons)
+        val ends = SubstitutionRelevance.lessonEnds(lessons, today)
         val (relevant, otherGroups) = subs.filter { SubstitutionRelevance.matchesClass(it, short) }
             .filter { sub -> sub.date >= today }
             .map { LessonGroups.withSubject(it, lessons, groups) }   // "Za: przedmiot · nauczyciel"
