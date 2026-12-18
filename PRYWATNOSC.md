@@ -23,6 +23,7 @@ z jakimi serwerami się łączy i co im przekazuje.
 | **Historia przystanków:** pięć ostatnich Twoich przystanków i pięć ostatnich przystanków przy szkole | szybszy wybór | tak, razem z ustawieniami |
 | **Notatki do lekcji** i ustawienia ich przypomnień | Twoje notatki | tak |
 | **Ulubione ogłoszenia** z pobraną treścią | czytanie offline | tak |
+| **Wycofane zastępstwa:** identyfikator wpisu, data, numer lekcji, klasa, grupa i nieobecny nauczyciel | sprawdzenie powiadomień po przerwaniu synchronizacji, do czasu obsługi powiadomień | nie |
 | **Kopia danych ze strony szkoły:** plan, zastępstwa, informacje szkoły, ogłoszenia, plany nauczycieli i sal | działanie bez internetu | nie |
 | **Ostatni wynik Przejazdów:** linie, godziny i przystanki | wynik widoczny od razu po otwarciu | nie |
 | **Raport ostatniej awarii** i informacje o odświeżaniu widżetów | diagnostyka, opisana [niżej](#raporty-błędów) | nie |

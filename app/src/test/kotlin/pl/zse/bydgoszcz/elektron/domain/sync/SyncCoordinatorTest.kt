@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.domain.sync
 
+import pl.zse.bydgoszcz.elektron.data.repository.SubstitutionsRepositoryImpl
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.setMain
@@ -163,6 +164,8 @@ class SyncCoordinatorTest {
     }
 
     private class RecordingSink : NotificationSink {
+        val withdrawals: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        override suspend fun postWithdrawal(sub: Substitution) { withdrawals += sub.id }
         val substitutions: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val generic: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val notices: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -885,5 +888,28 @@ class SyncCoordinatorTest {
             owner.clear()
             Dispatchers.resetMain()
         }
+    }
+
+    private suspend fun interruptAfterWithdrawal() {
+        subs.items = listOf(sub("1D", "A"))
+        coordinator.sync(SyncRequest.full())
+        subs.items = listOf(sub("1E", "B"))
+        // Zapis do Room bez kroku powiadomień. Nowy koordynator ma tylko stan z bazy.
+        SubstitutionsRepositoryImpl(subs, db.substitutionDao(), db).syncAll().getOrThrow()
+    }
+
+    @Test fun withdrawalSurvivesRestartAndIsSentOnce() = runBlocking<Unit> {
+        interruptAfterWithdrawal()
+        val restarted = newCoordinator().coordinator
+        repeat(2) { restarted.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS)) }
+        assertEquals(1, sink.withdrawals.size)
+    }
+
+    @Test fun restoredLessonCancelsPendingWithdrawal() = runBlocking<Unit> {
+        interruptAfterWithdrawal()
+        subs.items = listOf(sub("1D", "A").copy(roomOrInfo = "201"))
+        newCoordinator().coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS))
+        assertTrue(sink.withdrawals.isEmpty())
+        assertEquals(1, sink.substitutions.size)
     }
 }

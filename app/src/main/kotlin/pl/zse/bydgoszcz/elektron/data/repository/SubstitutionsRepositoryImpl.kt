@@ -1,5 +1,9 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import org.json.JSONArray
+import pl.zse.bydgoszcz.elektron.data.local.SyncStateEntity
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionChanges
+import java.time.Instant
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.data.mapper.ClasslessSubstitutions
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
@@ -46,9 +50,7 @@ class SubstitutionsRepositoryImpl @Inject constructor(
     private val settings: SettingsRepository? = null
 ) : SubstitutionsRepository {
 
-    override suspend fun syncAll(): Result<Unit> = syncWithPrevious {}
-
-    override suspend fun syncWithPrevious(onPrevious: (List<Substitution>) -> Unit): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun syncAll(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatchingCancellable {
             val page = source.fetchPage()
             // Zajęcia łączone (wpis bez klasy) - klasa i grupa z zapisanego planu. Bez dopasowania zapisywane
@@ -89,8 +91,8 @@ class SubstitutionsRepositoryImpl @Inject constructor(
             if (incompleteDays.isNotEmpty()) {
                 Log.w(TAG, "Niekompletnie odczytane dni ${page.incompleteDates} - zostawiam dotychczasowe wpisy")
             }
-            val previous = mutableListOf<Substitution>()
             db.withTransaction {
+                val removed = mutableListOf<Substitution>()
                 // Zastępowane są tylko dni pokazane na stronie. Dzień późniejszy niż na stronie zostaje: szkoła
                 // sama wybiera dzień eksportu i powrót do wcześniejszej daty nie oznacza odwołania późniejszej
                 // (dawniej był usuwany - uczeń tracił prawdziwe zastępstwa, także w kopii offline).
@@ -130,16 +132,48 @@ class SubstitutionsRepositoryImpl @Inject constructor(
                         dao.upsertAll(fresh.filter { oldById[it.id] != it &&
                             !(it.classShortName.isEmpty() && (it.lessonNumber to it.originalTeacher) in oldAssigned) })
                     } else if (old.toSet() != fresh.toSet()) {
-                        previous.addAll(old.map(SubstitutionMapper::toDomain))
+                        removed += SubstitutionChanges.withdrawn(
+                            old.map(SubstitutionMapper::toDomain), fresh.map(SubstitutionMapper::toDomain),
+                            old.mapTo(HashSet()) { it.id }
+                        )
                         dao.deleteForDay(day)
                         dao.upsertAll(fresh)
                     }
                 }
+                // Android może zakończyć proces tuż po zapisie planu. Zachowaj też niewysłane wycofania.
+                if (removed.isNotEmpty()) {
+                    val pending = (pendingWithdrawals() + removed).distinctBy { it.id }
+                    val rows = JSONArray()
+                    for (sub in pending) {
+                        rows.put(JSONArray().put(sub.id).put(sub.date.toEpochDay()).put(sub.lessonNumber)
+                            .put(sub.classShortName).put(sub.groupNumber ?: 0).put(sub.originalTeacher))
+                    }
+                    saveWithdrawals(rows.toString())
+                }
             }
-            onPrevious(previous)
             dao.deleteOlderThan(LocalDate.now(AppClock.schoolZone).minusDays(60).toEpochDay())
             db.schoolNoticeDao().deleteOlderThan(LocalDate.now(AppClock.schoolZone).minusDays(60).toEpochDay())
             if (page.incompleteDates.isNotEmpty()) throw IncompleteSchoolDataException()
+        }
+    }
+
+    private suspend fun saveWithdrawals(message: String?) {
+        db.syncStateDao().upsert(SyncStateEntity(WITHDRAWALS, Instant.now().epochSecond, "ok", message))
+    }
+
+    override suspend fun acknowledgeWithdrawals() = saveWithdrawals(null)
+
+    override suspend fun pendingWithdrawals(): List<Substitution> {
+        val raw = db.syncStateDao().get(WITHDRAWALS)?.message ?: return emptyList()
+        val rows = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+        return (0 until rows.length()).mapNotNull { i ->
+            runCatching {
+                val row = rows.getJSONArray(i)
+                Substitution(id = row.getString(0), date = LocalDate.ofEpochDay(row.getLong(1)),
+                    lessonNumber = row.getInt(2), classShortName = row.getString(3),
+                    groupNumber = row.getInt(4).takeIf { it != 0 }, originalTeacher = row.getString(5),
+                    roomOrInfo = "", substituteTeacher = null, notes = null)
+            }.getOrNull()
         }
     }
 
@@ -308,6 +342,7 @@ class SubstitutionsRepositoryImpl @Inject constructor(
     }
 
     companion object {
+        private const val WITHDRAWALS = "pending_withdrawals_v1"
         private const val TAG = "SubstitutionsRepositoryImpl"
         private val PL_DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     }

@@ -186,8 +186,10 @@ o zastępstwach albo o zastępstwach bez przypisanej klasy.
 
 Zmiana uwag zachowuje ID. Watcher wysyła wtedy `notesChanged=1`, a odbiornik sprawdza stronę
 także dla znanego ID. Po zniknięciu wpisu watcher wysyła jeden sygnał `notice` na dzień.
-`SubstitutionsRepositoryImpl.syncWithPrevious` przekazuje po transakcji poprzednie wpisy z kompletnie
-zastąpionych dni. `SubstitutionChanges.withdrawn` odrzuca poprawki i wpisy nieznane telefonowi.
+`SubstitutionsRepositoryImpl.syncAll` zapisuje wycofania z kompletnie odczytanych dni w `sync_state`
+w tej samej transakcji co zastępstwa. Po przerwaniu synchronizacji `SyncCoordinator` odczytuje je
+przy kolejnej obsłudze powiadomień. `SubstitutionChanges.withdrawn` pomija przywrócone lekcje,
+poprawki i wpisy nieznane telefonowi. Po zapisaniu widzianych wpisów koordynator czyści listę wycofań.
 `SubstitutionNotifier` stosuje filtry klasy, grup i dzwonków. Znacznik powiadomienia zostaje ten sam.
 
 | Element | Gdzie | Rola |

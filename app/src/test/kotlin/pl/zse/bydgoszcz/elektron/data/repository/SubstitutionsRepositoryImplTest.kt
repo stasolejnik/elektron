@@ -334,7 +334,9 @@ class SubstitutionsRepositoryImplTest {
         val sync = SubstitutionsRepositoryImpl(page, db.substitutionDao(), db)
         val previous = mutableListOf<LocalDate>()
         repeat(2) {
-            val result = sync.syncWithPrevious { rows -> previous += rows.map { it.date } }
+            val result = sync.syncAll()
+            previous += sync.pendingWithdrawals().map { it.date }
+            sync.acknowledgeWithdrawals()
             assertTrue(result.exceptionOrNull() is IncompleteSchoolDataException)
         }
         assertEquals(listOf(d), previous)

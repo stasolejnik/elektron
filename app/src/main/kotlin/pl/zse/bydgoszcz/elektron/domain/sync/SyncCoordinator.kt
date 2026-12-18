@@ -1,7 +1,6 @@
 package pl.zse.bydgoszcz.elektron.domain.sync
 
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionChanges
-import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.model.ClassListChange
 import pl.zse.bydgoszcz.elektron.domain.model.ClassMismatchException
@@ -319,7 +318,6 @@ class SyncCoordinator @Inject constructor(
             onFailure { Log.w(TAG, "$key: synchronizacja nieudana", it); failed[key] = it }
         }
         // Informacje szkoły przed pobraniem strony zastępstw - powiadomienie o nowych i zmienionych.
-        var previous = emptyList<Substitution>()
         val noticesBefore = if (SyncOutcome.SUBSTITUTIONS in sources)
             runCatchingCancellable { substitutionsRepo.observeNotices(LocalDate.now(AppClock.schoolZone)).first() }.getOrNull()
             else null
@@ -364,7 +362,7 @@ class SyncCoordinator @Inject constructor(
                 if (SyncOutcome.SUBSTITUTIONS in sources) launch {
                     sidebarJob?.join()
                     timetableJob?.join()
-                    substitutionsRepo.syncWithPrevious { previous = it }.record(SyncOutcome.SUBSTITUTIONS)
+                    substitutionsRepo.syncAll().record(SyncOutcome.SUBSTITUTIONS)
                 }
                 if (SyncOutcome.ANNOUNCEMENTS in sources) launch { announcementsRepo.syncAll().record(SyncOutcome.ANNOUNCEMENTS) }
             }
@@ -424,7 +422,7 @@ class SyncCoordinator @Inject constructor(
             }
             if (SyncOutcome.freshDataLoaded(written)) notificationsRepo.setLastSyncAt(Instant.now())
             if (subsWritten || SyncOutcome.ANNOUNCEMENTS in outcome.succeeded) {
-                notifyNew(classId, notify, previous.takeIf { subsWritten }.orEmpty(), substitutionsLoaded = subsWritten, noticesBefore = noticesBefore.takeIf { subsWritten })
+                notifyNew(classId, notify, substitutionsLoaded = subsWritten, noticesBefore = noticesBefore.takeIf { subsWritten })
             }
             return outcome
         } finally {
@@ -457,7 +455,7 @@ class SyncCoordinator @Inject constructor(
      * po instalacji / resecie (isInitialSyncDone, gotowość zbioru "widzianych" v2) i pierwsza
      * po zmianie klasy ([allowed] = false) tylko zapisują stan.
      */
-    private suspend fun notifyNew(classId: String?, allowed: Boolean, previous: List<Substitution>, substitutionsLoaded: Boolean,
+    private suspend fun notifyNew(classId: String?, allowed: Boolean, substitutionsLoaded: Boolean,
         noticesBefore: Map<LocalDate, SchoolNotice>? = null) {
         // Blokada dzielona z pushami ogłoszeń FCM (ElektronFirebaseMessagingService) - bez duplikatów.
         notificationsRepo.withNotifyLock {
@@ -468,6 +466,7 @@ class SyncCoordinator @Inject constructor(
                 val seenSubs = notificationsRepo.getSeenSubstitutionIds()
                 val seenFingerprints = notificationsRepo.getSeenSubstitutionFingerprints()
                 val seenAnns = notificationsRepo.getSeenAnnouncementIds()
+                val previous = substitutionsRepo.pendingWithdrawals()
                 val currentSubs = substitutionsRepo.getAllFrom(LocalDate.now(AppClock.schoolZone).minusDays(1))
                 val currentAnns = announcementsRepo.getAll()
                 if (initialDone) {
@@ -494,6 +493,7 @@ class SyncCoordinator @Inject constructor(
                 notificationsRepo.setSeenSubstitutionIds(currentSubs.map { it.id }.toSet())
                 notificationsRepo.setSeenSubstitutionFingerprints(
                     currentSubs.map(SubstitutionNotice::fingerprint).toSet())
+                if (previous.isNotEmpty()) substitutionsRepo.acknowledgeWithdrawals()
                 notificationsRepo.setSeenAnnouncementIds(currentAnns.map { it.id }.toSet())
                 // Punkt odniesienia gotowy dopiero, gdy zastępstwa naprawdę się pobrały - inaczej
                 // następna udana synchronizacja powiadomiłaby o wszystkich zastępstwach naraz.
