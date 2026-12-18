@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import kotlinx.coroutines.flow.flowOf
+import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException
@@ -58,8 +60,10 @@ class TimetableRepositoryImpl @Inject constructor(
     private val lessonDao: LessonDao,
     private val lessonGroupDao: LessonGroupDao,
     private val substitutionDao: SubstitutionDao,
-    private val db: AppDatabase
+    private val db: AppDatabase,
+    settings: SettingsRepository? = null
 ) : TimetableRepository {
+    private val daysOff = settings?.daysOff ?: flowOf(emptySet<LocalDate>())
 
     @Volatile private var lastSidebar: List<SchoolClass>? = null
     override fun lastSidebarClasses(): List<SchoolClass>? = lastSidebar
@@ -230,9 +234,9 @@ class TimetableRepositoryImpl @Inject constructor(
         return combine(
             lessonDao.observeForRange(classId, fromDay, toDay),
             substitutionDao.observeForRange(fromDay, toDay),
-            observeNoticeTexts(fromDay, toDay)
-        ) { lessonEntities, subEntities, notices ->
-            assembleLessons(lessonEntities, subEntities, notices)
+            observeNoticeTexts(fromDay, toDay), daysOff
+        ) { lessonEntities, subEntities, notices, off ->
+            assembleLessons(lessonEntities, subEntities, notices, off)
         }.flowOn(Dispatchers.Default) // składanie lekcji poza wątkiem UI (płynność pagera)
     }
 
@@ -248,16 +252,17 @@ class TimetableRepositoryImpl @Inject constructor(
         return combine(
             lessonDao.observeAllForRange(fromDay, toDay),
             substitutionDao.observeForRange(fromDay, toDay),
-            observeNoticeTexts(fromDay, toDay)
-        ) { lessonEntities, subEntities, notices ->
-            assembleLessons(lessonEntities, subEntities, notices)
+            observeNoticeTexts(fromDay, toDay), daysOff
+        ) { lessonEntities, subEntities, notices, off ->
+            assembleLessons(lessonEntities, subEntities, notices, off)
         }.flowOn(Dispatchers.Default) // składanie lekcji poza wątkiem UI (płynność pagera)
     }
 
     private suspend fun assembleLessons(
         lessonEntities: List<LessonEntity>,
         subEntities: List<SubstitutionEntity>,
-        notices: Map<LocalDate, String>
+        notices: Map<LocalDate, String>,
+        off: Set<LocalDate>
     ): List<Lesson> {
         if (lessonEntities.isEmpty()) return emptyList()
         val ids = lessonEntities.map { it.id }
@@ -265,7 +270,9 @@ class TimetableRepositoryImpl @Inject constructor(
         val groupsByLesson = groupEntities.groupBy { it.lessonId }
         val subs = subEntities.map(SubstitutionMapper::toDomain)
         val raw = lessonEntities.mapNotNull { le ->
-            TimetableMapper.toDomain(le, groupsByLesson[le.id].orEmpty(), subs)
+            TimetableMapper.toDomain(le, groupsByLesson[le.id].orEmpty(), subs)?.let {
+                if (it.date in off) it.copy(personalDayOff = true) else it
+            }
         }
         // Nauczyciele z nazwiskami przed dopasowaniem możliwych zastępstw (nauczyciel z zastępstwa to imię i nazwisko).
         return PossibleSubstitutions.attach(enrichWithTeacherNames(ShortenedLessons.apply(raw, notices)), subs)
@@ -278,7 +285,7 @@ class TimetableRepositoryImpl @Inject constructor(
             assembleLessons(
                 lessonDao.getForRange(classId, fromDay, toDay),
                 substitutionDao.getForRange(fromDay, toDay),
-                observeNoticeTexts(fromDay, toDay).first()
+                observeNoticeTexts(fromDay, toDay).first(), daysOff.first()
             )
         }
 

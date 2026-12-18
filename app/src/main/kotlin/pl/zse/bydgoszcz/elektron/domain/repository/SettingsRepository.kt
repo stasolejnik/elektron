@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.domain.repository
 
+import java.time.LocalDate
 import pl.zse.bydgoszcz.elektron.domain.model.AccentSetting
 import pl.zse.bydgoszcz.elektron.domain.model.WidgetLook
 import pl.zse.bydgoszcz.elektron.domain.model.QuietHours
@@ -34,6 +35,10 @@ interface SettingsRepository {
 
     val dynamicColor: Flow<Boolean>
     suspend fun setDynamicColor(enabled: Boolean)
+
+    /** Pojedyncze daty ukryte przez ucznia, wspólne dla jego planu i przypomnień. */
+    val daysOff: Flow<Set<LocalDate>> get() = flowOf(emptySet())
+    suspend fun setDayOff(date: LocalDate, off: Boolean) {}
 
     val notificationsSubstitutions: Flow<Boolean>
     suspend fun setNotificationsSubstitutions(enabled: Boolean)

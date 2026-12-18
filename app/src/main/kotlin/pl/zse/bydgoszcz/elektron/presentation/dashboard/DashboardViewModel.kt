@@ -70,6 +70,7 @@ class DashboardViewModel @Inject constructor(
     enum class LessonStatus { Now, Break, Next, None }
 
     data class State(
+        val daysOff: Set<LocalDate> = emptySet(),
         val selectedClassId: String? = null,
         val className: String? = null,
         val isSyncing: Boolean = false,
@@ -249,6 +250,7 @@ class DashboardViewModel @Inject constructor(
         return State(
             selectedClassId = cid,
             className = className,
+            daysOff = c.lessons.filter { it.personalDayOff }.mapTo(mutableSetOf()) { it.date },
             isSyncing = c.syncing,
             lastSyncError = c.error,
             loadingTimetable = (stillLoadingBase || (c.syncing && !timetableLoaded)) && lesson == null,

@@ -51,6 +51,7 @@ import androidx.compose.foundation.rememberScrollState
 @Composable
 internal fun DayPage(
     date: LocalDate,
+    personalDayOff: Boolean,
     week: List<TimetableViewModel.DayColumn>?,
     clock: LocalTime,
     loading: Boolean,
@@ -63,13 +64,17 @@ internal fun DayPage(
     val lessons = week?.firstOrNull { it.date == date }?.lessons.orEmpty()
     val dayOff = SchoolCalendar.dayOff(date)
         .takeIf { SchoolCalendar.enabled }
-    var showPlan by rememberSaveable(date) { mutableStateOf(false) }
+    var showPlan by rememberSaveable(date, personalDayOff) { mutableStateOf(false) }
     LazyColumn(
         modifier,
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        if (lessons.isEmpty()) {
+        if (personalDayOff) {
+            item(key = "personal_day_off") {
+                DayOffCard("Lekcje ukryte przez Ciebie. Dotknij przekreślonego oka, żeby je przywrócić.", false, null)
+            }
+        } else if (lessons.isEmpty()) {
             // Plan tygodnia jest w bazie, a ten dzień po prostu nie ma lekcji — to nie ładowanie.
             val weekHasLessons = week?.any { it.lessons.isNotEmpty() } == true
             item { if (weekHasLessons) NoLessonsCard() else EmptyOrLoading(loading, pastWeek) }
@@ -131,7 +136,7 @@ internal fun WeekPage(
 
 /** Dzień bez zajęć mimo planu: powód, a zwykły plan tygodnia ze strony szkoły dopiero po dotknięciu. */
 @Composable
-private fun DayOffCard(reason: String, showPlan: Boolean, onTogglePlan: () -> Unit) {
+private fun DayOffCard(reason: String, showPlan: Boolean, onTogglePlan: (() -> Unit)?) {
     Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
         Column(
             Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp, start = 16.dp, end = 16.dp),
@@ -143,7 +148,7 @@ private fun DayOffCard(reason: String, showPlan: Boolean, onTogglePlan: () -> Un
                 modifier = Modifier.padding(top = 8.dp).semantics { heading() })
             Text(reason, style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            TextButton(onClick = onTogglePlan, modifier = Modifier.padding(top = 8.dp)) {
+            if (onTogglePlan != null) TextButton(onClick = onTogglePlan, modifier = Modifier.padding(top = 8.dp)) {
                 Text(if (showPlan) "Ukryj zwykły plan" else "Pokaż zwykły plan")
             }
         }

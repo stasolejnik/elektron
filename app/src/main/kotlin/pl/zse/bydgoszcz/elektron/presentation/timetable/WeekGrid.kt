@@ -150,7 +150,7 @@ private fun WeekHeader(days: List<TimetableViewModel.DayColumn>, today: LocalDat
             // (dawniej kółko dostawał dzień wybrany do przewinięcia, np. środa następnego tygodnia).
             val isToday = day.date == today
             // Dzień wolny (święto, ferie): nagłówek przygaszony jak lekcje w kolumnie.
-            val off = SchoolCalendar.isDayOff(day.date)
+            val off = SchoolCalendar.isDayOff(day.date) || day.lessons.any { it.personalDayOff }
             val labelColor = if (off) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
             Column(
                 Modifier.weight(1f).semantics(mergeDescendants = true) {},
@@ -207,7 +207,7 @@ private fun DayGridColumn(
     // Dzisiejsza kolumna - delikatne tło w kolorze akcentu.
     val todayTint = if (nowMinute != null) nowColor.copy(alpha = 0.06f) else Color.Transparent
     // Dzień wolny: zwykły plan ze strony szkoły przygaszony, bez trwającej lekcji.
-    val off = SchoolCalendar.isDayOff(day.date)
+    val off = SchoolCalendar.isDayOff(day.date) || day.lessons.any { it.personalDayOff }
     Box(
         modifier.height(totalMin * PER_MINUTE).background(todayTint).drawBehind {
             // Pionowa linia kolumny i poziome linie pełnych godzin.
@@ -220,7 +220,11 @@ private fun DayGridColumn(
             }
         }
     ) {
-        day.lessons.forEach { lesson ->
+        if (day.lessons.any { it.personalDayOff }) {
+            Text("Wolne", modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else day.lessons.forEach { lesson ->
             val from = (lesson.timeFrom.toSecondOfDay() / 60 - startMin).coerceAtLeast(0)
             // Błędne godziny na stronie szkoły (koniec przed początkiem) dawałyby ujemną wysokość
             // kafelka - wyjątek w Compose i zamknięcie aplikacji. Najmniej 15 min.

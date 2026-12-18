@@ -177,11 +177,13 @@ fun DashboardScreen(
                         item(key = "next") {
                             // Dziś święto, przerwa albo ferie: bez tego strona główna pokazywała tylko "Następna lekcja · Jutro".
                             // Po dzisiejszych lekcjach także jutrzejszy dzień wolny ("Jutro wolne · Święto Niepodległości").
-                            val dayOff = remember(state.nextLesson, state.nextLessonStatus) {
-                                val today = AppClock.today()
+                            val today = AppClock.today()
+                            val dayOff = remember(today, state.daysOff, state.nextLesson, state.nextLessonStatus) {
                                 val calendar = SchoolCalendar
-                                calendar.dayOff(today)?.let { "Dziś wolne · $it" }
-                                    ?: calendar.dayOff(today.plusDays(1))?.takeIf { state.nextLesson?.date != today }?.let { "Jutro wolne · $it" }
+                                fun reason(day: LocalDate) = calendar.dayOff(day)
+                                    ?: if (day in state.daysOff) "Lekcje ukryte przez Ciebie" else null
+                                reason(today)?.let { "Dziś wolne · $it" }
+                                    ?: reason(today.plusDays(1))?.takeIf { state.nextLesson?.date != today }?.let { "Jutro wolne · $it" }
                             }
                             if (dayOff != null && state.nextLessonStatus != DashboardViewModel.LessonStatus.Now) {
                                 Text(dayOff, style = MaterialTheme.typography.bodyMedium,

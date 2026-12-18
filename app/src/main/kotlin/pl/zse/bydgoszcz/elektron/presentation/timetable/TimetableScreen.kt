@@ -1,5 +1,8 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Visibility
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import android.content.Intent
 import androidx.compose.material.icons.filled.Share
@@ -193,6 +196,7 @@ fun TimetableScreen(
         }
     }
     // Nagłówek podąża za stroną w trakcie przesuwania (targetPage), nie dopiero po zatrzymaniu.
+    val daysOff by viewModel.daysOff.collectAsStateWithLifecycle(initialValue = emptySet())
     val shownPage = pagerState.targetPage
     val headerText = when (mode) {
         TimetableViewModel.ViewMode.DAY -> {
@@ -294,6 +298,19 @@ fun TimetableScreen(
                 },
                 actions = {
                     val dayMode = mode == TimetableViewModel.ViewMode.DAY
+                    if (dayMode && state.selectedClassId != null) {
+                        val date = TimetableViewModel.dayForPage(base, shownPage)
+                        val off = date in daysOff
+                        if (off || !SchoolCalendar.isDayOff(date)) {
+                            IconButton(
+                                enabled = !pagerState.isScrollInProgress,
+                                onClick = { viewModel.setDayOff(date, !off) }
+                            ) {
+                                Icon(if (off) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = if (off) "Przywróć lekcje tego dnia" else "Ukryj lekcje tego dnia")
+                            }
+                        }
+                    }
                     IconButton(
                         onClick = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0)) } },
                         enabled = pagerState.currentPage > 0
@@ -411,7 +428,7 @@ fun TimetableScreen(
                             val current = page == pagerState.currentPage
                             val lessons = week?.firstOrNull { it.date == date }?.lessons.orEmpty()
                             SideEffect { if (current) visiblePlan = VisiblePlan(page, false, date, lessons) }
-                            DayPage(date, week, clock, loading, pastWeek, pageModifier, noteIndex, editNote) { showDetails(it) }
+                            DayPage(date, date in daysOff, week, clock, loading, pastWeek, pageModifier, noteIndex, editNote) { showDetails(it) }
                         }
                         TimetableViewModel.ViewMode.WEEK -> {
                             val monday = TimetableViewModel.mondayForPage(base, page)

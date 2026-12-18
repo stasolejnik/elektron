@@ -112,6 +112,16 @@ class TimetableViewModel @Inject constructor(
     private val _refreshMessage = MutableStateFlow<String?>(null)
     val refreshMessage: StateFlow<String?> = _refreshMessage
 
+    val daysOff = settings.daysOff
+
+    fun setDayOff(date: LocalDate, off: Boolean) {
+        viewModelScope.launch {
+            runCatchingCancellable { settings.setDayOff(date, off) }
+                .onSuccess { coordinator.refreshLocalPlan() }
+                .onFailure { _refreshMessage.value = "Nie udało się zapisać dnia wolnego. ${SyncErrors.userMessage(it)}" }
+        }
+    }
+
     fun consumeRefreshMessage() {
         _refreshMessage.value = null
     }
@@ -194,7 +204,7 @@ class TimetableViewModel @Inject constructor(
             val className = raw.first().className
             val to = export.endDate(range, today, className)
             val stored = LessonGroups.filter(raw, settings.activeGroupSelections.first())
-            CalendarLessons(from, to, className, export.project(stored, export.schoolDays(from, to, className)))
+            CalendarLessons(from, to, className, export.project(stored, export.schoolDays(from, to, className) - daysOff.first()))
         }
 
     fun setMode(m: ViewMode) {

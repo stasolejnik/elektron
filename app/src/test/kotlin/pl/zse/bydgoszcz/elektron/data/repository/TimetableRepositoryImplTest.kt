@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import kotlinx.coroutines.flow.first
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -302,4 +303,21 @@ class TimetableRepositoryImplTest {
         assertEquals(before, repo.getLessonsOnce("o3", monday, monday.plusWeeks(4)))
     }
 
+
+    @Test fun hiddenDateSurvivesRefreshWithoutChangingTheWeeklyTemplate() = runTest {
+        val days = kotlinx.coroutines.flow.MutableStateFlow(setOf(monday))
+        val settings = object : pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository by
+            pl.zse.bydgoszcz.elektron.testutil.FakeSettings() {
+            override val daysOff = days
+        }
+        val plan = TimetableRepositoryImpl(FakeSource(), db.schoolClassDao(), db.teacherDao(), db.roomDao(),
+            db.lessonDao(), db.lessonGroupDao(), db.substitutionDao(), db, settings)
+        plan.syncTimetable("o3", monday).getOrThrow()
+        val week = plan.observeLessons("o3", monday, monday.plusWeeks(1))
+        assertEquals(listOf(true, false), week.first().map { it.personalDayOff })
+        plan.syncTimetable("o3", monday).getOrThrow()
+        assertTrue(plan.getLessonsOnce("o3", monday, monday).single().personalDayOff)
+        days.value = emptySet()
+        assertFalse(week.first().first().personalDayOff)
+    }
 }

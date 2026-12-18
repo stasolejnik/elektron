@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import java.time.LocalDate
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import pl.zse.bydgoszcz.elektron.domain.model.AccentSetting
@@ -77,6 +79,7 @@ class SettingsRepositoryImpl internal constructor(
         // Nowy klucz (0.5.0): stary "dynamic_color" miał domyślnie true z czasów, gdy opcja
         // była nieaktywna — podpięcie go zmieniłoby wszystkim wygląd bez pytania.
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_v2")
+        val DAYS_OFF = stringSetPreferencesKey("personal_days_off")
         val NOTIF_SUBSTITUTIONS = booleanPreferencesKey("notif_substitutions")
         val NOTIF_UNASSIGNED = booleanPreferencesKey("notif_unassigned")
         val NOTIF_ANNOUNCEMENTS = booleanPreferencesKey("notif_announcements")
@@ -156,6 +159,17 @@ class SettingsRepositoryImpl internal constructor(
     override val dynamicColor: Flow<Boolean> = prefs.map { it[Keys.DYNAMIC_COLOR] ?: false }.distinctUntilChanged()
     override suspend fun setDynamicColor(enabled: Boolean) {
         safeEdit { it[Keys.DYNAMIC_COLOR] = enabled }
+    }
+
+    override val daysOff: Flow<Set<LocalDate>> = prefs.map { p ->
+        p[Keys.DAYS_OFF].orEmpty().mapNotNullTo(mutableSetOf<LocalDate>()) {
+            runCatching { LocalDate.parse(it) }.getOrNull()
+        }.toSet()
+    }.distinctUntilChanged()
+
+    override suspend fun setDayOff(date: LocalDate, off: Boolean) = safeEdit { p ->
+        val days = p[Keys.DAYS_OFF].orEmpty()
+        p[Keys.DAYS_OFF] = if (off) days + date.toString() else days - date.toString()
     }
 
     override val notificationsSubstitutions: Flow<Boolean> =

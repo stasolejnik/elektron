@@ -124,4 +124,13 @@ class LessonRemindersTest {
         assertNull(LessonReminders.due(listOf(exempt), 1, at(mon, "08:00"), at(mon, "07:50"), ReminderSettings(ReminderMode.FIRST)))
     }
 
+
+    @Test fun personalDayOffSkipsAlarmsAndLiveLessonUntilRestored() {
+        val hidden = lessons.map { it.copy(personalDayOff = it.date == mon) }
+        val s = ReminderSettings(ReminderMode.EVERY, 10)
+        assertEquals(tue, LessonReminders.next(hidden, at(mon, "06:00"), s)!!.lesson.date)
+        assertNull(LessonReminders.due(hidden, 1, at(mon, "08:00"), at(mon, "07:50"), s))
+        assertNull(LiveLesson.window(hidden, mon))
+        assertEquals(mon, LessonReminders.next(lessons, at(mon, "06:00"), s)!!.lesson.date)
+    }
 }

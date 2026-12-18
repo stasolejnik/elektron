@@ -42,6 +42,13 @@ class SettingsRepositoryImplTest {
         val seen = Collections.synchronizedList(mutableListOf<String?>())
         val job = launch(Dispatchers.Default) { repo.selectedClassId.collect { seen += it } }
         withTimeout(5_000) { while (seen.isEmpty()) delay(10) }
+        val day = java.time.LocalDate.now()
+        repo.setDayOff(day, true)
+        repo.setDayOff(day.plusDays(1), true)
+        repo.setDayOff(day, false)
+        assertEquals(setOf(day.plusDays(1)), SettingsRepositoryImpl(context).daysOff.first())
+        repo.setDayOff(day.plusDays(1), false)
+        assertEquals(emptySet<java.time.LocalDate>(), repo.daysOff.first())
         repo.setThemeMode(ThemeMode.DARK)
         repo.setShowNextLesson(false)
         withTimeout(5_000) { while (repo.themeMode.first() != ThemeMode.DARK) delay(10) }

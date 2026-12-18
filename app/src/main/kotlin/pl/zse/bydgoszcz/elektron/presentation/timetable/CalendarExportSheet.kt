@@ -156,8 +156,7 @@ internal fun CalendarExportSheet(
 
             Text(
                 buildString {
-                    append("Pomijane są święta, przerwy świąteczne, ferie i wakacje. Dni wolnych ustalanych przez dyrektora " +
-                        "aplikacja nie zna. ")
+                    append("Pomijane są święta, przerwy świąteczne, ferie, wakacje i dni ukryte przez Ciebie w planie. ")
                     if (range != CalendarExport.Range.WEEK) append("Dalsze tygodnie mają plan ostatniego zapisanego tygodnia - " +
                         "po zmianie planu w szkole wyeksportuj go ponownie. ")
                     append("Najwygodniej wczytać plik do osobnego kalendarza: łatwo go potem usunąć albo podmienić.")
