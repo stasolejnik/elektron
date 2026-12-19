@@ -145,7 +145,7 @@ przycisk **Zgłoś problem** w Ustawieniach. Raport zawiera:
 - informacje o odświeżaniu widżetów: godziny alarmów odświeżenia, stan oszczędzania energii w tych chwilach,
   liczbę widżetów na ekranie i ostatni stan pokazany przez widżety planu (np. „lekcja 3 trwa”);
 - ostatnie logi samej aplikacji, czyli komunikaty techniczne, np. o błędach połączenia ze stroną szkoły.
-  Logi nie zawierają nazwisk ani Twoich przystanków.
+  Filtr pomija logi Przejazdów, także ostrzeżenia i błędy. Do raportu trafia najwyżej 150 ostatnich linii, do 48 000 znaków.
 
 **Aplikacja nigdy nie wysyła raportu sama.** Możesz go skopiować, wysłać e-mailem, zgłosić na GitHubie albo
 pominąć; raport awarii jest potem usuwany.

@@ -28,12 +28,16 @@ object Diagnostics {
         val proc = ProcessBuilder(
             "logcat", "-d", "-v", "time", "-t", "1500", "--pid=${Process.myPid()}"
         ).redirectErrorStream(true).start()
-        var out = ""
-        val reader = Thread { out = runCatching { proc.inputStream.bufferedReader().readText() }.getOrDefault("") }
-        reader.start()
-        if (!proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) proc.destroy()
-        reader.join(300)
-        CrashReport.filterLogs(out, APP_TAGS, maxLines).takeIf { it.isNotBlank() }
+        val reader = java.util.concurrent.FutureTask {
+            proc.inputStream.bufferedReader().useLines { CrashReport.filterLogs(it, APP_TAGS, maxLines) }
+        }
+        try {
+            Thread(reader, "RaportLogcat").start()
+            reader.get(timeoutMs, TimeUnit.MILLISECONDS).takeIf { it.isNotBlank() }
+        } finally {
+            reader.cancel(true)
+            proc.destroy()
+        }
     }.getOrNull()
 
     /** Tagi logów aplikacji (stałe TAG w klasach). */

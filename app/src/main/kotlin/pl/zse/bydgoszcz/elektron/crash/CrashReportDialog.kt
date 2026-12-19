@@ -46,7 +46,7 @@ fun CrashReportDialog(report: String, onDismiss: () -> Unit) {
         title = "Aplikacja nieoczekiwanie się zamknęła",
         intro = "Wyślij raport - pomoże naprawić ten błąd. Napisz w wiadomości, co robiłeś/aś tuż przed awarią.",
         report = report,
-        issueUrl = CrashReport.issueUrl(report),
+        issueUrl = remember(report) { CrashReport.issueUrl(report) },
         onDismiss = onDismiss
     )
 }
@@ -147,11 +147,7 @@ fun openEmail(context: Context, subject: String): Boolean {
         .putExtra(Intent.EXTRA_SUBJECT, subject)
         .putExtra(Intent.EXTRA_TEXT, body)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    return try {
-        context.startActivity(intent); true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
+    return openExternal(context, intent)
 }
 
 /** Pusta wiadomość do dewelopera (adres kontaktowy w "O aplikacji"). */
@@ -160,15 +156,17 @@ fun openContactEmail(context: Context): Boolean {
         .putExtra(Intent.EXTRA_EMAIL, arrayOf(CrashReport.CONTACT_EMAIL))
         .putExtra(Intent.EXTRA_SUBJECT, "eLektron")
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    return try {
-        context.startActivity(intent); true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
+    return openExternal(context, intent)
 }
 
-private fun openUrl(context: Context, url: String): Boolean = try {
-    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+private fun openUrl(context: Context, url: String): Boolean =
+    pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls.open(context, url)
+
+private fun openExternal(context: Context, intent: Intent): Boolean = try {
+    context.startActivity(intent)
+    true
 } catch (_: ActivityNotFoundException) {
+    false
+} catch (_: SecurityException) {
     false
 }

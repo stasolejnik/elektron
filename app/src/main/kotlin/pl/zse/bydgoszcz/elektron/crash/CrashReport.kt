@@ -59,23 +59,29 @@ object CrashReport {
     /** Tagi spoza aplikacji, które też pomagają (praca w tle, awarie, wyjątki). */
     private val USEFUL_SYSTEM_TAGS = setOf("WM-WorkerWrapper", "AndroidRuntime", "System.err", "FirebaseMessaging")
 
-    /**
-     * Logi do raportu bez szumu systemowego: zostają linie aplikacji ([appTags]), pracy w tle
-     * i wszystkie ostrzeżenia/błędy (W/E/F/A) - odpadają np. Zygote, nativeloader, Surface,
-     * InsetsController (w pierwszym raporcie z 1.0.0-rc1 było ich ~90%). Najwyżej [maxLines]
-     * ostatnich linii.
-     */
+    private const val MAX_LOG_CHARS = 48_000
+    private const val MAX_LINE_CHARS = 1_000
+
+    /** Zostają ostatnie linie, bez logów Przejazdów także przy ostrzeżeniach i błędach. */
     fun filterLogs(raw: String, appTags: Set<String>, maxLines: Int = 150): String =
-        raw.lineSequence()
-            .filter { line ->
-                val m = LOG_LINE.find(line) ?: return@filter false
-                val level = m.groupValues[1]
-                val tag = m.groupValues[2].trim()
-                level in setOf("W", "E", "F", "A") || tag in appTags || tag in USEFUL_SYSTEM_TAGS
-            }
-            .toList()
-            .takeLast(maxLines)
-            .joinToString("\n")
+        filterLogs(raw.lineSequence(), appTags, maxLines)
+
+    internal fun filterLogs(lines: Sequence<String>, appTags: Set<String>, maxLines: Int): String {
+        if (maxLines <= 0) return ""
+        val tail = ArrayDeque<String>()
+        var size = 0
+        for (line in lines) {
+            val match = LOG_LINE.find(line) ?: continue
+            val tag = match.groupValues[2].trim()
+            if (tag.startsWith("Transit") || tag.startsWith("Busearch", ignoreCase = true)) continue
+            if (match.groupValues[1].first() !in "WEFA" && tag !in appTags && tag !in USEFUL_SYSTEM_TAGS) continue
+            val kept = if (line.length <= MAX_LINE_CHARS) line else line.take(MAX_LINE_CHARS - 1) + "…"
+            tail.addLast(kept)
+            size += kept.length + 1
+            while (tail.size > maxLines || size > MAX_LOG_CHARS) size -= tail.removeFirst().length + 1
+        }
+        return tail.joinToString("\n")
+    }
 
     /** Temat e-maila z raportem. */
     fun emailSubject(report: String): String =
@@ -115,10 +121,12 @@ object CrashReport {
      * skracany, aż adres zmieści się w limicie. Pełny raport zostaje do "Udostępnij".
      */
     fun issueUrl(report: String, maxLength: Int = 7_500): String {
-        var text = report
+        // Nie koduj w całości długiego raportu przy każdej próbie skrócenia adresu.
+        val subject = enc(title(report))
+        var text = if (report.length > maxLength) report.take(maxLength) + "\n… (przycięto)" else report
         while (true) {
             val body = "Co robiłeś/aś tuż przed awarią?\n\n\n---\n```\n$text\n```"
-            val url = "$ISSUES_URL?title=${enc(title(report))}&body=${enc(body)}&labels=crash"
+            val url = "$ISSUES_URL?title=$subject&body=${enc(body)}&labels=crash"
             if (url.length <= maxLength || text.length < 200) return url
             text = text.take(text.length * 3 / 4).trimEnd() + "\n… (przycięto)"
         }

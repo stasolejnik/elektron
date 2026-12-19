@@ -41,7 +41,7 @@ object SafeUrls {
     fun open(context: Context, url: String?): Boolean {
         val uri = webUri(url)
         if (uri == null) {
-            Log.w(TAG, "Odrzucono niebezpieczny link: $url")
+            Log.w(TAG, "Odrzucono niebezpieczny link")
             return false
         }
         return try {
@@ -51,8 +51,11 @@ object SafeUrls {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
             true
-        } catch (e: ActivityNotFoundException) {
-            Log.w(TAG, "Brak przeglądarki dla $url", e)
+        } catch (_: ActivityNotFoundException) {
+            Log.w(TAG, "Brak przeglądarki")
+            false
+        } catch (_: SecurityException) {
+            Log.w(TAG, "System zablokował otwarcie linku")
             false
         }
     }

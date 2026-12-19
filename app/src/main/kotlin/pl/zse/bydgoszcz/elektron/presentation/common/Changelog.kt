@@ -22,7 +22,8 @@ object Changelog {
         "Zapisane kursy w Przejazdach pozostają widoczne podczas odświeżania.",
         "Ogłoszenia po zmianie sieci sprawdzają połączenie. Bez internetu przycisk „Pokaż więcej” korzysta z zapisanej listy.",
         if (BuildConfig.UPDATE_CHECK) "Po zmianie kanału aktualizacji zobaczysz wynik dla wybranego kanału." else null,
-        "Poprawione tabele i polskie znaki w ogłoszeniach. Mniejsze zużycie pamięci przy długich tekstach."
+        "Poprawione tabele i polskie znaki w ogłoszeniach. Mniejsze zużycie pamięci przy długich tekstach.",
+        "Raport błędu pomija logi Przejazdów także przy awarii. Blokada przeglądarki lub poczty nie zamyka aplikacji."
     )
 
     val entries: List<Entry> = listOf(

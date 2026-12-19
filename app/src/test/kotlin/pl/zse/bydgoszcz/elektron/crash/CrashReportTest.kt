@@ -88,4 +88,16 @@ class CrashReportTest {
         assertEquals("eLektron 1.0.0-rc1 (20, gms)", r.lines()[0])
         assertEquals("Android 17 (API 37), Google Pixel 9a", r.lines()[1])
     }
+
+    @Test fun transitWarningsNeverReachTheReportAndLargeLogsKeepTheTail() {
+        val prefix = "10-03 12:31:02.100 "
+        val raw = listOf("W/TransitWidget", "E/TransitJourneys", "W/TransitPreferences", "E/BUSearch")
+            .joinToString("\n") { "$prefix$it(123): ukryte" }
+        assertEquals("", CrashReport.filterLogs(raw, setOf("TransitWidget")))
+        val large = (1..150).joinToString("\n") { "${prefix}E/Test(123): $it " + "x".repeat(4_000) }
+        val tail = CrashReport.filterLogs(large, emptySet())
+        assertTrue(tail.length <= 48_000)
+        assertTrue("150 " in tail.lines().last())
+        assertEquals(2, CrashReport.filterLogs(large, emptySet(), 2).lines().size)
+    }
 }

@@ -32,4 +32,11 @@ class SafeUrlsTest {
         assertFalse(SafeUrls.isSchoolUrl("https://evilzse.bydgoszcz.pl/"))
         assertFalse(SafeUrls.isSchoolUrl("https://example.com/?next=zse.bydgoszcz.pl"))
     }
+
+    @Test fun restrictedProfileDoesNotCrashWhenBrowserIsBlocked() {
+        val blocked = object : android.content.ContextWrapper(androidx.test.core.app.ApplicationProvider.getApplicationContext()) {
+            override fun startActivity(intent: android.content.Intent) { throw SecurityException() }
+        }
+        assertFalse(SafeUrls.open(blocked, "https://zse.bydgoszcz.pl/"))
+    }
 }

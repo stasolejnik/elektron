@@ -19,6 +19,7 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - Ogłoszenia zachowują treść tabel wstawionych w inne tabele. Poprawione wyświetlanie opisów RSS z zakodowanymi znacznikami HTML i polskich znaków na stronach z odstępami w zapisie kodowania.
 - Po zmianie sieci lista ogłoszeń ponownie sprawdza połączenie. Bez internetu „Pokaż więcej” korzysta z lokalnej listy. Zmiana stanu sieci i postępu odświeżania nie powtarza wyszukiwania w całym archiwum.
 - Aktualizacje z GitHuba po zmianie kanału pokazują wynik bieżącego sprawdzenia. Cofnięcie zegara nie wydłuża odłożenia banera aktualizacji.
+- „Zgłoś problem” pomija także ostrzeżenia i błędy Przejazdów. Raport ma ograniczony rozmiar. Blokada przeglądarki lub poczty przez system nie zamyka aplikacji.
 - Długie ogłoszenia wymagają mniej kopiowania tekstu. Głęboko zagnieżdżone fragmenty otwierają się jako tekst. Podgląd i zdjęcie pochodzą z jednego odczytu opisu RSS.
 - Mniej zbędnych ponowień po błędach połączenia i gdy serwer prosi o odczekanie. Wynik sprawdzenia aktualizacji i jego data zapisują się razem.
 - Trasa pojazdu z osobnego zapytania BUSearch, odświeżanie z ETag. Pamięć podręczna obrazków według nagłówków serwera, aktualizacja bibliotek i targetSdk 36.
