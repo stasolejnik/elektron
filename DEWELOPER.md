@@ -80,6 +80,21 @@ drzewa HTML bierze pierwszy akapit (w razie braku cały tekst) i adres zdjęcia.
 tabeli jako tekst w komórce. Od 48. poziomu zagnieżdżenia pobiera sam tekst, żeby oszczędzić
 stos wątku. Limit obejmuje też tabele. Oryginalny zapis artykułu w bazie pozostaje bez zmian.
 
+Przy odtwarzaniu ulubionych `AnnouncementsRepositoryImpl` łączy nagłówki z Room z pełną treścią
+z kopii, jeśli brakuje jej w bazie. Archiwum sprawdza adres i identyfikator ponownie po pobraniu dat.
+Zapytania z długą listą parametrów dziel na partie, uwzględniając każde wystąpienie listy w SQL.
+
+### Notatki i powiadomienia
+
+`LessonNotesViewModel` zachowuje w szkicu numer wersji z otwarcia notatki. `LessonNotesRepository`
+porównuje go wewnątrz tej samej operacji `DataStore.edit`, która zapisuje lub usuwa wpis.
+Przypomnienia zmieniają tylko stan doręczenia danej wersji. Nie zapisuj ponownie całej listy
+na podstawie widoku biblioteki, bo pomija on nieczytelne wpisy. Wyjątki parsera JSON mogą
+zawierać treść pliku, dlatego do logów przekazuj tylko ogólny komunikat.
+
+`SyncStateDao.putMarkerIfChanged` pomija ponowny zapis identycznej treści. Do czasu synchronizacji
+i sprawdzenia aktualizacji nadal używaj zwykłego zapisu, bo sama data ma tam znaczenie.
+
 ## Środowisko
 
 - **JDK 17 lub nowszy** (CI używa 21, cel kompilacji to Java 17) i **Android SDK** z platformą 37.2 (Gradle pobierze ją sam, jeśli licencje SDK są zaakceptowane). Ścieżkę

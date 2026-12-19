@@ -22,10 +22,12 @@ object Changelog {
         "Po restarcie telefonu widżety planują odświeżanie bez czekania na przypomnienia.",
         "Wolne sale odświeżają się po północy i po zmianie lekcji.",
         "Zapisane kursy w Przejazdach pozostają widoczne podczas odświeżania.",
+        "Poprawione tabele i polskie znaki w ogłoszeniach. Mniejsze zużycie pamięci przy długich tekstach.",
         "Ogłoszenia po zmianie sieci sprawdzają połączenie. Bez internetu przycisk „Pokaż więcej” korzysta z zapisanej listy.",
         if (BuildConfig.UPDATE_CHECK) "Po zmianie kanału aktualizacji zobaczysz wynik dla wybranego kanału." else null,
-        "Poprawione tabele i polskie znaki w ogłoszeniach. Mniejsze zużycie pamięci przy długich tekstach.",
-        "Raport błędu pomija logi Przejazdów także przy awarii. Blokada przeglądarki lub poczty nie zamyka aplikacji."
+        "Błędy odczytu notatek i ulubionych nie ujawniają ich treści w logach. Raport pomija też błędy Przejazdów.",
+        "Gdy Android blokuje przeglądarkę lub pocztę, aplikacja pozostaje otwarta.",
+        "Czytnik ekranu na kafelku najbliższej lekcji pomija nieaktualne informacje i nie powtarza czasu na Androidzie 8 i 9."
     )
 
     val entries: List<Entry> = listOf(

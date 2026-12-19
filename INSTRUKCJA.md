@@ -169,6 +169,9 @@ Przypomnienie (dzień wcześniej o wybranej godzinie albo kilka minut przed lekc
 Powiadomienia → Notatki do lekcji**. Wszystkie notatki znajdziesz w **Moich notatkach** (ikona obok przełącznika
 Dzień / Tydzień); stamtąd otworzysz lekcję w planie albo usuniesz notatkę.
 
+Jeśli podczas edycji pojawi się komunikat, że notatka się zmieniła, wybierz **Kopiuj szkic**.
+Zamknij edytor i ponownie otwórz notatkę. Możesz wtedy wkleić swoje poprawki do aktualnej treści.
+
 ## Plany nauczycieli i sal, wolne sale
 
 Ikona budynku nad planem otwiera **Plany szkoły** z trzema zakładkami.
@@ -230,8 +233,9 @@ Przejazdy wymagają internetu i nie korzystają z lokalizacji telefonu.
 Zakładka pokazuje wpisy ze strony szkoły z wyszukiwaniem i **ulubionymi** (ikona zakładki). Ogłoszenie otwiera
 się w aplikacji, ze zdjęciami. Na górze listy są informacje szkoły na dziś i kolejne dni.
 
-Bez internetu widać wszystkie zapisane ogłoszenia. Pełną treść mają te otwierane wcześniej i ulubione
-(dopisek „Dostępne offline”); pozostałe otwierają się ze skrótem.
+Bez internetu **Pokaż więcej** odsłania kolejne ogłoszenia zapisane w telefonie. Wyszukiwanie obejmuje od razu
+całą zapisaną listę. Wpisy z dopiskiem „Dostępne offline” przeczytasz w całości. Pozostałe otwierają się
+ze skrótem. Jeśli nie udało się pobrać treści ulubionego ogłoszenia, otwórz je po powrocie internetu.
 
 ## Nawigacja i przycisk „Więcej”
 
