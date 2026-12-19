@@ -45,4 +45,28 @@ class OkHttpClientProviderTest {
         assertNull(seen?.header("Accept"))
         assertNull(seen?.header("Cache-Control"))
     }
+
+    @Test fun retryAfterLeavesNextAttemptToScheduler() {
+        var calls = 0
+        val client = base.newBuilder().addInterceptor { chain ->
+            calls++
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(503).message("Unavailable").header("Retry-After", "90").body("".toResponseBody()).build()
+        }.build()
+        client.newCall(Request.Builder().url("https://example.org/").build()).execute().use {
+            assertEquals(503, it.code)
+        }
+        assertEquals(1, calls)
+    }
+
+    @Test fun protocolErrorsAreNotRetried() {
+        var calls = 0
+        val client = base.newBuilder().addInterceptor {
+            calls++
+            throw java.net.ProtocolException()
+        }.build()
+        val result = runCatching { client.newCall(Request.Builder().url("https://example.org/").build()).execute().close() }
+        assertEquals(java.net.ProtocolException::class.java, result.exceptionOrNull()?.javaClass)
+        assertEquals(1, calls)
+    }
 }

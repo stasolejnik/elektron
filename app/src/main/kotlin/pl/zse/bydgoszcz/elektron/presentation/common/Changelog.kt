@@ -8,7 +8,7 @@ object Changelog {
 
     // Kolejność jak w CHANGELOG.md, od najważniejszych dla ucznia. Przy wydaniu
     // przenieś tę listę do entries z właściwym kodem i nazwą wersji.
-    val unreleased: List<String> = listOf(
+    val unreleased: List<String> = listOfNotNull(
         "Własny dzień wolny. W widoku dnia dotknij oka przy dacie, żeby ukryć lekcje i wyłączyć przypomnienia. Dotknij ponownie, żeby je przywrócić.",
         "Powiadomienie, gdy szkoła wycofa zastępstwo Twojej klasy i grupy przed końcem lekcji.",
         "Plakietki „Nowe” i „Zmienione” przy zastępstwach od ostatniego otwarcia zakładki.",
@@ -21,6 +21,7 @@ object Changelog {
         "Wolne sale odświeżają się po północy i po zmianie lekcji.",
         "Zapisane kursy w Przejazdach pozostają widoczne podczas odświeżania.",
         "Ogłoszenia po zmianie sieci sprawdzają połączenie. Bez internetu przycisk „Pokaż więcej” korzysta z zapisanej listy.",
+        if (BuildConfig.UPDATE_CHECK) "Po zmianie kanału aktualizacji zobaczysz wynik dla wybranego kanału." else null,
         "Poprawione tabele i polskie znaki w ogłoszeniach. Mniejsze zużycie pamięci przy długich tekstach."
     )
 

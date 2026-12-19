@@ -45,4 +45,10 @@ class UpdateChannelSelectionTest {
         assertTrue(old.prerelease)
         assertFalse(UpdateChannel.STABLE.accepts(old.versionName, old.prerelease))
     }
+
+    @Test fun clockCorrectionCannotHideBannerIndefinitely() {
+        assertFalse(UpdateRepositoryImpl.isPostponed(10_000, 9_000))
+        assertTrue(UpdateRepositoryImpl.isPostponed(10_000, 10_000))
+        assertFalse(UpdateRepositoryImpl.isPostponed(10_000, 10_000 + UpdateRepositoryImpl.DISMISS_SECONDS))
+    }
 }

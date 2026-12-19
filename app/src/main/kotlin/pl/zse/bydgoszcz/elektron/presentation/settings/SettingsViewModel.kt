@@ -277,10 +277,12 @@ class SettingsViewModel @Inject constructor(
     private val _updateStatus = MutableStateFlow<UpdateStatus>(UpdateStatus.Idle)
     val updateStatus: StateFlow<UpdateStatus> = _updateStatus
 
+    private var updateJob: kotlinx.coroutines.Job? = null
+
     fun checkForUpdates() {
         if (_updateStatus.value == UpdateStatus.Checking) return
         _updateStatus.value = UpdateStatus.Checking
-        viewModelScope.launch {
+        updateJob = viewModelScope.launch {
             _updateStatus.value = updateRepo.check(force = true).fold(
                 onSuccess = { u -> if (u != null) UpdateStatus.Available(u) else UpdateStatus.UpToDate },
                 onFailure = { UpdateStatus.Failed }
@@ -292,6 +294,8 @@ class SettingsViewModel @Inject constructor(
     fun setUpdateChannel(channel: UpdateChannel) = writeSetting {
         if (channel == state.value.updateChannel) return@writeSetting
         settings.setUpdateChannel(channel)
+        // Wynik rozpoczętego sprawdzenia bety nie może zastąpić sprawdzania wersji stabilnej.
+        updateJob?.cancel()
         _updateStatus.value = UpdateStatus.Idle
         checkForUpdates()
     }

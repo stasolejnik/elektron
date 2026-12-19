@@ -91,6 +91,9 @@ object OkHttpClientProvider {
 
     private class RetryInterceptor(private val maxRetries: Int) : Interceptor {
         override fun intercept(chain: Interceptor.Chain): Response {
+            val request = chain.request()
+            // Powtórzenie nie może drugi raz wykonać operacji zmieniającej dane.
+            if (request.method != "GET" && request.method != "HEAD") return chain.proceed(request)
             var attempt = 0
             var lastError: IOException? = null
             while (attempt < maxRetries) {
@@ -98,7 +101,8 @@ object OkHttpClientProvider {
                 if (chain.call().isCanceled()) throw IOException("Canceled")
                 try {
                     val response = chain.proceed(chain.request())
-                    if (response.code in 500..599 && attempt < maxRetries - 1) {
+                    if (response.code in 500..599 && response.code != 501 && response.code != 505 &&
+                        response.header("Retry-After") == null && attempt < maxRetries - 1) {
                         response.close()
                         backoff(attempt)
                         attempt++
@@ -106,6 +110,8 @@ object OkHttpClientProvider {
                     }
                     return response
                 } catch (e: IOException) {
+                    if (e is java.net.ProtocolException || e is javax.net.ssl.SSLPeerUnverifiedException ||
+                        e is javax.net.ssl.SSLHandshakeException && e.cause is java.security.cert.CertificateException) throw e
                     lastError = e
                     if (attempt >= maxRetries - 1 || chain.call().isCanceled()) throw e
                     backoff(attempt)

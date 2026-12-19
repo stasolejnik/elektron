@@ -52,7 +52,7 @@ class UpdateRepositoryImpl @Inject constructor(
         // "Później" odkłada baner tej wersji na DISMISS_SECONDS (dawniej na zawsze - kto raz
         // kliknął "Później", nie dowiadywał się już o tej wersji).
         val postponed = dismissed != null && dismissed.message == update.versionName &&
-            Instant.now().epochSecond - dismissed.lastSyncEpochSeconds < DISMISS_SECONDS
+            isPostponed(dismissed.lastSyncEpochSeconds, Instant.now().epochSecond)
         when {
             !AppVersion.isNewer(update.versionName, currentVersion) -> null
             postponed -> null
@@ -93,9 +93,12 @@ class UpdateRepositoryImpl @Inject constructor(
                     GitHubReleases.parse(resp.body?.string() ?: throw IOException("GitHub: pusta odpowiedź"))
                 }
                 val newest = newestFor(channel, releases)
-                syncStateDao.upsert(SyncStateEntity(KEY_CHECKED, now, "ok", channel.name))
-                // Także "brak" - inaczej po zmianie kanału zostawała zapisana wersja z poprzedniego.
-                syncStateDao.upsert(SyncStateEntity(KEY_LATEST, now, "ok", newest?.let(::encode)))
+                // Jeden zapis Room. Po przerwaniu procesu nie można uznać starej
+                // wersji za świeży wynik sprawdzenia innego kanału.
+                syncStateDao.upsertAll(listOf(
+                    SyncStateEntity(KEY_CHECKED, now, "ok", channel.name),
+                    SyncStateEntity(KEY_LATEST, now, "ok", newest?.let(::encode))
+                ))
                 newest?.takeIf { AppVersion.isNewer(it.versionName, currentVersion) }
             }
         }
@@ -141,6 +144,7 @@ class UpdateRepositoryImpl @Inject constructor(
         const val KEY_CHECKED = "update_checked"
         const val KEY_LATEST = "update_latest"
         const val KEY_DISMISSED = "update_dismissed"
+        fun isPostponed(dismissedAt: Long, now: Long) = now - dismissedAt in 0 until DISMISS_SECONDS
         const val DISMISS_SECONDS = 3 * 24 * 60 * 60L
     }
 }
