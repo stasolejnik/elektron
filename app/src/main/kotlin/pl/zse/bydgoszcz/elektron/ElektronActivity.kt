@@ -218,16 +218,13 @@ class ElektronActivity : ComponentActivity() {
 
     private fun resolveDeepLink(intent: Intent?): String? {
         val link = resolveDeepLinkInner(intent)
-        Log.i(TAG, "Wynik: ${link ?: "brak deep linku (zwykłe otwarcie)"}")
+        Log.i(TAG, if (link == null) "Zwykłe otwarcie" else "Otwarcie z odnośnika")
         return link
     }
 
     private fun resolveDeepLinkInner(intent: Intent?): String? {
         intent ?: return null
-        // Diagnostyka (raport "Zgłoś problem"): akcja, data i same NAZWY kluczy extras - bez wartości.
         val data = intent.dataString
-        Log.i(TAG, "Intencja: action=${intent.action}, data=${data?.takeIf { it.startsWith("elektron://") } ?: data?.let { "(inny URI)" }}, " +
-            "extras=${runCatching { intent.extras?.keySet()?.sorted() }.getOrNull() ?: "[]"}")
         val fromNotif = intent.getStringExtra(LocalNotificationSink.EXTRA_DEEP_LINK)
         if (!fromNotif.isNullOrBlank()) {
             if (fromNotif.startsWith("http://") || fromNotif.startsWith("https://")) {
@@ -243,7 +240,7 @@ class ElektronActivity : ComponentActivity() {
         val lessonExtra = intent.getStringExtra(LessonLinks.EXTRA_LESSON)
         if (lessonExtra != null || data?.startsWith("elektron://") == true) {
             val r = LessonLinks.resolveIntent(lessonExtra, data, AppClock.today())
-            Log.i(TAG, "Lekcja: extra=$lessonExtra, źródło=${r.source}, ${r.reason}")
+            Log.i(TAG, "Lekcja: źródło=${r.source}, ${r.reason}")
             r.target?.let { return LessonLinks.deepLink(it) }
         }
         return when (intent.getStringExtra("elektron_shortcut")) {

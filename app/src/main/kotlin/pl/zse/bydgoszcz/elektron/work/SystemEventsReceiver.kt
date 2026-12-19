@@ -51,10 +51,12 @@ class SystemEventsReceiver : BroadcastReceiver() {
                 }
                 // goAsync daje ok. 10 s.
                 withTimeoutOrNull(5_000) {
-                    runCatchingCancellable { ep.noteScheduler().reschedule(force = true) }
-                        .onFailure { Log.w("SystemEvents", "Błąd przypomnień notatek", it) }
-                    runCatchingCancellable { ep.scheduler().reschedule() }
-                        .onFailure { Log.w("SystemEvents", "Błąd przypomnień lekcji", it) }
+                    // Przypomnienia i widżety dzielą limit czasu odbiornika. Wolny zapis
+                    // zlecenia WorkManagera nie może zatrzymać planowania alarmu widżetów.
+                    launch {
+                        runCatchingCancellable { ep.scheduler().reschedule(forceNotes = true) }
+                            .onFailure { Log.w("SystemEvents", "Błąd przypomnień lekcji", it) }
+                    }
                     // updateNow (czekamy), nie requestUpdate: tamto tylko startuje korutynę
                     // i od razu wraca, więc po finish() proces mógł zostać zamknięty, zanim
                     // widżety (np. z nowymi akcjami wierszy po aktualizacji) się przerysowały.
@@ -62,7 +64,8 @@ class SystemEventsReceiver : BroadcastReceiver() {
                     // Następny alarm od razu, nie dopiero po przerysowaniu w sesji Glance (ta po restarcie bywa odkładana).
                     runCatchingCancellable { ep.widgetUpdater().scheduleNextTick() }
                         .onFailure { Log.w("SystemEvents", "Nie udało się zaplanować odświeżenia widżetów", it) }
-                    ep.widgetUpdater().updateNow()
+                    runCatchingCancellable { ep.widgetUpdater().updateNow() }
+                        .onFailure { Log.w("SystemEvents", "Nie udało się odświeżyć widżetów", it) }
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { Log.w("SystemEvents", "Nie udało się odświeżyć po zdarzeniu systemowym", e) }

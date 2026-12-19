@@ -56,8 +56,8 @@ class LessonReminderScheduler @Inject constructor(
         scope.launch { reschedule() }
     }
 
-    suspend fun reschedule(now: LocalDateTime = LocalDateTime.now(AppClock.schoolZone)) = mutex.withLock {
-        runCatchingCancellable { noteReminders?.reschedule(now) }.onFailure {
+    suspend fun reschedule(now: LocalDateTime = LocalDateTime.now(AppClock.schoolZone), forceNotes: Boolean = false) = mutex.withLock {
+        runCatchingCancellable { noteReminders?.reschedule(now, force = forceNotes) }.onFailure {
             Log.w(TAG, "Nie udało się przeliczyć przypomnień notatek", it)
         }
         runCatchingCancellable { rescheduleLocked(now) }.onFailure {

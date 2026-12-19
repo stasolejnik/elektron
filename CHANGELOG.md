@@ -14,12 +14,14 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - Skrócone lekcje dla części klas nie zmieniają godzin całej szkoły. Poprawione rozpoznawanie zaprzeczeń, małych liter w nazwach klas i zawieszenia zajęć od lekcji 0. Zastępstwo znika po dzisiejszym dzwonku, także w dzień skrócony.
 - Zmiana samych uwag zastępstwa także uruchamia sprawdzenie przez push. Bez drugiego powiadomienia o tym samym wpisie bez klasy. Gdy nie da się pobrać planu nauczyciela, dotychczasowe przypisanie klasy i grupy pozostaje przy wpisie.
 - Plan, przypomnienia, odliczanie i dojazdy według czasu w Polsce także na telefonie w innej strefie.
+- Po restarcie telefonu widżety planują odświeżanie bez czekania na przypomnienia. Jeśli Android zablokuje usunięcie danych, aplikacja ponownie włącza zadania w tle i przelicza przypomnienia.
 - Wolne sale po północy przeliczają się także wtedy, gdy poprzednie sprawdzenie jeszcze się kończy. Po zmianie lekcji nie widać wyniku z poprzedniej.
 - Przejazdy pokazują zapisane kursy podczas odświeżania bez mignięcia pustej listy.
 - Ogłoszenia zachowują treść tabel wstawionych w inne tabele. Poprawione wyświetlanie opisów RSS z zakodowanymi znacznikami HTML i polskich znaków na stronach z odstępami w zapisie kodowania.
 - Po zmianie sieci lista ogłoszeń ponownie sprawdza połączenie. Bez internetu „Pokaż więcej” korzysta z lokalnej listy. Zmiana stanu sieci i postępu odświeżania nie powtarza wyszukiwania w całym archiwum.
 - Aktualizacje z GitHuba po zmianie kanału pokazują wynik bieżącego sprawdzenia. Cofnięcie zegara nie wydłuża odłożenia banera aktualizacji.
 - „Zgłoś problem” pomija także ostrzeżenia i błędy Przejazdów. Raport ma ograniczony rozmiar. Blokada przeglądarki lub poczty przez system nie zamyka aplikacji.
+- Czytnik ekranu na kafelku najbliższej lekcji po zmianie klasy lub braku lekcji nie odczytuje poprzedniej lekcji. Na Androidzie 8 i 9 nie powtarza czasu.
 - Długie ogłoszenia wymagają mniej kopiowania tekstu. Głęboko zagnieżdżone fragmenty otwierają się jako tekst. Podgląd i zdjęcie pochodzą z jednego odczytu opisu RSS.
 - Mniej zbędnych ponowień po błędach połączenia i gdy serwer prosi o odczekanie. Wynik sprawdzenia aktualizacji i jego data zapisują się razem.
 - Trasa pojazdu z osobnego zapytania BUSearch, odświeżanie z ETag. Pamięć podręczna obrazków według nagłówków serwera, aktualizacja bibliotek i targetSdk 36.

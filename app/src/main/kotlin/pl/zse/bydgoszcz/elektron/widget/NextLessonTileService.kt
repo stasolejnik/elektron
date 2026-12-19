@@ -42,7 +42,8 @@ class NextLessonTileService : TileService() {
             val state = runCatchingCancellable { WidgetDataLoader.load(applicationContext) }
                 .onFailure { Log.w(TAG, "Nie udało się wczytać danych kafelka", it) }
                 .getOrNull()
-            render(state)
+            runCatching { render(state) }
+                .onFailure { Log.w(TAG, "Kafelek jest już niedostępny", it) }
         }
     }
 
@@ -62,7 +63,8 @@ class NextLessonTileService : TileService() {
             is WidgetState.Ready -> {
                 val lesson = state.focus
                 val now = AppClock.time()
-                tile.label = "${lesson.number}. ${lesson.title}"
+                val title = "${lesson.number}. ${lesson.title}"
+                tile.label = title
                 val sub = when {
                     state.focusIsNow ->
                         "Teraz · zostało ${LessonClock.minutesCeil(now, lesson.timeTo)} min"
@@ -75,23 +77,26 @@ class NextLessonTileService : TileService() {
                     else -> "${state.dayLabel} ${lesson.timeFrom}" + (lesson.room?.let { " · " + Rooms.label(it) } ?: "")
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = sub
-                else tile.label = "${lesson.number}. ${lesson.title} · $sub"
-                tile.contentDescription = "Najbliższa lekcja: ${tile.label}, $sub"
+                else tile.label = "$title · $sub"
+                tile.contentDescription = "Najbliższa lekcja: $title, $sub"
                 tile.state = if (state.focusIsNow) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             }
             WidgetState.Failed -> {
                 tile.label = "eLektron"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = "Błąd odczytu danych"
+                tile.contentDescription = "eLektron: Błąd odczytu danych"
                 tile.state = Tile.STATE_INACTIVE
             }
             WidgetState.NoClass -> {
                 tile.label = "eLektron"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = "Wybierz klasę"
+                tile.contentDescription = "eLektron: Wybierz klasę"
                 tile.state = Tile.STATE_INACTIVE
             }
             else -> {
                 tile.label = "eLektron"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = "Brak lekcji"
+                tile.contentDescription = "eLektron: Brak lekcji"
                 tile.state = Tile.STATE_INACTIVE
             }
         }

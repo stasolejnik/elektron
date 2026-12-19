@@ -49,7 +49,7 @@ object WidgetDiagnostics {
         val late = if (planned > 0) (nowMs - planned) / 1000 else -1
         // Chwile alarmów z ostatniej godziny: limit alarmów "także w bezczynności" to 72 na godzinę.
         val hour = (p.getString(FIRED_HOUR, "") ?: "").split(',').mapNotNull { it.toLongOrNull() }
-            .filter { nowMs - it < 3_600_000L } + nowMs
+            .filter { nowMs - it in 0 until 3_600_000L } + nowMs
         p.edit().putLong(FIRED, nowMs).putLong(FIRED_LATE, late)
             .putLong(FIRED_DAY, day).putInt(FIRED_TODAY, count).putString(FIRED_HOUR, hour.joinToString(","))
             .putString(HISTORY, history(p, "alarm ${clock(nowMs)} (+$late s)${power(context)}", nowMs)).apply()
@@ -103,7 +103,7 @@ object WidgetDiagnostics {
             p.getString(FAILURE, null)?.let { add("Widżety: ostatni błąd" to it) }
             WIDGETS.forEach { (label, _) -> p.getString("render_$label", null)?.let { add("Widżet $label" to it) } }
             val now = System.currentTimeMillis()
-            val lastHour = (p.getString(FIRED_HOUR, "") ?: "").split(',').mapNotNull { it.toLongOrNull() }.count { now - it < 3_600_000L }
+            val lastHour = (p.getString(FIRED_HOUR, "") ?: "").split(',').mapNotNull { it.toLongOrNull() }.count { now - it in 0 until 3_600_000L }
             add("Widżety: alarmy w ostatniej godzinie" to lastHour.toString())
             p.getString(HISTORY, null)?.let { add("Widżety: historia" to it.replace("\n", " | ")) }
         } + systemLimits(context) + exitReasons(context)

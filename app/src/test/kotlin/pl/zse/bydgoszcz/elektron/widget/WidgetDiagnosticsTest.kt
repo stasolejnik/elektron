@@ -53,4 +53,11 @@ class WidgetDiagnosticsTest {
         assertTrue(history, history.contains("plan na") && history.contains("alarm") && history.endsWith("narysowano 2"))
         assertEquals("1", r["Widżety: alarmy w ostatniej godzinie"])
     }
+
+    @Test fun clockCorrectionDropsAlarmsFromTheFuture() {
+        val now = System.currentTimeMillis()
+        WidgetDiagnostics.tickFired(context, nowMs = now + 86_400_000)
+        WidgetDiagnostics.tickFired(context, nowMs = now)
+        assertEquals("1", report()["Widżety: alarmy w ostatniej godzinie"])
+    }
 }
