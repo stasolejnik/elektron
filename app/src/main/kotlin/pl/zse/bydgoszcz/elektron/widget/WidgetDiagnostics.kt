@@ -44,7 +44,7 @@ object WidgetDiagnostics {
     fun tickFired(context: Context, nowMs: Long = System.currentTimeMillis()) = runCatching {
         val p = prefs(context)
         val planned = p.getLong(PLANNED, 0L)
-        val day = (nowMs + ZoneId.systemDefault().rules.getOffset(Instant.ofEpochMilli(nowMs)).totalSeconds * 1000L) / 86_400_000L
+        val day = localDay(nowMs)
         val count = if (p.getLong(FIRED_DAY, -1L) == day) p.getInt(FIRED_TODAY, 0) + 1 else 1
         val late = if (planned > 0) (nowMs - planned) / 1000 else -1
         // Chwile alarmów z ostatniej godziny: limit alarmów "także w bezczynności" to 72 na godzinę.
@@ -84,8 +84,11 @@ object WidgetDiagnostics {
         prefs(context).edit().putString("render_$widget", "${format(nowMs)} · ${summary.take(80)}").apply()
     }
 
+    private fun localDay(ms: Long): Long =
+        Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+
     /** Linie do raportu "Zgłoś problem". */
-    fun report(context: Context): List<Pair<String, String>> = runCatching {
+    fun report(context: Context, nowMs: Long = System.currentTimeMillis()): List<Pair<String, String>> = runCatching {
         val p = prefs(context)
         val manager = AppWidgetManager.getInstance(context)
         val counts = WIDGETS.joinToString(", ") { (label, receiver) ->
@@ -94,16 +97,16 @@ object WidgetDiagnostics {
         }
         val planned = p.getLong(PLANNED, 0L)
         val fired = p.getLong(FIRED, 0L)
+        val today = if (p.getLong(FIRED_DAY, -1L) == localDay(nowMs)) p.getInt(FIRED_TODAY, 0) else 0
         buildList {
             add("Widżety na ekranie" to counts)
             add("Widżety: następny alarm" to if (planned > 0) format(planned) + (if (p.getBoolean(PLANNED_EXACT, false)) " (dokładny)" else " (przybliżony)") +
-                (if (planned < System.currentTimeMillis()) " - minął" else "") else "brak")
-            add("Widżety: ostatni alarm" to if (fired > 0) format(fired) + " (spóźnienie ${p.getLong(FIRED_LATE, -1)} s, dziś ${p.getInt(FIRED_TODAY, 0)})" else "brak")
+                (if (planned < nowMs) " - minął" else "") else "brak")
+            add("Widżety: ostatni alarm" to if (fired > 0) format(fired) + " (spóźnienie ${p.getLong(FIRED_LATE, -1)} s, dziś $today)" else "brak")
             add("Widżety: ostatnie odświeżenie" to p.getLong(UPDATED, 0L).let { if (it > 0) format(it) else "brak" })
             p.getString(FAILURE, null)?.let { add("Widżety: ostatni błąd" to it) }
             WIDGETS.forEach { (label, _) -> p.getString("render_$label", null)?.let { add("Widżet $label" to it) } }
-            val now = System.currentTimeMillis()
-            val lastHour = (p.getString(FIRED_HOUR, "") ?: "").split(',').mapNotNull { it.toLongOrNull() }.count { now - it in 0 until 3_600_000L }
+            val lastHour = (p.getString(FIRED_HOUR, "") ?: "").split(',').mapNotNull { it.toLongOrNull() }.count { nowMs - it in 0 until 3_600_000L }
             add("Widżety: alarmy w ostatniej godzinie" to lastHour.toString())
             p.getString(HISTORY, null)?.let { add("Widżety: historia" to it.replace("\n", " | ")) }
         } + systemLimits(context) + exitReasons(context)
