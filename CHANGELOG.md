@@ -17,6 +17,7 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - Wolne sale po północy przeliczają się także wtedy, gdy poprzednie sprawdzenie jeszcze się kończy. Po zmianie lekcji nie widać wyniku z poprzedniej.
 - Przejazdy pokazują zapisane kursy podczas odświeżania bez mignięcia pustej listy.
 - Ogłoszenia zachowują treść tabel wstawionych w inne tabele. Poprawione wyświetlanie opisów RSS z zakodowanymi znacznikami HTML i polskich znaków na stronach z odstępami w zapisie kodowania.
+- Po zmianie sieci lista ogłoszeń ponownie sprawdza połączenie. Bez internetu „Pokaż więcej” korzysta z lokalnej listy. Zmiana stanu sieci i postępu odświeżania nie powtarza wyszukiwania w całym archiwum.
 - Długie ogłoszenia wymagają mniej kopiowania tekstu. Głęboko zagnieżdżone fragmenty otwierają się jako tekst. Podgląd i zdjęcie pochodzą z jednego odczytu opisu RSS.
 - Trasa pojazdu z osobnego zapytania BUSearch, odświeżanie z ETag. Pamięć podręczna obrazków według nagłówków serwera, aktualizacja bibliotek i targetSdk 36.
 

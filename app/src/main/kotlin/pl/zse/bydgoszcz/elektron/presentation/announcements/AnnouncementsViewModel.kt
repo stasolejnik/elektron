@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.announcements
 
+import kotlinx.coroutines.flow.distinctUntilChanged
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncRequest
 import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
@@ -81,7 +82,8 @@ class AnnouncementsViewModel @Inject constructor(
 
     /** Ogłoszenie z tekstem znormalizowanym raz (a nie przy każdym wciśnięciu klawisza). */
     private data class Indexed(val ann: Announcement, val text: String)
-    private data class Selection(val items: List<Indexed>, val query: String, val favorites: Boolean, val favoriteCount: Int, val offline: Boolean)
+    private data class Selection(val items: List<Indexed>, val query: String, val favorites: Boolean,
+        val favoriteCount: Int, val searching: Boolean)
 
     private data class Flags(val loadingMore: Boolean, val error: Boolean, val exhausted: Boolean, val initialPending: Boolean)
 
@@ -148,8 +150,18 @@ class AnnouncementsViewModel @Inject constructor(
         }
     }
 
-    private val indexed = repo.observeAll().map { list ->
-        list.map { Indexed(it, SearchText.normalize(it.title + " " + (it.excerpt ?: ""))) }
+    private val indexed = repo.observeAll().distinctUntilChanged().map { list ->
+        val all = list.map { Indexed(it, SearchText.normalize(it.title + " " + (it.excerpt ?: ""))) }
+        all to all.filter { it.ann.isFavorite }
+    }
+
+    // Zmiana sieci, postępu czy liczby widocznych kart nie wymaga ponownego
+    // wyszukiwania we wszystkich ogłoszeniach.
+    private val selection = combine(indexed, query, favoritesOnly) { (all, saved), q, favorites ->
+        val words = SearchText.normalize(q).split(' ').filter { it.isNotBlank() }
+        val pool = if (favorites) saved else all
+        val found = if (words.isEmpty()) pool else pool.filter { ix -> words.all { it in ix.text } }
+        Selection(found, q, favorites, saved.size, words.isNotEmpty())
     }
     private val refreshing = MutableStateFlow(false)
     private val loadingMore = MutableStateFlow(false)
@@ -168,28 +180,19 @@ class AnnouncementsViewModel @Inject constructor(
     }
 
     val state: StateFlow<State> = combine(
-        combine(indexed, query, favoritesOnly, network.online) { all, q, favorites, online ->
-            val saved = all.filter { it.ann.isFavorite }
-            // Offline cała zapisana lista (jak na stronie głównej): tytuł, data i zapowiedź są w pamięci telefonu, a okno
-            // ogłoszenia bez pobranej treści pokazuje zapowiedź i "Spróbuj ponownie". Dawniej tylko wpisy z pobraną treścią -
-            // zwykle pusta lista "Brak zapisanych ogłoszeń", choć strona główna w tym samym czasie pokazywała ogłoszenia.
-            Selection(if (favorites) saved else all, q, favorites, saved.size, !online)
-        },
+        selection,
+        network.online,
         visibleCount,
         refreshing,
         combine(loadingMore, loadMoreError, archiveExhausted, coordinator.initialSyncPending) { l, e, x, p ->
             Flags(l, e, x, p)
         }
-    ) { (all, q, favorites, favoriteCount, offline), count, refresh, flags ->
+    ) { (all, q, favorites, favoriteCount, searching), online, count, refresh, flags ->
+        val offline = !online
         val loading = !favorites && flags.loadingMore
-        val error = !favorites && flags.error
+        val error = !favorites && !offline && flags.error
         val exhausted = flags.exhausted
-        val words = SearchText.normalize(q).split(' ').filter { it.isNotBlank() }
-        val searching = words.isNotEmpty()
-        val items = if (searching) {
-            // Wszystkie słowa muszą wystąpić (bez względu na wielkość liter i polskie znaki).
-            all.filter { ix -> words.all { w -> ix.text.contains(w) } }.map { it.ann }
-        } else all.take(count).map { it.ann }
+        val items = (if (searching) all else all.take(count)).map { it.ann }
         State(
             items = items,
             // "Pokaż więcej" jest dostępne, dopóki są wpisy w bazie ALBO archiwum strony
@@ -215,7 +218,7 @@ class AnnouncementsViewModel @Inject constructor(
 
     fun loadMore() {
         // Ulubione są lokalne: nie czekają na pobieranie archiwum rozpoczęte w innej zakładce.
-        if (favoritesOnly.value) {
+        if (favoritesOnly.value || state.value.offline) {
             visibleCount.value += PAGE_SIZE
             return
         }
@@ -223,7 +226,7 @@ class AnnouncementsViewModel @Inject constructor(
         loadingMore.value = true
         val shown = state.value.items.size
         val requestedQuery = query.value
-        val searching = requestedQuery.isNotBlank()
+        val searching = SearchText.normalize(requestedQuery).isNotBlank()
         viewModelScope.launch {
             try {
                 val requestedGeneration = repo.archiveGeneration.first()
@@ -234,6 +237,7 @@ class AnnouncementsViewModel @Inject constructor(
                     return@launch
                 }
                 // Baza wyczerpana — starsze wpisy z archiwum strony szkoły.
+                if (state.value.offline) return@launch
                 loadMoreError.value = false
                 repo.loadOlder()
                     .onSuccess { r ->

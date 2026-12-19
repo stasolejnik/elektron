@@ -14,6 +14,7 @@ import org.robolectric.annotation.Config
 import pl.zse.bydgoszcz.elektron.data.remote.dto.*
 import pl.zse.bydgoszcz.elektron.data.remote.sources.*
 import pl.zse.bydgoszcz.elektron.data.repository.inMemoryDb
+import pl.zse.bydgoszcz.elektron.data.repository.networkSnapshots
 import pl.zse.bydgoszcz.elektron.work.NotificationSink
 import java.io.IOException
 import pl.zse.bydgoszcz.elektron.domain.model.*
@@ -54,10 +55,11 @@ class AnnouncementsOfflineTest {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val fixture = TestCoordinator(context, db, FakeSettings(classId = null), Offline, Offline, Offline, Offline)
             val list = listOf(announcement("a", saved = false, minutesAgo = 5), announcement("b", saved = true, minutesAgo = 10))
+            var countCalls = 0
             val repo = object : AnnouncementsRepository by fixture.announcementsRepo {
                 override fun observeAll(): Flow<List<Announcement>> = flowOf(list)
                 override val archiveGeneration = flowOf(0L)
-                override suspend fun count(): Int = list.size
+                override suspend fun count(): Int { countCalls++; return list.size }
             }
             val offline = object : NetworkStatus { override val online: Flow<Boolean> = flowOf(false) }
             val vm = AnnouncementsViewModel(repo, fixture.coordinator, offline).also { created = it }
@@ -66,6 +68,40 @@ class AnnouncementsOfflineTest {
             val state = vm.state.first { it.ready }
             assertTrue(state.offline)
             assertEquals(listOf("a", "b"), state.items.map { it.id })
+            vm.setQuery("zapowiedz B")
+            assertEquals(listOf("b"), vm.state.first { it.query == "zapowiedz B" }.items.map { it.id })
+            vm.loadMore()
+            runCurrent()
+            assertEquals(0, countCalls)
         } finally { owner.clearAndAwait(*listOfNotNull(created).toTypedArray()); db.close(); Dispatchers.resetMain() }
+    }
+
+    @Test fun connectionIsReadAfterRegistrationAndRecoversAfterTemporaryError() = runTest {
+        var registered = false
+        var changed: () -> Unit = {}
+        var fail = false
+        val states = mutableListOf<Boolean>()
+        val online = networkSnapshots(register = { notify ->
+            changed = notify
+            registered = true
+            val stop: () -> Unit = { registered = false }
+            stop
+        }, current = {
+            check(registered)
+            if (fail) throw SecurityException()
+            false
+        })
+        val job = launch { online.take(3).toList(states) }
+        runCurrent()
+        assertTrue(registered)
+        assertEquals(listOf(false), states)
+        fail = true
+        changed()
+        runCurrent()
+        fail = false
+        changed()
+        job.join()
+        assertEquals(listOf(false, true, false), states)
+        assertFalse(registered)
     }
 }

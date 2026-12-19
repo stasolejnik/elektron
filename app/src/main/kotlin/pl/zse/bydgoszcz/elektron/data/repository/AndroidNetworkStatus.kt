@@ -1,5 +1,9 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.map
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -19,23 +23,37 @@ import javax.inject.Singleton
  */
 @Singleton
 class AndroidNetworkStatus @Inject constructor(@ApplicationContext private val context: Context) : NetworkStatus {
-    override val online: Flow<Boolean> = callbackFlow {
-        val cm = context.getSystemService(ConnectivityManager::class.java)
-        if (cm == null) { trySend(true); awaitClose { }; return@callbackFlow }
-        fun current() = cm.getNetworkCapabilities(cm.activeNetwork)
-            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            // Domyślna sieć: zmiana na inną przychodzi jako onAvailable nowej, utrata bez zastępstwa - onLost.
-            override fun onAvailable(network: Network) {
-                trySend(cm.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ?: true)
+    override val online: Flow<Boolean> = networkSnapshots(
+        register = { changed ->
+            val cm = context.getSystemService(ConnectivityManager::class.java)
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = changed()
+                override fun onLost(network: Network) = changed()
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = changed()
             }
-            override fun onLost(network: Network) { trySend(false) }
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                trySend(caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
-            }
+            cm?.registerDefaultNetworkCallback(callback)
+            val unregister: () -> Unit = { cm?.unregisterNetworkCallback(callback) }
+            unregister
+        },
+        current = {
+            val cm = context.getSystemService(ConnectivityManager::class.java)
+            cm == null || cm.getNetworkCapabilities(cm.activeNetwork)
+                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         }
-        trySend(current())
-        runCatching { cm.registerDefaultNetworkCallback(callback) }.onFailure { trySend(true) }
-        awaitClose { runCatching { cm.unregisterNetworkCallback(callback) } }
-    }.distinctUntilChanged()
+    ).flowOn(Dispatchers.IO)
 }
+
+// Najpierw nasłuch, potem pierwszy odczyt. Zdarzenie starej sieci nie przesądza
+// o stanie nowej. Odczyt poza callbackiem Androida, także po serii zmian.
+internal fun networkSnapshots(register: (() -> Unit) -> (() -> Unit), current: () -> Boolean): Flow<Boolean> =
+    callbackFlow<Unit> {
+        val unregister = try {
+            register { trySend(Unit) }
+        } catch (_: RuntimeException) {
+            null
+        }
+        trySend(Unit)
+        awaitClose { if (unregister != null) runCatching { unregister() } }
+    }.conflate().map {
+        try { current() } catch (_: RuntimeException) { true }
+    }.distinctUntilChanged()

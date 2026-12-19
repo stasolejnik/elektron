@@ -20,6 +20,7 @@ object Changelog {
         "Plan, przypomnienia i dojazdy według czasu w Polsce także za granicą.",
         "Wolne sale odświeżają się po północy i po zmianie lekcji.",
         "Zapisane kursy w Przejazdach pozostają widoczne podczas odświeżania.",
+        "Ogłoszenia po zmianie sieci sprawdzają połączenie. Bez internetu przycisk „Pokaż więcej” korzysta z zapisanej listy.",
         "Poprawione tabele i polskie znaki w ogłoszeniach. Mniejsze zużycie pamięci przy długich tekstach."
     )
 
