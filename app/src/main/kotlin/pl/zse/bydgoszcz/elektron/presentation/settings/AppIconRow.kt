@@ -1,6 +1,8 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -45,12 +47,12 @@ private fun AppIconDialog(selected: AppIcon, onSelect: (AppIcon) -> Unit, onDism
         onDismissRequest = onDismiss,
         title = { Text("Ikona aplikacji") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     AppIcon.entries.forEach { icon ->
                         val isSelected = icon == selected
                         Column(
-                            Modifier.clip(RoundedCornerShape(16.dp))
+                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
                                 .selectable(isSelected, role = Role.RadioButton) { onSelect(icon) }
                                 .padding(8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally

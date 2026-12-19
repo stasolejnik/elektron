@@ -27,6 +27,7 @@ object Changelog {
         if (BuildConfig.UPDATE_CHECK) "Po zmianie kanału aktualizacji zobaczysz wynik dla wybranego kanału." else null,
         "Błędy odczytu notatek i ulubionych nie ujawniają ich treści w logach. Raport pomija też błędy Przejazdów.",
         "Gdy Android blokuje przeglądarkę lub pocztę, aplikacja pozostaje otwarta.",
+        "Skróty po przytrzymaniu ikony mieszczą się w limicie telefonu. Po przerwaniu zmiany ikony aplikacja usuwa duplikat przy następnym uruchomieniu.",
         "Czytnik ekranu na kafelku najbliższej lekcji pomija nieaktualne informacje i nie powtarza czasu na Androidzie 8 i 9."
     )
 

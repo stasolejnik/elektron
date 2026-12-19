@@ -31,12 +31,14 @@ object AppIcons {
      */
     private const val RETIRED_ALIAS = "pl.zse.bydgoszcz.elektron.IconClear"
 
-    /** Przy starcie: wycofana ikona -> domyślna. */
+    /** Proces może zakończyć się po włączeniu nowej ikony, zanim wyłączy poprzednią. */
     fun migrate(context: Context) {
         val retired = ComponentName(context.packageName, RETIRED_ALIAS)
-        if (context.packageManager.getComponentEnabledSetting(retired) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return
-        Log.i(TAG, "Wycofana ikona bez tła - przywracam domyślną")
-        set(context, AppIcon.DEFAULT, force = true)
+        val oldIcon = context.packageManager.getComponentEnabledSetting(retired) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        val active = AppIcon.entries.filter { enabled(context, it) }
+        if (!oldIcon && active.size == 1) return
+        // Przy dwóch aktywnych zachowaj tę, którą pokazują Ustawienia.
+        set(context, active.firstOrNull() ?: AppIcon.DEFAULT, force = true)
     }
 
     fun current(context: Context): AppIcon =
@@ -85,16 +87,28 @@ object AppShortcuts {
         refresh(context)
     }
 
-    fun refresh(context: Context) {
-        val manager = context.getSystemService(ShortcutManager::class.java) ?: return
-        val icon = AppIcons.current(context)
-        val items = buildList {
+    // Przekroczenie limitu odrzuca cały zestaw. Strona główna jest dostępna
+    // również po dotknięciu ikony, więc przy czterech miejscach ustępuje Przejazdom.
+    internal fun targets(transitVisible: Boolean, limit: Int): List<Triple<String, String, String>> =
+        buildList {
             add(Triple("plan", "timetable", "Plan lekcji"))
             add(Triple("zastepstwa", "substitutions", "Zastępstwa"))
-            if (transitTab) add(Triple(TRANSIT_ID, "transit", "Przejazdy"))
+            if (transitVisible) add(Triple(TRANSIT_ID, "transit", "Przejazdy"))
             add(Triple("ogloszenia", "announcements", "Ogłoszenia"))
             add(Triple("start", "dashboard", "Strona główna"))
-        }
+        }.take(limit.coerceAtLeast(0))
+
+    fun refresh(context: Context) {
+        runCatching {
+            val manager = context.getSystemService(ShortcutManager::class.java) ?: return
+            publish(context, manager, transitTab)
+        }.onFailure { Log.w(TAG, "Nie udało się zapisać skrótów", it) }
+    }
+
+    private fun publish(context: Context, manager: ShortcutManager, transitVisible: Boolean) {
+        val items = targets(transitVisible, manager.maxShortcutCountPerActivity)
+        if (items.isEmpty()) return
+        val icon = AppIcons.current(context)
         val shortcuts = items.mapIndexed { rank, (id, target, label) ->
             ShortcutInfo.Builder(context, id)
                 .setShortLabel(label)
@@ -106,15 +120,15 @@ object AppShortcuts {
                 .setRank(rank)
                 .build()
         }
-        runCatching {
-            // Skrót Odjazdów przypięty na ekranie głównym: nieaktywny, gdy zakładka wyłączona.
-            if (transitTab) manager.enableShortcuts(listOf(TRANSIT_ID))
+        // Przypięty skrót pozostaje na pulpicie także po usunięciu z dynamicznych.
+        val pinned = manager.pinnedShortcuts.firstOrNull { it.id == TRANSIT_ID }
+        if (pinned != null && pinned.isEnabled != transitVisible) {
+            if (transitVisible) manager.enableShortcuts(listOf(TRANSIT_ID))
             else manager.disableShortcuts(listOf(TRANSIT_ID), "Zakładka Przejazdy jest wyłączona")
-            // Bez zmian - bez zapisu: Android ogranicza liczbę zapisów skrótów z tła (start procesu
-            // przez synchronizację w tle zdarza się wiele razy dziennie).
-            val signature = { list: List<ShortcutInfo> -> list.sortedBy { it.rank }.map { "${it.id}|${it.activity}|${it.shortLabel}" } }
-            if (signature(manager.dynamicShortcuts) != signature(shortcuts)) manager.setDynamicShortcuts(shortcuts)
-        }.onFailure { Log.w(TAG, "Nie udało się zapisać skrótów", it) }
+        }
+        // Android ogranicza liczbę zapisów skrótów z tła.
+        val signature = { list: List<ShortcutInfo> -> list.sortedBy { it.rank }.map { "${it.id}|${it.activity}|${it.shortLabel}" } }
+        if (signature(manager.dynamicShortcuts) != signature(shortcuts)) manager.setDynamicShortcuts(shortcuts)
     }
 
     /** Extra rozpoznawany przez ElektronActivity (ten sam co w widżetach). */

@@ -57,4 +57,29 @@ class AppLauncherTest {
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, pm.getComponentEnabledSetting(retired))
         assertEquals(listOf(AppIcon.DEFAULT), enabledAliases())
     }
+
+    @Test fun smallShortcutLimitKeepsSchoolActionsFirst() {
+        fun ids(visible: Boolean, limit: Int) = AppShortcuts.targets(visible, limit).map { it.first }
+        assertEquals(listOf("plan", "zastepstwa", "odjazdy", "ogloszenia"), ids(true, 4))
+        assertEquals(listOf("plan", "zastepstwa", "ogloszenia", "start"), ids(false, 4))
+        assertEquals(listOf("plan", "zastepstwa"), ids(true, 2))
+        assertEquals(emptyList<String>(), ids(true, 0))
+    }
+
+    @Test fun restartAfterInterruptedChangeKeepsExactlyOneIcon() {
+        val pm = context.packageManager
+        fun set(icon: AppIcon, state: Int) = pm.setComponentEnabledSetting(
+            AppIcons.component(context, icon), state, PackageManager.DONT_KILL_APP)
+        set(AppIcon.CYAN, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+        AppIcons.migrate(context)
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            pm.getComponentEnabledSetting(AppIcons.component(context, AppIcon.CYAN)))
+        assertEquals(AppIcon.DEFAULT, AppIcons.current(context))
+        set(AppIcon.DEFAULT, PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+        AppIcons.migrate(context)
+        assertEquals(listOf(AppIcon.DEFAULT), enabledAliases())
+        AppIcons.set(context, AppIcon.CYAN)
+        AppIcons.migrate(context)
+        assertEquals(listOf(AppIcon.CYAN), enabledAliases())
+    }
 }

@@ -239,6 +239,10 @@ ze skrótem. Jeśli nie udało się pobrać treści ulubionego ogłoszenia, otw�
 
 ## Nawigacja i przycisk „Więcej”
 
+Przytrzymaj ikonę aplikacji na ekranie głównym telefonu, aby otworzyć skróty. Na początku są
+**Plan lekcji** i **Zastępstwa**. Liczba skrótów zależy od telefonu. Jeśli masz włączoną zakładkę
+Przejazdy, jej skrót pojawi się przed Ogłoszeniami.
+
 Zakładki przełączasz dolnym paskiem albo przesuwając ekran palcem w bok. Na tablecie i na telefonie obróconym
 poziomo pasek jest z boku ekranu i ma wszystkie zakładki.
 
