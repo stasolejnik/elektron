@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.setup
 
+import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncRequest
 import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
@@ -44,15 +45,19 @@ class SetupViewModel @Inject constructor(
     init { refresh() }
 
     fun refresh() {
+        if (!_loading.compareAndSet(false, true)) return
+        _error.value = null
         viewModelScope.launch {
-            _loading.value = true
-            _error.value = null
-            // Lista klas przez koordynator (nie wchodzi w trwający sync / reset bazy).
-            coordinator.sync(SyncRequest.of(SyncOutcome.SIDEBAR)).failures[SyncOutcome.SIDEBAR]?.let {
-                _error.value = SyncErrors.userMessage(it)
-                Log.w(TAG, "lista klas: synchronizacja nieudana", it)
+            try {
+                val result = runCatchingCancellable { coordinator.sync(SyncRequest.of(SyncOutcome.SIDEBAR)) }
+                val failure = result.exceptionOrNull() ?: result.getOrNull()?.failures?.get(SyncOutcome.SIDEBAR)
+                if (failure != null) {
+                    _error.value = SyncErrors.userMessage(failure)
+                    Log.w(TAG, "Lista klas: synchronizacja nieudana", failure)
+                }
+            } finally {
+                _loading.value = false
             }
-            _loading.value = false
         }
     }
 

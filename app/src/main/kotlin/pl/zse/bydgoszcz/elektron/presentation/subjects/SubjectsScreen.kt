@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.subjects
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -165,7 +167,7 @@ private fun EditSubjectDialog(
         onDismissRequest = onDismiss,
         title = { Text(item.key) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 OutlinedTextField(
                     enabled = !saving,
@@ -190,7 +192,7 @@ private fun EditSubjectDialog(
         confirmButton = { TextButton(enabled = !saving, onClick = { onSave(name, color) }) { Text("Zapisz") } },
         dismissButton = {
             Row {
-                if (!item.style.isDefault) TextButton(onClick = onReset) { Text("Przywróć") }
+                if (!item.style.isDefault) TextButton(enabled = !saving, onClick = onReset) { Text("Przywróć") }
                 TextButton(onClick = onDismiss) { Text("Anuluj") }
             }
         }

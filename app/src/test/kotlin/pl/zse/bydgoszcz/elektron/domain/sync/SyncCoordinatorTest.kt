@@ -827,6 +827,10 @@ class SyncCoordinatorTest {
             owner.put("restored", restored)
             restored.startEditing("o3")
             assertEquals("1/2", restored.state.first { it.ready }.selections["ang"])
+            settings.setSelectedClassId("o4")
+            val switched = withTimeout(10_000) { restored.state.first { it.classId == "o4" } }
+            assertTrue(switched.selections.isEmpty())
+            assertFalse(switched.hasChanges)
             restored.startEditing("o4")
             assertTrue(restored.state.first { it.selections.isEmpty() }.selections.isEmpty())
         } finally { owner.clearAndAwait(*created.toTypedArray()); Dispatchers.resetMain() }

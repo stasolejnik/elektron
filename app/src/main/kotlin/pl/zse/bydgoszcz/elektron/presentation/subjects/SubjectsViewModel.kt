@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.subjects
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,12 +43,12 @@ class SubjectsViewModel @Inject constructor(
         .flatMapLatest { (cid, day) ->
             if (cid == null) flowOf(emptyList())
             else timetableRepo.observeLessons(cid, day.minusDays(7), day.plusDays(28))
-        }
+        }.map { lessons ->
+            lessons.asSequence().flatMap { it.groups.asSequence() }.mapNotNull { SubjectStyles.key(it.subject) }
+                .distinct().sortedBy { it.lowercase() }.toList()
+        }.distinctUntilChanged()
 
-    val state: StateFlow<State> = combine(subjectKeys, settings.subjectStyles) { lessons, styles ->
-        val keys = lessons.flatMap { l -> l.groups.mapNotNull { SubjectStyles.key(it.subject) } }
-            .distinct()
-            .sortedBy { it.lowercase() }
+    val state: StateFlow<State> = combine(subjectKeys, settings.subjectStyles) { keys, styles ->
         State(loading = false, items = keys.map { Item(it, styles[it] ?: SubjectStyle()) })
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())
 

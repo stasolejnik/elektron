@@ -18,6 +18,7 @@ object Changelog {
         "Skrócone lekcje dla wybranych klas nie zmieniają godzin dla całej szkoły.",
         "Powiadomienia także po zmianie samych uwag zastępstwa, bez powtarzania tego samego wpisu bez klasy.",
         "Plan, przypomnienia i dojazdy według czasu w Polsce także za granicą.",
+        "Wybór klasy, grup i koloru przedmiotu można przewijać w poziomej orientacji ekranu i przy dużej czcionce.",
         "Po restarcie telefonu widżety planują odświeżanie bez czekania na przypomnienia.",
         "Wolne sale odświeżają się po północy i po zmianie lekcji.",
         "Zapisane kursy w Przejazdach pozostają widoczne podczas odświeżania.",

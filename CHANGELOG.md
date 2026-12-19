@@ -14,6 +14,7 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - Skrócone lekcje dla części klas nie zmieniają godzin całej szkoły. Poprawione rozpoznawanie zaprzeczeń, małych liter w nazwach klas i zawieszenia zajęć od lekcji 0. Zastępstwo znika po dzisiejszym dzwonku, także w dzień skrócony.
 - Zmiana samych uwag zastępstwa także uruchamia sprawdzenie przez push. Bez drugiego powiadomienia o tym samym wpisie bez klasy. Gdy nie da się pobrać planu nauczyciela, dotychczasowe przypisanie klasy i grupy pozostaje przy wpisie.
 - Plan, przypomnienia, odliczanie i dojazdy według czasu w Polsce także na telefonie w innej strefie.
+- Przy dużej czcionce i w poziomie możesz przewinąć nagłówek wyboru klasy oraz komunikat z przyciskiem „Spróbuj ponownie” na ekranie grup. Przewijana jest też paleta kolorów przedmiotu. Po zmianie klasy nie pojawiają się wybory ze szkicu poprzedniej klasy.
 - Po restarcie telefonu widżety planują odświeżanie bez czekania na przypomnienia. Jeśli Android zablokuje usunięcie danych, aplikacja ponownie włącza zadania w tle i przelicza przypomnienia.
 - Wolne sale po północy przeliczają się także wtedy, gdy poprzednie sprawdzenie jeszcze się kończy. Po zmianie lekcji nie widać wyniku z poprzedniej.
 - Przejazdy pokazują zapisane kursy podczas odświeżania bez mignięcia pustej listy.

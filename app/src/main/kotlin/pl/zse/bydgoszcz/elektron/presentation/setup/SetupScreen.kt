@@ -1,6 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.setup
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -38,75 +38,78 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
     val changedFrom by viewModel.changedFrom.collectAsStateWithLifecycle()
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
+        // Nagłówek też się przewija. W poziomie i przy dużej czcionce zajmował
+        // nieraz całą wysokość ekranu, zostawiając liście klas zero miejsca.
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(24.dp))
-            Image(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = null,
-                modifier = Modifier.size(96.dp)
-            )
-            Spacer(Modifier.height(12.dp))
-            Text("eLektron", style = MaterialTheme.typography.displaySmall)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                changedFrom?.let { old ->
-                    "Lista klas na stronie szkoły się zmieniła (nowy rok szkolny?). Wybierz swoją klasę ponownie" +
-                        (if (old.isNotBlank()) " - wcześniej: $old." else ".") + " Grupy i notatki zostają zapisane."
-                } ?: "Witaj! Wybierz swoją klasę, żeby zobaczyć plan lekcji.",
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(24.dp))
-
-            when {
-                loading -> {
-                    CircularProgressIndicator()
-                    Spacer(Modifier.height(8.dp))
-                    Text("Pobieram listę klas…",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                classes.isEmpty() -> {
-                    if (error != null) {
-                        Text("Nie udało się pobrać listy klas.",
-                            color = MaterialTheme.colorScheme.error,
-                            textAlign = TextAlign.Center)
-                        Text(error ?: "", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        Text("Brak klas do wyświetlenia.",
-                            style = MaterialTheme.typography.bodyLarge)
-                    }
+            item {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(24.dp))
+                    Image(
+                        painter = painterResource(R.drawable.ic_logo),
+                        contentDescription = null,
+                        modifier = Modifier.size(96.dp)
+                    )
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = viewModel::refresh) { Text("Spróbuj ponownie") }
-                }
-                else -> {
-                    LazyColumn(
-                        Modifier.fillMaxWidth().weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(classes, key = { it.id }) { c ->
-                            ElektronCard(onClick = { viewModel.selectClass(c.id) }) {
-                                Text(c.fullName, Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                                    style = MaterialTheme.typography.titleMedium)
-                            }
-                        }
-                    }
-                    TextButton(onClick = viewModel::refresh) { Text("Odśwież listę") }
+                    Text("eLektron", style = MaterialTheme.typography.displaySmall)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        changedFrom?.let { old ->
+                            "Lista klas na stronie szkoły się zmieniła (nowy rok szkolny?). Wybierz swoją klasę ponownie" +
+                                (if (old.isNotBlank()) " - wcześniej: $old." else ".") + " Grupy i notatki zostają zapisane."
+                        } ?: "Witaj! Wybierz swoją klasę, żeby zobaczyć plan lekcji.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(24.dp))
                 }
             }
-
-            Spacer(Modifier.height(16.dp))
-            Text(
-                "Klasę możesz zmienić w każdej chwili w Ustawieniach.",
-                style = MaterialTheme.typography.labelSmall,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            when {
+                loading -> item {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.height(8.dp))
+                        Text("Pobieram listę klas…", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                classes.isEmpty() -> item {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (error != null) {
+                            Text("Nie udało się pobrać listy klas.", color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center)
+                            Text(error.orEmpty(), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            Text("Brak klas do wyświetlenia.", style = MaterialTheme.typography.bodyLarge)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = viewModel::refresh) { Text("Spróbuj ponownie") }
+                    }
+                }
+                else -> {
+                    item { TextButton(onClick = viewModel::refresh) { Text("Odśwież listę") } }
+                    items(classes, key = { it.id }) { c ->
+                        ElektronCard(onClick = { viewModel.selectClass(c.id) }) {
+                            Text(c.fullName, Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                                style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            }
+            item {
+                Text(
+                    "Klasę możesz zmienić w każdej chwili w Ustawieniach.",
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

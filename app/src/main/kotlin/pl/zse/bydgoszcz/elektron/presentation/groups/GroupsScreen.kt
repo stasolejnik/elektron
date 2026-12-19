@@ -1,5 +1,8 @@
 package pl.zse.bydgoszcz.elektron.presentation.groups
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
 import pl.zse.bydgoszcz.elektron.presentation.common.revealWhen
 import androidx.compose.runtime.setValue
@@ -121,7 +124,7 @@ fun GroupsScreen(
                         onClick = { viewModel.finish(onClose) },
                         enabled = !saving && state.status != GroupsViewModel.Status.LOADING,
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-                            .padding(horizontal = 20.dp, vertical = 12.dp).height(52.dp)
+                            .padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 52.dp)
                     ) {
                         Text(if (state.status == GroupsViewModel.Status.FAILED) "Pomiń na razie" else "Dalej",
                             style = MaterialTheme.typography.titleMedium)
@@ -136,12 +139,12 @@ fun GroupsScreen(
                     ) {
                         OutlinedButton(
                             onClick = { viewModel.cancel(onClose) },
-                            modifier = Modifier.weight(1f).height(52.dp)
+                            modifier = Modifier.weight(1f).heightIn(min = 52.dp)
                         ) { Text("Anuluj", style = MaterialTheme.typography.titleMedium) }
                         Button(
                             onClick = { viewModel.finish(onClose) },
                             enabled = !saving && state.hasChanges,
-                            modifier = Modifier.weight(1f).height(52.dp)
+                            modifier = Modifier.weight(1f).heightIn(min = 52.dp)
                         ) { Text("Zapisz", style = MaterialTheme.typography.titleMedium) }
                     }
                 }
@@ -223,7 +226,7 @@ private fun SubjectList(
                     modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
             }
         }
-        items(customizable, key = { it.base }) { subject ->
+        items(customizable, key = { "subject_${it.base}" }) { subject ->
             SubjectCard(subject, state.selections[subject.base]) { onChoice(subject.base, it) }
         }
     }
@@ -334,7 +337,7 @@ private fun CenterMessage(
     actionLabel: String? = null,
     onAction: () -> Unit = {}
 ) {
-    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (loading) DelayedLoading { CircularProgressIndicator() }
             else Icon(Icons.Outlined.Groups, contentDescription = null,
