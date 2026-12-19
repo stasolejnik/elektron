@@ -54,25 +54,25 @@ class NotificationsRepositoryImpl @Inject constructor(
         decodeIds(syncStateDao.get(KEY_SEEN_SUBS)?.message)
     }
     override suspend fun setSeenSubstitutionIds(ids: Set<String>) = withContext(Dispatchers.IO) {
-        syncStateDao.upsert(SyncStateEntity(KEY_SEEN_SUBS, Instant.now().epochSecond, "ok", encodeIds(ids)))
+        syncStateDao.putMarkerIfChanged(KEY_SEEN_SUBS, Instant.now().epochSecond, encodeIds(ids))
     }
     override suspend fun getSeenAnnouncementIds(): Set<String> = withContext(Dispatchers.IO) {
         decodeIds(syncStateDao.get(KEY_SEEN_ANNS)?.message)
     }
     override suspend fun setSeenAnnouncementIds(ids: Set<String>) = withContext(Dispatchers.IO) {
-        syncStateDao.upsert(SyncStateEntity(KEY_SEEN_ANNS, Instant.now().epochSecond, "ok", encodeIds(ids)))
+        syncStateDao.putMarkerIfChanged(KEY_SEEN_ANNS, Instant.now().epochSecond, encodeIds(ids))
     }
     override suspend fun getSeenSubstitutionFingerprints(): Set<String> = withContext(Dispatchers.IO) {
         decodeIds(syncStateDao.get(KEY_SEEN_SUB_FINGERPRINTS)?.message)
     }
     override suspend fun setSeenSubstitutionFingerprints(fingerprints: Set<String>) = withContext(Dispatchers.IO) {
-        syncStateDao.upsert(SyncStateEntity(KEY_SEEN_SUB_FINGERPRINTS, Instant.now().epochSecond, "ok", encodeIds(fingerprints)))
+        syncStateDao.putMarkerIfChanged(KEY_SEEN_SUB_FINGERPRINTS, Instant.now().epochSecond, encodeIds(fingerprints))
     }
     override suspend fun getViewedSubstitutions(): Set<String>? = withContext(Dispatchers.IO) {
         syncStateDao.get(KEY_VIEWED_SUBS)?.let { decodeIds(it.message) }
     }
     override suspend fun setViewedSubstitutions(keys: Set<String>) = withContext(Dispatchers.IO) {
-        syncStateDao.upsert(SyncStateEntity(KEY_VIEWED_SUBS, Instant.now().epochSecond, "ok", encodeIds(keys)))
+        syncStateDao.putMarkerIfChanged(KEY_VIEWED_SUBS, Instant.now().epochSecond, encodeIds(keys))
     }
     override suspend fun isSeenStoreReady(): Boolean = withContext(Dispatchers.IO) {
         syncStateDao.get(KEY_SEEN_STORE_READY) != null
@@ -110,7 +110,7 @@ class NotificationsRepositoryImpl @Inject constructor(
             IncompleteSchoolDataException.normalize(e?.message?.takeIf { m -> m.isNotBlank() })
         }.distinctUntilChanged()
     override suspend fun setLastSyncError(msg: String?) = withContext(Dispatchers.IO) {
-        syncStateDao.upsert(SyncStateEntity(KEY_LAST_ERROR, Instant.now().epochSecond, "ok", msg ?: ""))
+        syncStateDao.putMarkerIfChanged(KEY_LAST_ERROR, Instant.now().epochSecond, msg ?: "")
     }
 
     override fun observeLoadedResources(): Flow<Set<String>> =
@@ -125,13 +125,14 @@ class NotificationsRepositoryImpl @Inject constructor(
     override suspend fun markLoaded(resource: String) = withContext(Dispatchers.IO) {
         loadedMutex.withLock {
             val current = syncStateDao.get(KEY_LOADED)?.message?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+            if (resource in current) return@withLock
             val new = current + resource
             syncStateDao.upsert(SyncStateEntity(KEY_LOADED, Instant.now().epochSecond, "ok", new.joinToString(",")))
         }
     }
     override suspend fun clearLoaded() = withContext(Dispatchers.IO) {
         loadedMutex.withLock {
-            syncStateDao.upsert(SyncStateEntity(KEY_LOADED, Instant.now().epochSecond, "ok", ""))
+            syncStateDao.putMarkerIfChanged(KEY_LOADED, Instant.now().epochSecond, "")
         }
     }
 

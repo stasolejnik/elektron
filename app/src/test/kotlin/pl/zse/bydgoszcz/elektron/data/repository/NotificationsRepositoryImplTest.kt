@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import java.time.Instant
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -54,5 +55,36 @@ class NotificationsRepositoryImplTest {
         repo.clearLoaded()
         listOf("timetable", "subs", "anns").map { r -> async { repo.markLoaded(r) } }.awaitAll()
         assertEquals(setOf("timetable", "subs", "anns"), repo.observeLoadedResources().first())
+    }
+
+    @Test fun repeatedSyncOnlyWritesChangedMarkersAndStillUpdatesLastSyncTime() = runTest {
+        suspend fun markers() {
+            repo.setSeenSubstitutionIds(setOf("id"))
+            repo.setSeenSubstitutionFingerprints(setOf("fp"))
+            repo.setSeenAnnouncementIds(setOf("a", "b"))
+            repo.setViewedSubstitutions(emptySet())
+            repo.setLastSyncError(null)
+            repo.markLoaded("subs")
+        }
+        markers()
+        val sql = db.openHelper.writableDatabase
+        sql.execSQL("CREATE TABLE marker_writes (value INTEGER)")
+        sql.execSQL("CREATE TRIGGER count_marker AFTER INSERT ON sync_state BEGIN INSERT INTO marker_writes VALUES (1); END")
+        fun writes() = sql.query("SELECT COUNT(*) FROM marker_writes").use {
+            it.moveToFirst()
+            it.getInt(0)
+        }
+        markers()
+        assertEquals(0, writes())
+        repo.setSeenAnnouncementIds(setOf("b"))
+        repo.setLastSyncError("Błąd połączenia")
+        repo.markLoaded("anns")
+        assertEquals(3, writes())
+        assertEquals(setOf("b"), repo.getSeenAnnouncementIds())
+        assertEquals("Błąd połączenia", repo.observeLastSyncError().first())
+        assertEquals(setOf("subs", "anns"), repo.observeLoadedResources().first())
+        repo.setLastSyncAt(Instant.ofEpochSecond(1))
+        repo.setLastSyncAt(Instant.ofEpochSecond(2))
+        assertEquals(Instant.ofEpochSecond(2), repo.getLastSyncAt())
     }
 }

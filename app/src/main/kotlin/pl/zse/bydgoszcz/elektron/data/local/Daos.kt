@@ -265,6 +265,17 @@ interface SyncStateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(state: SyncStateEntity)
 
+    // Wyłącznie dla znaczników, w których liczy się treść, a nie czas odświeżenia.
+    // Jeden warunkowy zapis działa też na SQLite z Androida 8.
+    @Query("""
+        INSERT OR REPLACE INTO sync_state (`key`, lastSyncEpochSeconds, status, message)
+        SELECT :key, :now, 'ok', :message
+        WHERE NOT EXISTS (
+            SELECT 1 FROM sync_state WHERE `key` = :key AND status = 'ok' AND message = :message
+        )
+    """)
+    suspend fun putMarkerIfChanged(key: String, now: Long, message: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(states: List<SyncStateEntity>)
 }
