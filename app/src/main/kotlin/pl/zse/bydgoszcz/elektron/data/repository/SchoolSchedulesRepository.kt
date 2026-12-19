@@ -68,7 +68,11 @@ class SchoolSchedulesRepository @Inject constructor(
     /** Zapisany plan [id] w dowolnym wieku, bez sieci (pokazywany od razu, zanim przyjdzie nowy); brak zapisu - null. */
     suspend fun cached(id: String): Loaded? {
         if (!ID.matches(id)) return null
-        return memory[id] ?: withContext(Dispatchers.IO) { readStored(id) }?.also { memory[id] = it }
+        memory[id]?.let { return it }
+        // AtomicFile nie synchronizuje czytania z zapisem odświeżonego planu.
+        return locks.getOrPut(id) { Mutex() }.withLock {
+            memory[id] ?: withContext(Dispatchers.IO) { readStored(id) }?.also { memory[id] = it }
+        }
     }
 
     /** Wspólny stan sieci dla serii pobrań ([getAll]): po pierwszym braku połączenia pozostałe plany bez zapytań. */
@@ -77,11 +81,13 @@ class SchoolSchedulesRepository @Inject constructor(
     private suspend fun load(id: String, force: Boolean, now: Long, network: NetworkGate?): Loaded {
         require(ID.matches(id)) { "Nieznany plan: $id" }
         return locks.getOrPut(id) { Mutex() }.withLock {
-            memory[id]?.takeIf { !force && !it.offline && now - it.fetchedAt < MAX_AGE_MS }?.let { return@withLock it }
+            memory[id]?.takeIf { !force && !it.offline && now - it.fetchedAt in 0 until MAX_AGE_MS }?.let { return@withLock it }
             val stored = withContext(Dispatchers.IO) { readStored(id) }
-            if (!force && stored != null && now - stored.fetchedAt < MAX_AGE_MS) return@withLock stored.also { memory[id] = it }
+            if (!force && stored != null && now - stored.fetchedAt in 0 until MAX_AGE_MS) return@withLock stored.also { memory[id] = it }
+            // System może usunąć plik z cache, kiedy jego kopia nadal jest w pamięci.
+            val fallback = stored ?: memory[id]
             network?.failure?.let { failure ->
-                return@withLock stored?.copy(offline = true)?.also { memory[id] = it }
+                return@withLock fallback?.copy(offline = true)?.also { memory[id] = it }
                     ?: throw IOException("Plan $id: brak połączenia", failure)
             }
             // Jedna ponowna próba tylko po zerwanym ponownie użytym połączeniu ("unexpected end of stream") - serwer szkoły
@@ -95,7 +101,7 @@ class SchoolSchedulesRepository @Inject constructor(
             fresh.getOrNull()?.let { return@withLock it.also { memory[id] = it } }
             val error = fresh.exceptionOrNull()!!
             if (network != null && networkDown(error)) network.failure = error
-            stored?.copy(offline = true, pageChanged = error is SchoolPageChangedException)?.also { memory[id] = it } ?: throw error
+            fallback?.copy(offline = true, pageChanged = error is SchoolPageChangedException)?.also { memory[id] = it } ?: throw error
         }
     }
 
@@ -108,14 +114,15 @@ class SchoolSchedulesRepository @Inject constructor(
             val gate = Semaphore(PARALLEL)
             val done = AtomicInteger()
             val network = NetworkGate()
-            val results = ids.distinct().map { id ->
+            val unique = ids.distinct()
+            val results = unique.map { id ->
                 async {
                     gate.withPermit { runCatchingCancellable { load(id, force, System.currentTimeMillis(), network) } }
-                        .also { onProgress(done.incrementAndGet(), ids.size) }
+                        .also { onProgress(done.incrementAndGet(), unique.size) }
                 }
             }.awaitAll()
             val loaded = results.mapNotNull { it.getOrNull() }
-            Batch(loaded.associateBy { it.schedule.id }, ids.distinct().size - loaded.size,
+            Batch(loaded.associateBy { it.schedule.id }, unique.size - loaded.size,
                 pageChanged = loaded.any { it.pageChanged } || results.any { it.exceptionOrNull() is SchoolPageChangedException })
         }
 
@@ -124,9 +131,9 @@ class SchoolSchedulesRepository @Inject constructor(
      */
     suspend fun cachedAll(ids: List<String>): Batch = withContext(Dispatchers.IO) {
         val started = SystemClock.elapsedRealtime()
-        val loaded = ids.distinct().filter { ID.matches(it) }.mapNotNull { id -> memory[id] ?: readStored(id)?.also { memory[id] = it } }
+        val loaded = ids.distinct().mapNotNull { cached(it) }
         Log.i(TAG, "Zapisane plany: ${loaded.size} z ${ids.size} w ${SystemClock.elapsedRealtime() - started} ms")
-        Batch(loaded.associateBy { it.schedule.id }, ids.distinct().size - loaded.size)
+        Batch(loaded.associateBy { it.schedule.id }, ids.distinct().size - loaded.size, pageChanged = loaded.any { it.pageChanged })
     }
 
     /**
@@ -152,8 +159,8 @@ class SchoolSchedulesRepository @Inject constructor(
             val loaded = memory[id] ?: continue
             if (loaded.offline || loaded.pageChanged) continue
             val checkedAt = File(dir, "$id.html").lastModified()
-            if (checkedAt <= exportedAt + EXPORT_MARGIN_MS || now - checkedAt > FULL_CHECK_MS) continue
-            if (now - loaded.fetchedAt < MAX_AGE_MS) continue   // świeży i tak, bez zapytania
+            if (checkedAt <= exportedAt + EXPORT_MARGIN_MS || now - checkedAt !in 0..FULL_CHECK_MS) continue
+            if (now - loaded.fetchedAt in 0 until MAX_AGE_MS) continue   // świeży i tak, bez zapytania
             memory[id] = loaded.copy(fetchedAt = now)
             confirmed++
         }
@@ -165,6 +172,8 @@ class SchoolSchedulesRepository @Inject constructor(
         /** Najstarsze pobranie w zestawie (do podpisu "plany z dnia ..."). */
         val oldest: Long? get() = schedules.values.minOfOrNull { it.fetchedAt }
         val offline: Boolean get() = schedules.values.any { it.offline }
+        fun isFresh(now: Long = System.currentTimeMillis()) =
+            schedules.values.all { now - it.fetchedAt in 0 until MAX_AGE_MS }
     }
 
     /**

@@ -13,7 +13,7 @@ object SubstitutionMapper {
 
     fun toEntity(dto: SubstitutionDto): SubstitutionEntity? {
         val date = runCatching { LocalDate.parse(dto.dateRaw, PL_DATE) }.getOrNull() ?: run {
-            Log.w(TAG, "Nie udało się sparsować daty: ${dto.dateRaw}")
+            Log.w(TAG, "Nieczytelna data zastępstwa")
             return null
         }
         val roomHash = (dto.roomOrInfo + "|" + (dto.substituteTeacher ?: "")).hashCode().toUInt().toString(16)

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
@@ -303,8 +304,11 @@ fun TimetableScreen(
                         val date = headerDate
                         val off = date in daysOff
                         if (off || !SchoolCalendar.isDayOff(date)) {
+                            val settled by remember(pagerState) {
+                                derivedStateOf { !pagerState.isScrollInProgress && pagerState.currentPageOffsetFraction == 0f }
+                            }
                             IconButton(
-                                enabled = !pagerState.isScrollInProgress && pagerState.currentPageOffsetFraction == 0f,
+                                enabled = settled,
                                 colors = IconButtonDefaults.iconButtonColors(
                                     contentColor = MaterialTheme.colorScheme.onSurface,
                                     disabledContentColor = MaterialTheme.colorScheme.onSurface

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.remote.parser
 
+import java.time.LocalTime
 import android.util.Log
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -33,7 +34,6 @@ import pl.zse.bydgoszcz.elektron.data.remote.dto.TimetableDto
  */
 object OptivumTimetableParser {
     private const val TAG = "OptivumTimetableParser"
-    private val TIME_RE = Regex("(\\d{1,2}):(\\d{2})\\s*-\\s*(\\d{1,2}):(\\d{2})")
 
     fun parse(doc: Document, classId: String): TimetableDto {
         val titleRaw = doc.title()
@@ -57,15 +57,18 @@ object OptivumTimetableParser {
             .find(docText)?.groupValues?.get(1)
 
         val lessons = mutableListOf<LessonCellDto>()
+        val seen = mutableSetOf<Int>()
         var dataRows = 0
         var warnings = 0
         for (row in table.select("tr")) {
-            val nrCell = row.selectFirst("td.nr") ?: continue
-            val number = nrCell.text().trim().toIntOrNull()
-            if (number == null || number !in 0..12) { warnings++; continue }
-            val gCell = row.selectFirst("td.g")
-            val (from, to) = parseTime(gCell?.text() ?: "")
-            if (from.isEmpty()) {
+            if (!row.isBellRow()) continue
+            val nrCell = row.selectFirst("td.nr")
+            val number = nrCell?.text()?.trim()?.toIntOrNull()
+            if (number == null || number !in 0..12 || !seen.add(number)) { warnings++; continue }
+            val bell = row.optivumBell()
+            val from = bell?.first?.toString().orEmpty()
+            val to = bell?.second?.toString().orEmpty()
+            if (bell == null) {
                 Log.w(TAG, "Wiersz nr=$number: brak poprawnej godziny w td.g")
                 warnings++
             }
@@ -102,13 +105,6 @@ object OptivumTimetableParser {
         // połączenie bez Content-Length) - tabela bez ostatnich lekcji skasowałaby je z planu.
         val footer = docText.contains("wygenerowano", ignoreCase = true)
         return TimetableDto(classId, className, generatedAt, validFrom, lessons, layoutOk = dataRows > 0 && warnings == 0 && tables.size == 1 && footer)
-    }
-
-    private fun parseTime(raw: String): Pair<String, String> {
-        val m = TIME_RE.find(raw) ?: return "" to ""
-        val f = "%02d:%02d".format(m.groupValues[1].toInt(), m.groupValues[2].toInt())
-        val t = "%02d:%02d".format(m.groupValues[3].toInt(), m.groupValues[4].toInt())
-        return f to t
     }
 
     private sealed interface Token {
@@ -278,4 +274,24 @@ object OptivumTimetableParser {
         var classRef: String? = null
         fun build() = LessonGroupDto(subject, teacherCode, teacherUrl, room, roomUrl, classRef, null)
     }
+}
+
+// Plan klasy, nauczyciela i sali mają ten sam układ dzwonków. Brak numeru
+// w wierszu lekcji to błąd eksportu, a nie nagłówek do pominięcia.
+internal fun Element.isBellRow() = selectFirst("td.nr, td.g, td.l") != null
+
+private val BELL = Regex("""(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})""")
+
+internal fun Element.optivumBell(): Pair<LocalTime, LocalTime>? {
+    val raw = selectFirst("td.g")?.text()?.trim() ?: return null
+    val (h1, m1, h2, m2) = BELL.matchEntire(raw)?.destructured ?: return null
+    fun time(h: String, m: String): LocalTime? {
+        val hour = h.toInt()
+        val minute = m.toInt()
+        if (hour > 23 || minute > 59) return null
+        return LocalTime.of(hour, minute)
+    }
+    val start = time(h1, m1) ?: return null
+    val end = time(h2, m2) ?: return null
+    return if (start < end) start to end else null
 }

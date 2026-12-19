@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -52,7 +52,7 @@ internal fun TransitMap(stops: List<TransitDestination>, destination: TransitDes
     val latestSaving by rememberUpdatedState(saving)
     val density = LocalDensity.current
     val colors = MaterialTheme.colorScheme
-    val titleMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.35f).coerceAtMost(160f).dp
+    val titleMaxHeight = with(density) { (LocalWindowInfo.current.containerSize.height.toDp() * 0.35f).coerceIn(48.dp, 160.dp) }
     val stopOverlay = remember(density.density, density.fontScale) {
         TransitStopOverlay(density.density, 12 * density.density * density.fontScale) {
             if (!latestSaving) {

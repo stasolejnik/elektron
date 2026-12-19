@@ -260,7 +260,7 @@ object ZastepstwaParser {
                 candidateTeacher = null
             }
             if (lessonNo == null || lessonNo !in 0..12) {
-                Log.w(TAG, "Nieprawidłowy numer lekcji: '${texts[0]}'")
+                Log.w(TAG, "Nieprawidłowy numer lekcji")
                 warnings++
                 continue
             }
@@ -289,7 +289,7 @@ object ZastepstwaParser {
             val classShort = "${m.groupValues[1]}${m.groupValues[2]}"
             val group = m.groupValues[3].takeIf { it.isNotBlank() }?.toIntOrNull()
             val roomOrInfo = m.groupValues[4].trim()
-            if (roomOrInfo.isEmpty()) Log.i(TAG, "Pusty opis sali/info dla $classShort lekcja $lessonNo")
+            if (roomOrInfo.isEmpty()) Log.i(TAG, "Pusty opis sali lub informacji, lekcja $lessonNo")
             out += SubstitutionDto(
                 dateRaw = date,
                 originalTeacher = teacher,

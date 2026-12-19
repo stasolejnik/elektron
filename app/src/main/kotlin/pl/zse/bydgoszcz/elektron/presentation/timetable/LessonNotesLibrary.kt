@@ -14,7 +14,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.zse.bydgoszcz.elektron.ElektronActivity
 import pl.zse.bydgoszcz.elektron.domain.model.*
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
-import java.time.format.DateTimeFormatter
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
 
@@ -39,7 +38,7 @@ internal fun LessonNotesLibrary(notes: List<LessonNote>, viewModel: LessonNotesV
             items(sortedNotes, key = { it.key }) { note ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("${note.date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))} · ${note.number}. lekcja", style = MaterialTheme.typography.titleMedium)
+                        Text("${note.date.format(DateTexts.FULL)} · ${note.number}. lekcja", style = MaterialTheme.typography.titleMedium)
                         Text(LessonNote.subjectLabel(note.subject, LocalPersonalization.current.styles), style = MaterialTheme.typography.bodySmall)
                         SelectionContainer { Text(note.text) }
                         Row {

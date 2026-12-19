@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -55,5 +57,35 @@ class ReminderStatusTest {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(LocalNotificationSink.CHANNEL_REMINDERS, "Przypomnienia", NotificationManager.IMPORTANCE_NONE))
         assertFalse(reminderNotificationsEnabled(context))
+    }
+
+    @Test fun concurrentAlarmsClaimOnceAndAnOldClassCannotBlockTheNewOne() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = inMemoryDb()
+        try {
+            val start = LocalDateTime.of(2026, 10, 5, 8, 0)
+            val now = start.minusMinutes(10)
+            db.lessonDao().upsertAll(listOf("o3", "o4").map { id ->
+                LessonEntity(id, id, "1A", start.toLocalDate().toEpochDay(), 1, 1, "08:00", "08:45", null)
+            })
+            val source = object : TimetableSource {
+                override suspend fun fetchSidebar() = error("No network")
+                override suspend fun fetchTimetable(classId: String) = error("No network")
+            }
+            val repo = TimetableRepositoryImpl(source, db.schoolClassDao(), db.teacherDao(), db.roomDao(),
+                db.lessonDao(), db.lessonGroupDao(), db.substitutionDao(), db)
+            val settings = FakeSettings(reminders = ReminderSettings(ReminderMode.EVERY, 10))
+            val scheduler = LessonReminderScheduler(context, settings, repo)
+            assertNull(scheduler.claimDelivery("o3", 1, start, now.minusMinutes(1)))
+            val claims = List(8) { async { scheduler.claimDelivery("o3", 1, start, now) } }.awaitAll()
+            assertEquals(1, claims.count { it != null })
+            settings.setSelectedClassId("o4")
+            assertNull(scheduler.claimDelivery("o3", 1, start, now))
+            scheduler.reschedule(now)
+            assertEquals(now, scheduler.status.value.at)
+            assertNotNull(scheduler.claimDelivery("o4", 1, start, now))
+            scheduler.reschedule(now)
+            assertNull(scheduler.status.value.at)
+        } finally { db.close() }
     }
 }

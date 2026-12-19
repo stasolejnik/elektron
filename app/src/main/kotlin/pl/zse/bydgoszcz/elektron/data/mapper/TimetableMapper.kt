@@ -33,7 +33,7 @@ object TimetableMapper {
             // Bez czytelnej godziny lekcja nie trafia do bazy: dawniej dostawała 00:00, co psuło
             // "po lekcjach" (dzień startowy planu), przypomnienia i "Trwa teraz".
             if (parseTime(cell.timeFrom) == null || parseTime(cell.timeTo) == null) {
-                Log.w(TAG, "Pomijam lekcję ${dto.classId} dzień=${cell.dayIndex} nr=${cell.number}: nieczytelna godzina '${cell.timeFrom}'-'${cell.timeTo}'")
+                Log.w(TAG, "Pomijam lekcję nr ${cell.number}, dzień ${cell.dayIndex}: błędna godzina")
                 continue
             }
             val date = weekStartMonday.plusDays((cell.dayIndex - 1).toLong())
@@ -77,8 +77,8 @@ object TimetableMapper {
         // Lekcja zapisana przed tą poprawką z nieczytelną godziną - pomijana jak przy zapisie.
         val from = parseTime(lesson.timeFrom)
         val to = parseTime(lesson.timeTo)
-        if (from == null || to == null) {
-            Log.w(TAG, "Pomijam lekcję ${lesson.id}: nieczytelna godzina '${lesson.timeFrom}'-'${lesson.timeTo}'")
+        if (from == null || to == null || to <= from) {
+            Log.w(TAG, "Pomijam zapisaną lekcję nr ${lesson.number}: błędna godzina")
             return null
         }
         val classShort = ClassNames.shortName(lesson.className)

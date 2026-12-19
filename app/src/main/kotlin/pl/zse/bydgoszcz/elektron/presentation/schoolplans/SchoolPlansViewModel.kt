@@ -144,8 +144,8 @@ class SchoolPlansViewModel @Inject constructor(
         }
         // Powrót do zakładki: plany sal już wczytane (świeże) - bez ponownego ładowania i migającego postępu.
         val loaded = batch
-        if (!force && loaded != null && loaded.schedules.isNotEmpty() &&
-            System.currentTimeMillis() - (loaded.oldest ?: 0L) < SchoolSchedulesRepository.MAX_AGE_MS && _free.value.date in _free.value.days) {
+        if (!force && loaded != null && loaded.schedules.isNotEmpty() && loaded.failed == 0 && !loaded.offline &&
+            loaded.isFresh() && _free.value.date in _free.value.days) {
             viewModelScope.launch { if (newDay) show(loaded) else recompute() }
             return
         }
@@ -169,7 +169,7 @@ class SchoolPlansViewModel @Inject constructor(
             // Bez nowego eksportu planu od ostatniego sprawdzenia: jedno zapytanie o listę planów zamiast 72 o plany sal.
             // Brak sieci już przy liście - zostaje wynik z zapisanych planów, bez czekania na kolejne zapytania.
             // Wszystkie plany sprawdzone w ciągu doby - getAll i tak nie pyta serwera, zapytanie o listę jest zbędne.
-            val stale = cached != null && System.currentTimeMillis() - (cached.oldest ?: 0L) >= SchoolSchedulesRepository.MAX_AGE_MS
+            val stale = cached != null && !cached.isFresh()
             if (cached != null && stale) {
                 val export = runCatchingCancellable { schedules.exportTime() }
                 if (export.isFailure) {
@@ -211,7 +211,7 @@ class SchoolPlansViewModel @Inject constructor(
         if (state.number == null && state.date == AppClock.today() && lastEnd != null && AppClock.time() >= lastEnd)
             state.days.getOrNull(1)?.let { state = state.copy(date = it) }
         val number = state.number?.takeIf { it in bells } ?: defaultNumber(state.date ?: AppClock.today(), bells)
-        _free.value = state.copy(progress = null, bells = bells, number = number, refreshing = refreshing,
+        _free.value = state.copy(progress = null, error = null, bells = bells, number = number, refreshing = refreshing,
             fetchedAt = loaded.oldest, offline = loaded.offline, pageChanged = loaded.pageChanged)
         recompute()
     }

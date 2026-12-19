@@ -42,7 +42,7 @@ class GroupsViewModel @Inject constructor(
     notificationsRepo: NotificationsRepository,
     private val coordinator: SyncCoordinator,
     private val widgetUpdater: WidgetUpdater,
-    private val savedState: SavedStateHandle = SavedStateHandle()
+    private val savedState: SavedStateHandle
 ) : ViewModel() {
 
     enum class Status { LOADING, READY, NO_GROUPS, FAILED }

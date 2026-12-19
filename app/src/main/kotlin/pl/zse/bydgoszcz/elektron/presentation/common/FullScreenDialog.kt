@@ -25,10 +25,9 @@ fun EdgeToEdgeDialogWindow() {
         val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
         // Parametry okna tylko przy zmianie - przypisanie attributes przelicza okno (np. przy odświeżaniu mapy co 10 s).
         val attrs = window.attributes
-        val cutoutOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.P ||
-            attrs.layoutInDisplayCutoutMode == WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         val inScreen = attrs.flags and WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN != 0
-        if (!cutoutOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            attrs.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
             window.attributes = attrs.apply {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }

@@ -82,14 +82,15 @@ class AnnouncementsViewModel @Inject constructor(
 
     /** Ogłoszenie z tekstem znormalizowanym raz (a nie przy każdym wciśnięciu klawisza). */
     private data class Indexed(val ann: Announcement, val text: String)
-    private data class Selection(val items: List<Indexed>, val query: String, val favorites: Boolean,
+    private data class Selection(val items: List<Indexed>, val saved: List<Indexed>, val query: String,
         val favoriteCount: Int, val searching: Boolean)
 
     private data class Flags(val loadingMore: Boolean, val error: Boolean, val exhausted: Boolean, val initialPending: Boolean)
 
-    private val visibleCount = MutableStateFlow(PAGE_SIZE)
+    // Filtr i długość strony muszą trafić do UI w tej samej emisji.
+    private data class Page(val favorites: Boolean, val count: Int = PAGE_SIZE)
+    private val page = MutableStateFlow(Page(false))
     private val query = MutableStateFlow("")
-    private val favoritesOnly = MutableStateFlow(false)
     private val selectedId = MutableStateFlow<String?>(null)
     val article = selectedId.flatMapLatest { id -> if (id == null) flowOf(null) else repo.observeById(id).onStart { emit(null) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -101,11 +102,7 @@ class AnnouncementsViewModel @Inject constructor(
 
     fun consumeMessage(expected: String) { if (message.value == expected) message.value = null }
     fun setFavoritesOnly(value: Boolean) {
-        if (favoritesOnly.value == value) return
-        // Najpierw liczba pozycji, potem filtr: stan liczony w tle mógł połączyć nowy filtr ze starą
-        // liczbą (np. 20 po "Pokaż więcej" w ulubionych) i na chwilę pokazać za długą listę.
-        visibleCount.value = PAGE_SIZE
-        favoritesOnly.value = value
+        if (page.value.favorites != value) page.value = Page(value)
     }
     val clearingFavorites = MutableStateFlow(false)
     fun clearFavorites() {
@@ -157,11 +154,13 @@ class AnnouncementsViewModel @Inject constructor(
 
     // Zmiana sieci, postępu czy liczby widocznych kart nie wymaga ponownego
     // wyszukiwania we wszystkich ogłoszeniach.
-    private val selection = combine(indexed, query, favoritesOnly) { (all, saved), q, favorites ->
+    private val selection = combine(indexed, query) { (all, saved), q ->
         val words = SearchText.normalize(q).split(' ').filter { it.isNotBlank() }
-        val pool = if (favorites) saved else all
-        val found = if (words.isEmpty()) pool else pool.filter { ix -> words.all { it in ix.text } }
-        Selection(found, q, favorites, saved.size, words.isNotEmpty())
+        if (words.isEmpty()) Selection(all, saved, q, saved.size, false)
+        else {
+            val found = all.filter { ix -> words.all { it in ix.text } }
+            Selection(found, found.filter { it.ann.isFavorite }, q, saved.size, true)
+        }
     }
     private val refreshing = MutableStateFlow(false)
     private val loadingMore = MutableStateFlow(false)
@@ -174,7 +173,7 @@ class AnnouncementsViewModel @Inject constructor(
             repo.archiveGeneration.collect {
                 archiveExhausted.value = false
                 loadMoreError.value = false
-                visibleCount.value = PAGE_SIZE
+                page.value = Page(page.value.favorites)
             }
         }
     }
@@ -182,12 +181,13 @@ class AnnouncementsViewModel @Inject constructor(
     val state: StateFlow<State> = combine(
         selection,
         network.online,
-        visibleCount,
+        page,
         refreshing,
         combine(loadingMore, loadMoreError, archiveExhausted, coordinator.initialSyncPending) { l, e, x, p ->
             Flags(l, e, x, p)
         }
-    ) { (all, q, favorites, favoriteCount, searching), online, count, refresh, flags ->
+    ) { (found, saved, q, favoriteCount, searching), online, (favorites, count), refresh, flags ->
+        val all = if (favorites) saved else found
         val offline = !online
         val loading = !favorites && flags.loadingMore
         val error = !favorites && !offline && flags.error
@@ -218,8 +218,9 @@ class AnnouncementsViewModel @Inject constructor(
 
     fun loadMore() {
         // Ulubione są lokalne: nie czekają na pobieranie archiwum rozpoczęte w innej zakładce.
-        if (favoritesOnly.value || state.value.offline) {
-            visibleCount.value += PAGE_SIZE
+        val requestedPage = page.value
+        if (requestedPage.favorites || state.value.offline) {
+            page.value = requestedPage.copy(count = requestedPage.count + PAGE_SIZE)
             return
         }
         if (loadingMore.value) return
@@ -233,7 +234,8 @@ class AnnouncementsViewModel @Inject constructor(
                 val inDb = repo.count()
                 // Przy wyszukiwaniu przeszukana jest już cała baza — od razu sięgamy do archiwum.
                 if (!searching && inDb > shown) {
-                    if (repo.archiveGeneration.first() == requestedGeneration && !favoritesOnly.value && query.value == requestedQuery) visibleCount.value = shown + PAGE_SIZE
+                    if (repo.archiveGeneration.first() == requestedGeneration && page.value === requestedPage && query.value == requestedQuery)
+                        page.value = requestedPage.copy(count = shown + PAGE_SIZE)
                     return@launch
                 }
                 // Baza wyczerpana — starsze wpisy z archiwum strony szkoły.
@@ -245,8 +247,8 @@ class AnnouncementsViewModel @Inject constructor(
                         if (r.exhausted && r.added == 0) archiveExhausted.value = true
                         // Przy wyszukiwaniu [shown] to liczba wyników - bez maxOf lista główna po wyczyszczeniu
                         // wyszukiwania skracała się (np. z 40 do 17 wpisów).
-                        if (!favoritesOnly.value && query.value == requestedQuery)
-                            visibleCount.value = maxOf(visibleCount.value, shown + maxOf(r.added, PAGE_SIZE))
+                        if (page.value === requestedPage && query.value == requestedQuery)
+                            page.value = requestedPage.copy(count = maxOf(requestedPage.count, shown + maxOf(r.added, PAGE_SIZE)))
                     }
                     .onFailure { if (repo.archiveGeneration.first() == requestedGeneration) loadMoreError.value = true }
             } catch (e: CancellationException) { throw e }

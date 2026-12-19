@@ -417,4 +417,29 @@ class TransitViewModelTest {
         runCurrent()
         assertEquals(listOf(listOf(1, 2, 3), listOf(2, 3, 4)), displayed)
     }
+
+    @Test fun stoppingTheLastLiveSessionCancelsItsHttpRequest() = runBlocking {
+        val started = CompletableDeferred<okhttp3.Call>()
+        val gate = CountDownLatch(1)
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            started.complete(chain.call())
+            gate.await(10, TimeUnit.SECONDS)
+            throw IOException("offline")
+        }.build()
+        val now = System.currentTimeMillis()
+        val ride = TransitRide("1", "Cel", "24", "Start", "26", "Cel", now + 600_000, now + 900_000)
+        val trip = TransitJourney(listOf(ride), 2, 100.0)
+        val result = TransitJourneyRepository.Result("26", listOf(trip), now)
+        val tracker = TransitLiveTracker(TransitLiveRepository(client), this,
+            { result to TransitPreferences() }, MutableStateFlow(listOf(trip.key)))
+        try {
+            tracker.start()
+            val call = withTimeout(5_000) { started.await() }
+            tracker.stop()
+            assertTrue(call.isCanceled())
+        } finally {
+            tracker.stop()
+            gate.countDown()
+        }
+    }
 }

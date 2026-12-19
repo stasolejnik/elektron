@@ -62,9 +62,23 @@ internal class TransitLiveTracker(
         }
     }
 
-    fun stop() { job?.cancel(); job = null }
+    fun stop() {
+        job?.cancel()
+        job = null
+        cancelDownloads()
+    }
 
-    fun clear() { _live.value = emptyMap(); boardCache.clear(); inFlight.values.forEach { it.cancel() }; inFlight.clear() }
+    fun clear() {
+        _live.value = emptyMap()
+        seenAt.clear()
+        boardCache.clear()
+        cancelDownloads()
+    }
+
+    private fun cancelDownloads() {
+        inFlight.values.forEach { it.cancel() }
+        inFlight.clear()
+    }
 
     private suspend fun refresh() {
         // Symulowany czas (tryb dewelopera) nie pasuje do pojazdów na ulicy.

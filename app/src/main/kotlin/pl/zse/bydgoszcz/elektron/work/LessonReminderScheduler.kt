@@ -78,7 +78,7 @@ class LessonReminderScheduler @Inject constructor(
                 timetableRepo.getLessonsOnce(classId, today, today.plusDays(7)),
                 settings.groupSelections(classId).first()
             )
-            LessonReminders.next(lessons, now, reminderSettings, handled = handledKey())
+            LessonReminders.next(lessons, now, reminderSettings, handled = handledKey(classId))
         }
 
         if (reminder == null) {
@@ -88,20 +88,12 @@ class LessonReminderScheduler @Inject constructor(
             return
         }
 
-        val (what, body) = LessonReminders.describe(reminder.lesson, settings.subjectStyles.first())
+        val (what, _) = LessonReminders.describe(reminder.lesson, settings.subjectStyles.first())
         val zone = AppClock.schoolZone
         val intent = baseIntent()
             .putExtra(EXTRA_CLASS, reminder.lesson.classId)
             .putExtra(EXTRA_NUMBER, reminder.lesson.number)
-            // Klucz liczony tu, przy planowaniu: po zmianie strefy czasowej odtworzenie go z godziny
-            // w alarmie dałoby inny klucz i alarm wracałby co chwilę aż do końca okna dostarczenia.
-            .putExtra(EXTRA_KEY, LessonReminders.key(reminder))
-            .putExtra(EXTRA_ID, reminder.lesson.id.hashCode())
-            .putExtra(EXTRA_WHAT, what)
-            .putExtra(EXTRA_BODY, body)
             .putExtra(EXTRA_START, reminder.lessonStart.atZone(zone).toInstant().toEpochMilli())
-            .putExtra(EXTRA_END, LocalDateTime.of(reminder.lesson.date, reminder.lesson.timeTo)
-                .atZone(zone).toInstant().toEpochMilli())
         val pi = PendingIntent.getBroadcast(context, REQUEST_CODE, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val at = reminder.at.atZone(zone).toInstant().toEpochMilli()
@@ -119,24 +111,28 @@ class LessonReminderScheduler @Inject constructor(
 
     data class Delivery(val id: Int, val title: String, val body: String, val end: LocalDateTime)
 
-    suspend fun delivery(classId: String?, number: Int, start: LocalDateTime, now: LocalDateTime): Delivery? {
+    // Synchronizacja może ponownie ustawić alarm, którego odbiornik już ruszył.
+    // Sprawdzenie i oznaczenie obsłużonego alarmu wykonujemy pod tą samą blokadą co planowanie.
+    suspend fun claimDelivery(classId: String?, number: Int, start: LocalDateTime, now: LocalDateTime): Delivery? = mutex.withLock {
         if (classId == null || settings.selectedClassId.first() != classId) return null
+        val key = LessonReminders.key(number, start)
+        if (handledKey(classId) == key) return null
         val lessons = LessonGroups.filter(
             timetableRepo.getLessonsOnce(classId, start.toLocalDate(), start.toLocalDate()),
             settings.groupSelections(classId).first()
         )
         val lesson = LessonReminders.due(lessons, number, start, now, settings.reminderSettings.first()) ?: return null
         val (what, body) = LessonReminders.describe(lesson, settings.subjectStyles.first())
-        return Delivery(lesson.id.hashCode(), LessonReminders.title(what, start, now), body,
+        prefs().edit().putString(KEY_HANDLED, "$classId|$key").apply()
+        Delivery(lesson.id.hashCode(), LessonReminders.title(what, start, now), body,
             LocalDateTime.of(lesson.date, lesson.timeTo))
     }
 
-    /** Alarm przypomnienia przyszedł (pokazany albo już nieaktualny) - nie ustawiamy go ponownie. */
-    fun markHandled(key: String) {
-        prefs().edit().putString(KEY_HANDLED, key).apply()
+    private fun handledKey(classId: String): String? {
+        val saved = prefs().getString(KEY_HANDLED, null) ?: return null
+        if ('|' !in saved) return saved // zapis sprzed rozróżniania klas
+        return saved.substringAfter('|').takeIf { saved.substringBefore('|') == classId }
     }
-
-    private fun handledKey(): String? = prefs().getString(KEY_HANDLED, null)
 
     private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -149,12 +145,7 @@ class LessonReminderScheduler @Inject constructor(
         private const val KEY_HANDLED = "handled"
         const val EXTRA_CLASS = "reminder_class"
         const val EXTRA_NUMBER = "reminder_number"
-        const val EXTRA_ID = "reminder_id"
-        const val EXTRA_WHAT = "reminder_what"
-        const val EXTRA_BODY = "reminder_body"
         const val EXTRA_START = "reminder_start"
-        const val EXTRA_KEY = "reminder_key"
-        const val EXTRA_END = "reminder_end"
 
         fun canUseExactAlarms(context: Context): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true

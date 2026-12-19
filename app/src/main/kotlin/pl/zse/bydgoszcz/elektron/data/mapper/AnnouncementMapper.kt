@@ -20,7 +20,7 @@ object AnnouncementMapper {
     fun toEntity(dto: RssItemDto): AnnouncementEntity? {
         val published = parsePubDate(dto.pubDate)
         if (published == null) {
-            Log.w(TAG, "Nie udało się sparsować pubDate: ${dto.pubDate} (guid=${dto.guid})")
+            Log.w(TAG, "Nieczytelna data publikacji ogłoszenia")
             return null
         }
         val (excerpt, image) = HtmlSanitizer.preview(dto.description)

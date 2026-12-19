@@ -182,4 +182,33 @@ class SchoolSchedulesRepositoryTest {
             assertEquals(1, plans.size)
         } finally { directory.deleteRecursively() }
     }
+
+    @Test fun failedRefreshKeepsInMemoryPlanAfterCacheEviction() = runBlocking {
+        val directory = File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "schedules-${System.nanoTime()}")
+        try {
+            var page = realPage
+            val repository = repo(directory, { page })
+            val plan = repository.get("s9")
+            assertTrue(File(directory, "schedules/s9.html").delete())
+            page = changedPage
+            val result = repository.get("s9", force = true)
+            assertTrue(result.offline && result.pageChanged)
+            assertEquals(plan.schedule, result.schedule)
+            assertTrue(repository.cachedAll(listOf("s9")).pageChanged)
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test fun futureTimestampAfterClockCorrectionDoesNotSuppressRefresh() = runBlocking {
+        val directory = File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "schedules-${System.nanoTime()}")
+        try {
+            val requests = mutableListOf<String>()
+            val repository = repo(directory, { realPage }, requests)
+            val first = repository.get("s9")
+            repository.get("s9", now = first.fetchedAt - 60_000)
+            assertEquals(2, requests.size)
+            val progress = mutableListOf<Pair<Int, Int>>()
+            repository.getAll(listOf("s9", "s9")) { done, total -> progress.add(done to total) }
+            assertEquals(listOf(1 to 1), progress)
+        } finally { directory.deleteRecursively() }
+    }
 }

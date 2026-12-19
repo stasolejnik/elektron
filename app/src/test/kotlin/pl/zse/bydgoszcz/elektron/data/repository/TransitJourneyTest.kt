@@ -177,4 +177,12 @@ class TransitJourneyTest {
             TransitJourneys.rank(listOf(earlyDepartureSlowArrival, third, second, fastest), now).take(3).map { it.key })
     }
 
+
+    @Test fun largeResultRanksEachDepartureOnlyOnce() {
+        val trips = List(3000) { i ->
+            val time = now + (i + 10) * 60_000L
+            TransitJourney(listOf(TransitRide("1", "Cel", "24", "Start", "26", "Cel", time, time + 60_000)), 2, 100.0)
+        }
+        assertEquals(trips, TransitJourneys.rank(trips.reversed() + trips, now))
+    }
 }

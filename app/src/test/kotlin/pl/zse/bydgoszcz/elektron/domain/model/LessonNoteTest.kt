@@ -90,4 +90,11 @@ class LessonNoteTest {
             mapOf("j.angielski" to SubjectStyle(name = "Angielski"))))
         assertEquals("mat", LessonNote.subjectLabel("mat"))
     }
+
+    @Test fun largeNoteHistorySkipsHiddenAndAlreadyRemindedLessons() {
+        val history = List(5000) { note().copy(date = day.minusDays(it + 1L)) }
+        val pending = listOf(note(), note().copy(number = 2, reminded = true), note().copy(number = 3))
+        val lessons = listOf(lesson().copy(personalDayOff = true), lesson(2), lesson(3))
+        assertEquals(3, NoteReminders.next(history + pending, lessons, day.minusDays(1).atStartOfDay())?.note?.number)
+    }
 }

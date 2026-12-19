@@ -244,7 +244,7 @@ class SyncCoordinator @Inject constructor(
      */
     private suspend fun classListChanged(classId: String, before: String?, notify: Boolean): Boolean {
         if (!ClassListChange.selectedIsStale(classId, before, timetableRepo.lastSidebarClasses())) return false
-        Log.i(TAG, "Lista klas się zmieniła - wybrana klasa ${before ?: classId} wymaga ponownego wyboru")
+        Log.i(TAG, "Lista klas się zmieniła - ponowny wybór klasy")
         runCatchingCancellable {
             settings.setClassListChangedFrom(before ?: "")
             settings.clearSelectedClass()
@@ -307,7 +307,7 @@ class SyncCoordinator @Inject constructor(
             val pageChanged = last?.status == "error" && SchoolPageChangedException.isPageChanged(last.message)
             when {
                 !request.background || neverLoaded || (request.onOpen && source == SyncOutcome.SUBSTITUTIONS) -> true
-                pageChanged -> now - last!!.lastSyncEpochSeconds !in 0 until BackgroundSyncPolicy.PAGE_CHANGED_INTERVAL
+                pageChanged -> now - last.lastSyncEpochSeconds !in 0 until BackgroundSyncPolicy.PAGE_CHANGED_INTERVAL
                 else -> BackgroundSyncPolicy.isDue(source, reference, now, time, restDay)
             }
         }
@@ -444,7 +444,7 @@ class SyncCoordinator @Inject constructor(
         val lessons = timetableRepo.getLessonsOnce(classId, monday, monday.plusWeeks(5))
         if (lessons.isEmpty()) return
         for (subject in LessonGroups.staleSelections(lessons, settings.groupSelections(classId).first())) {
-            Log.i(TAG, "Grupa $subject zniknęła z planu - pokazuję wszystkie grupy")
+            Log.i(TAG, "Grupa zniknęła z planu - pokazuję wszystkie grupy")
             settings.setGroupSelection(classId, subject, null)
         }
     }

@@ -33,9 +33,11 @@ internal val PL: Locale = Locale.forLanguageTag("pl-PL")
 
 internal val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm")
 
+private val combiningMarks = Regex("\\p{M}+")
+
 /** Tekst do wyszukiwania: małe litery bez polskich znaków ("Ślęzak" znajduje się po "slezak"). */
 internal fun searchable(text: String): String =
-    Normalizer.normalize(text.lowercase().replace('ł', 'l'), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    Normalizer.normalize(text.lowercase().replace('ł', 'l'), Normalizer.Form.NFD).replace(combiningMarks, "")
 
 /** Opis sali z wielkiej litery ("niemiecki" -> "Niemiecki"); bez opisu - "Sala". */
 internal fun roomDescription(description: String?): String =

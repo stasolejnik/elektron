@@ -233,7 +233,7 @@ class TimetableRepositoryImpl @Inject constructor(
         val toDay = to.toEpochDay()
         return combine(
             lessonDao.observeForRange(classId, fromDay, toDay),
-            substitutionDao.observeForRange(fromDay, toDay),
+            substitutionDao.observeForRange(fromDay, toDay).distinctUntilChanged(),
             observeNoticeTexts(fromDay, toDay), daysOff
         ) { lessonEntities, subEntities, notices, off ->
             assembleLessons(lessonEntities, subEntities, notices, off)
@@ -251,7 +251,7 @@ class TimetableRepositoryImpl @Inject constructor(
         val toDay = to.toEpochDay()
         return combine(
             lessonDao.observeAllForRange(fromDay, toDay),
-            substitutionDao.observeForRange(fromDay, toDay),
+            substitutionDao.observeForRange(fromDay, toDay).distinctUntilChanged(),
             observeNoticeTexts(fromDay, toDay), daysOff
         ) { lessonEntities, subEntities, notices, off ->
             assembleLessons(lessonEntities, subEntities, notices, off)
@@ -269,8 +269,11 @@ class TimetableRepositoryImpl @Inject constructor(
         val groupEntities = lessonGroupDao.getForLessons(ids)
         val groupsByLesson = groupEntities.groupBy { it.lessonId }
         val subs = subEntities.map(SubstitutionMapper::toDomain)
+        // Tylko wpisy z tego samego dnia i dzwonka mogą pasować. Dobór klasy i grup zostaje w mapperze.
+        val bySlot = subs.groupBy { it.date.toEpochDay() to it.lessonNumber }
         val raw = lessonEntities.mapNotNull { le ->
-            TimetableMapper.toDomain(le, groupsByLesson[le.id].orEmpty(), subs)?.let {
+            val candidates = bySlot[le.dateEpochDay to le.number].orEmpty()
+            TimetableMapper.toDomain(le, groupsByLesson[le.id].orEmpty(), candidates)?.let {
                 if (it.date in off) it.copy(personalDayOff = true) else it
             }
         }

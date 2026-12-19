@@ -703,6 +703,17 @@ class SyncCoordinatorTest {
             vm.setFavoritesOnly(false)
             val all = withTimeout(10_000) { vm.state.first { !it.favoritesOnly && it.loadMoreError } }
             assertEquals(10, all.items.size)
+            // Pierwsza emisja po zmianie filtra też ma mieć właściwy limit.
+            withTimeout(10_000) {
+                repeat(20) {
+                    vm.setFavoritesOnly(true)
+                    assertEquals(10, vm.state.first { it.favoritesOnly }.items.size)
+                    vm.loadMore()
+                    vm.state.first { it.favoritesOnly && it.items.size == 11 }
+                    vm.setFavoritesOnly(false)
+                    assertEquals(10, vm.state.first { !it.favoritesOnly }.items.size)
+                }
+            }
         } finally { gate.complete(Unit); store.clearAndAwait(vm); Dispatchers.resetMain() }
     }
 
@@ -785,7 +796,7 @@ class SyncCoordinatorTest {
             override suspend fun saveGroupChoices(classId: String, changes: Map<String, String?>) { throw IOException("ENOSPC") }
         }
         val vm = GroupsViewModel(failedSettings, t.timetableRepo,
-            t.notificationsRepo, coordinator, WidgetUpdater(context))
+            t.notificationsRepo, coordinator, WidgetUpdater(context), SavedStateHandle())
         val owner = ViewModelStore().apply { put("groups", vm) }
         var closed = false
         try {

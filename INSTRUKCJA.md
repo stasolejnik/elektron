@@ -182,6 +182,8 @@ Ikona budynku nad planem otwiera **Plany szkoły** z trzema zakładkami.
 dnia z okienkami albo cały tydzień (przełącznik **Dzień / Tydzień**); dni przewijasz jak w swoim planie.
 Zastępstwa oddziałów widać przy lekcjach, a w planie sali także zajęcia, które zastępstwo przenosi do tej sali.
 Dotknięcie lekcji pokazuje szczegóły, a z nich przejdziesz do planu sali albo nauczyciela.
+Po powrocie do listy zobaczysz poprzednie wyszukiwanie i miejsce na liście.
+Listy nauczycieli i sal pamiętają wyszukiwania osobno do zamknięcia Planów szkoły.
 
 **Wolne sale:** wybierz dzień i lekcję, a przy każdej sali zobaczysz, do której lekcji jest wolna. Dotknięcie
 otwiera plan sali na ten dzień z wyróżnioną lekcją. Sala, do której zastępstwo przenosi zajęcia (także na

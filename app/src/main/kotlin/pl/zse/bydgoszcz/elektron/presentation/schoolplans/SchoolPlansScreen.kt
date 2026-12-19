@@ -1,5 +1,8 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -38,6 +41,7 @@ fun SchoolPlansScreen(initialId: String? = null, initialTab: Int = 0, onDismiss:
     val vm: SchoolPlansViewModel = hiltViewModel()
     // Otwarte plany jako "id|dzień|lekcja" (dzień i lekcja - z wolnych sal: ten dzień i wyróżniona lekcja).
     var stack by rememberSaveable { mutableStateOf(listOfNotNull(initialId)) }
+    val lists = rememberSaveableStateHolder()
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     // Dzień albo tydzień - wspólne dla kolejnych planów (jak w zakładce Plan).
     var weekMode by rememberSaveable { mutableStateOf(false) }
@@ -55,8 +59,9 @@ fun SchoolPlansScreen(initialId: String? = null, initialTab: Int = 0, onDismiss:
         // pasek nawigacji, klawiatura przy wyszukiwaniu) - warstwa leży pod nimi w oknie od krawędzi do krawędzi.
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = MAX_CONTENT_WIDTH).fillMaxSize()) {
-                if (opened == null) Lists(vm, tab, onTab = { tab = it }, onOpen = ::push, onClose = onDismiss)
-                else ScheduleScreen(vm, opened, weekMode, onWeekMode = { weekMode = it }, onBack = ::back, onOpen = ::push)
+                if (opened == null) lists.SaveableStateProvider(tab) {
+                    Lists(vm, tab, onTab = { tab = it }, onOpen = ::push, onClose = onDismiss)
+                } else ScheduleScreen(vm, opened, weekMode, onWeekMode = { weekMode = it }, onBack = ::back, onOpen = ::push)
             }
         }
     }
@@ -85,7 +90,7 @@ private fun Lists(vm: SchoolPlansViewModel, tab: Int, onTab: (Int) -> Unit, onOp
         0 -> {
             val teachers by vm.teachers.collectAsStateWithLifecycle()
             SearchList(teachers, "Szukaj nauczyciela (nazwisko albo skrót)", "Brak listy nauczycieli. Odśwież plan lekcji, gdy będzie internet.",
-                matches = { p, q -> searchable(p.name).contains(q) || searchable(p.code).contains(q) }, key = { it.id },
+                matches = { p, q -> searchable(p.name).contains(q) || searchable(p.code).contains(q) }, itemKey = { it.id },
                 section = { it.sortKey.firstOrNull()?.uppercaseChar()?.toString() ?: "#" }) { p ->
                 PlanItemCard(lead = p.code, title = p.name, onClickLabel = "Pokaż plan nauczyciela") { onOpen(ScheduleTarget(p.id)) }
             }
@@ -93,7 +98,7 @@ private fun Lists(vm: SchoolPlansViewModel, tab: Int, onTab: (Int) -> Unit, onOp
         1 -> {
             val rooms by vm.rooms.collectAsStateWithLifecycle()
             SearchList(rooms, "Szukaj sali (numer albo przedmiot)", "Brak listy sal. Odśwież plan lekcji, gdy będzie internet.",
-                matches = { r, q -> searchable(r.label).contains(q) || searchable(r.description.orEmpty()).contains(q) }, key = { it.id }) { r ->
+                matches = { r, q -> searchable(r.label).contains(q) || searchable(r.description.orEmpty()).contains(q) }, itemKey = { it.id }) { r ->
                 PlanItemCard(lead = r.label, title = roomDescription(r.description), subtitle = r.guardians?.let { "opiekun: $it" },
                     onClickLabel = "Pokaż plan sali") { onOpen(ScheduleTarget(r.id)) }
             }
@@ -105,7 +110,7 @@ private fun Lists(vm: SchoolPlansViewModel, tab: Int, onTab: (Int) -> Unit, onOp
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun <T> SearchList(
-    items: List<T>?, hint: String, empty: String, matches: (T, String) -> Boolean, key: (T) -> Any,
+    items: List<T>?, hint: String, empty: String, matches: (T, String) -> Boolean, itemKey: (T) -> Any,
     /** Nagłówki sekcji (np. pierwsza litera nazwiska); null - bez sekcji. */
     section: ((T) -> String)? = null,
     row: @Composable (T) -> Unit
@@ -114,7 +119,8 @@ private fun <T> SearchList(
     val colors = MaterialTheme.colorScheme
     TextField(
         value = query, onValueChange = { query = it },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)
+            .semantics { if (query.isNotEmpty()) contentDescription = hint },
         placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
         trailingIcon = if (query.isNotEmpty()) ({
@@ -132,19 +138,20 @@ private fun <T> SearchList(
         items == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         items.isEmpty() -> Message(empty)
         else -> {
-            val q = searchable(query.trim())
+            val q = remember(query) { searchable(query.trim()) }
             val shown = remember(items, q) { if (q.isEmpty()) items else items.filter { matches(it, q) } }
             if (shown.isEmpty()) Message("Nic nie pasuje do „${query.trim()}”.")
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
+            val listState = key(q) { rememberLazyListState() }
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (section == null || q.isNotEmpty()) items(shown, key = key) { row(it) }
+                if (section == null || q.isNotEmpty()) items(shown, key = itemKey) { row(it) }
                 else shown.groupBy(section).forEach { (letter, group) ->
                     stickyHeader(key = "s_$letter") {
                         Text(letter, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.primary,
                             modifier = Modifier.fillMaxWidth().background(colors.background).padding(start = 4.dp, top = 6.dp, bottom = 2.dp)
                                 .semantics { heading() })
                     }
-                    items(group, key = key) { row(it) }
+                    items(group, key = itemKey) { row(it) }
                 }
             }
         }

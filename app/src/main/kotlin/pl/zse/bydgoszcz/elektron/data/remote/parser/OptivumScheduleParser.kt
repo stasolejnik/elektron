@@ -20,7 +20,6 @@ import java.time.LocalTime
  */
 object OptivumScheduleParser {
 
-    private val TIME_RE = Regex("(\\d{1,2}):(\\d{2})\\s*-\\s*(\\d{1,2}):(\\d{2})")
     private val ID_RE = Regex("([ons]\\d+)\\.html")
     private val VALID_FROM = Regex("Obowiązuje od:\\s*(\\d{2}\\.\\d{2}\\.\\d{4})")
     // Dopisek grupy po oddziale: "-1/2", "-j1"; przecinek oddziela kolejny oddział.
@@ -32,28 +31,26 @@ object OptivumScheduleParser {
     /** null - strona bez tabeli planu (inny układ albo ucięta odpowiedź). */
     fun parse(doc: Document, id: String): SchoolSchedule? {
         val kind = SchoolSchedule.kindOf(id) ?: return null
-        val table = doc.selectFirst("table.tabela") ?: return null
+        val table = doc.select("table.tabela").singleOrNull() ?: return null
         if (!doc.text().contains("wygenerowano", ignoreCase = true)) return null
         val title = doc.selectFirst("span.tytulnapis")?.text()?.trim()
             ?: doc.title().substringAfter(" - ", doc.title()).trim()
         val bells = mutableMapOf<Int, Pair<LocalTime, LocalTime>>()
         val lessons = mutableListOf<ScheduleLesson>()
-        var rows = 0
         for (row in table.select("tr")) {
-            val number = row.selectFirst("td.nr")?.text()?.trim()?.toIntOrNull() ?: continue
+            if (!row.isBellRow()) continue
+            val number = row.selectFirst("td.nr")?.text()?.trim()?.toIntOrNull() ?: return null
             // Układ jak w planie oddziału: numer 0-12, godziny i dokładnie 5 dni. Inny - nowy eksport, którego
             // nie umiemy czytać (null -> "strona zmieniła wygląd" zamiast planu z pomieszanymi dniami).
             val days = row.select("td.l")
             if (number !in 0..12 || days.size != 5) return null
-            val time = TIME_RE.find(row.selectFirst("td.g")?.text().orEmpty()) ?: return null
-            val (h1, m1, h2, m2) = time.destructured
-            bells[number] = LocalTime.of(h1.toInt(), m1.toInt()) to LocalTime.of(h2.toInt(), m2.toInt())
+            if (number in bells) return null
+            bells[number] = row.optivumBell() ?: return null
             days.forEachIndexed { index, td ->
                 cell(td).distinct().forEach { line -> lessons += line.toLesson(index + 1, number) }
             }
-            rows++
         }
-        if (rows == 0) return null
+        if (bells.isEmpty()) return null
         return SchoolSchedule(id, kind, title, VALID_FROM.find(doc.text())?.groupValues?.get(1), bells, lessons)
     }
 

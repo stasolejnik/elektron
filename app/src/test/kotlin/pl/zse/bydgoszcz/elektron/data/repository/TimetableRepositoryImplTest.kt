@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import pl.zse.bydgoszcz.elektron.data.local.SubstitutionEntity
 import kotlinx.coroutines.flow.first
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException
 import kotlinx.coroutines.test.runTest
@@ -319,5 +320,23 @@ class TimetableRepositoryImplTest {
         assertTrue(plan.getLessonsOnce("o3", monday, monday).single().personalDayOff)
         days.value = emptySet()
         assertFalse(week.first().first().personalDayOff)
+    }
+
+    @Test fun largeTimetableMatchesOnlyTheCorrectSlotAndClass() = runTest {
+        val lessons = List(1200) { i ->
+            val date = monday.plusDays(i / 12L)
+            LessonEntity("l$i", "o1", "1A", date.toEpochDay(), date.dayOfWeek.value,
+                i % 12 + 1, "08:00", "08:45", null)
+        }
+        db.lessonDao().upsertAll(lessons)
+        db.substitutionDao().upsertAll(lessons.flatMap { lesson ->
+            listOf("1A", "1B", "1C").map { name ->
+                SubstitutionEntity("${lesson.id}-$name", lesson.dateEpochDay, lesson.number,
+                    name, null, "105", "X", null, "Y")
+            }
+        })
+        val result = repo.getLessonsOnce("o1", monday, monday.plusDays(99))
+        assertEquals(1200, result.size)
+        result.forEach { assertEquals("${it.id}-1A", it.substitutions.single().id) }
     }
 }

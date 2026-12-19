@@ -14,7 +14,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import pl.zse.bydgoszcz.elektron.domain.model.LessonReminders
 import java.time.Instant
 import java.time.LocalDateTime
 
@@ -52,11 +51,9 @@ class LessonReminderReceiver : BroadcastReceiver() {
             val zone = AppClock.schoolZone
             val start = LocalDateTime.ofInstant(Instant.ofEpochMilli(startMs), zone)
             val number = intent.getIntExtra(LessonReminderScheduler.EXTRA_NUMBER, -1)
-            val delivery = ep.scheduler().delivery(
+            val delivery = ep.scheduler().claimDelivery(
                 intent.getStringExtra(LessonReminderScheduler.EXTRA_CLASS), number, start, now
             )
-            // Przed przeliczeniem: spóźniony alarm zostaje w kolejce tylko do chwili, gdy przyjdzie.
-            ep.scheduler().markHandled(intent.getStringExtra(LessonReminderScheduler.EXTRA_KEY) ?: LessonReminders.key(number, start))
             if (delivery != null) ep.notifications().postReminder(
                 id = delivery.id, title = delivery.title, body = delivery.body,
                 timeoutMs = (delivery.end.atZone(zone).toInstant().toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(60_000L)

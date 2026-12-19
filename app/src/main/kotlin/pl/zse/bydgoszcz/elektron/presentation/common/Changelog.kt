@@ -10,9 +10,17 @@ object Changelog {
     // przenieś tę listę do entries z właściwym kodem i nazwą wersji.
     val unreleased: List<String> = listOf(
         "Własny dzień wolny. Możesz podejrzeć zwykły plan bez włączania przypomnień. W tygodniu lekcje są przyciemnione jak w święta.",
+        "Jedno przypomnienie o lekcji, nawet gdy alarm i synchronizacja zbiegają się w czasie. Po zmianie klasy liczy się nowy plan.",
+        "Gdy w tabeli szkoły brakuje numeru lekcji, numer się powtarza lub godziny są błędne, zostaje poprzedni plan.",
         "Przejazdy zmieniają kolejność kursów po zakończeniu przewijania. Listę możesz przesuwać także od dolnej krawędzi.",
         "Plan zachowuje wczytane lekcje przy zmianie widoku dnia i tygodnia. Ikona oka nie przygasa.",
-        "Plany szkoły mają ten sam przełącznik dnia i tygodnia co plan klasy oraz wyraźniejsze numery sal i skróty nauczycieli."
+        "Plany szkoły mają ten sam przełącznik dnia i tygodnia co plan klasy oraz wyraźniejsze numery sal i skróty nauczycieli.",
+        "Plany szkoły pamiętają wyszukiwanie i miejsce na liście po powrocie z planu. Wolne sale zmieniają dzień o północy.",
+        "Przejazdy uwzględniają zmianę czasu, zachowują aktualną trasę pojazdu i przerywają pobieranie tablic po zamknięciu ostatniego widoku kursów.",
+        "Po wyjściu z Ulubionych od razu widzisz pierwszą stronę ogłoszeń.",
+        "Mniej pracy przy dopasowywaniu zastępstw do rozbudowanego planu.",
+        "Po korekcie zegara aplikacja sprawdza plany sal i nauczycieli z datą pobrania w przyszłości.",
+        "Błędy odczytu dat i godzin w logach nie zawierają fragmentów strony szkoły."
     )
 
     val entries: List<Entry> = listOf(

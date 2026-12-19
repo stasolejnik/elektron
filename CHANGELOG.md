@@ -7,9 +7,17 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 ## [Niewydane]
 
 - **Podgląd własnego dnia wolnego.** „Pokaż zwykły plan” odsłania lekcje bez włączania przypomnień. W tygodniu widać przyciemnione lekcje tak jak w święta. Ikona oka zachowuje kolor przy zmianie dnia.
+- Przypomnienie o lekcji pojawia się raz, nawet jeśli w tej samej chwili aplikacja ponownie ustawia alarm. Po zmianie klasy liczy się plan nowej klasy.
+- Jeśli w tabeli szkoły brakuje numeru lekcji, numer się powtarza albo godzina jest błędna, aplikacja zachowuje poprzedni plan.
 - Przejazdy aktualizują kolejność kursów po zakończeniu przewijania. Stopka przewija się razem z listą. Po zmianie trasy lub wpisaniu nowej nazwy przystanku wyniki zaczynają się od góry.
 - Przy przełączaniu między dniem a tygodniem plan od razu pokazuje wczytane lekcje. Siatka tygodnia otwiera się na właściwej godzinie bez przeskoku.
 - Plany nauczycieli i sal mają taki sam przełącznik dnia i tygodnia jak plan klasy. Na listach łatwiej znaleźć skrót nauczyciela i numer sali.
+- W Planach szkoły po powrocie z planu sali lub nauczyciela zostają wyszukiwany tekst i miejsce na liście. Wolne sale zmieniają dzień także wtedy, gdy ekran pozostaje otwarty przez północ.
+- Przejazdy przeliczają dzień o północy również po zmianie czasu. Spóźniona odpowiedź nie zmienia już trasy pojazdu na poprzednią. Po zamknięciu ostatniego widoku kursów aplikacja przerywa pobieranie tablic odjazdów.
+- Ogłoszenia po wyjściu z Ulubionych od razu pokazują pierwszą stronę wyników.
+- Przy dużej liczbie zastępstw aplikacja sprawdza dla lekcji tylko wpisy z tego samego dnia i numeru lekcji.
+- Po korekcie zegara telefonu aplikacja ponownie sprawdza plany sal i nauczycieli z datą pobrania w przyszłości.
+- Mniej danych w logach diagnostycznych. Błędy odczytu dat i godzin nie zawierają już fragmentów strony szkoły.
 
 ## [1.2.0-beta1] - 2026-12-19 (49)
 

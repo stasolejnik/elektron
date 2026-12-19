@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import pl.zse.bydgoszcz.elektron.presentation.common.currentDateFlow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,8 +31,8 @@ import java.time.format.TextStyle
 @Composable
 internal fun FreeRoomsTab(vm: SchoolPlansViewModel, onOpen: (ScheduleTarget) -> Unit) {
     val state by vm.free.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { vm.loadFree() }
-    val today = AppClock.today()
+    val today by remember { currentDateFlow() }.collectAsStateWithLifecycle(initialValue = AppClock.today())
+    LaunchedEffect(today) { vm.loadFree() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "days") {
             ChipRow {

@@ -75,7 +75,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -279,7 +279,7 @@ private fun caption(route: String, label: String) = if (route == ElektronRoutes.
 /** Ikona w kółku z podpisem - ta sama na pasku, w panelu i w przeciąganiu. */
 @Composable
 private fun DockIcon(dest: BottomDestination, selected: Boolean, lifted: Boolean, highlighted: Boolean, width: Dp,
-    labelStyle: TextStyle, interaction: MutableInteractionSource?, dropping: Boolean = false, iconModifier: Modifier = Modifier) {
+    labelStyle: TextStyle, interaction: MutableInteractionSource?, modifier: Modifier = Modifier, dropping: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val color = if (selected) colors.primary else colors.onSurfaceVariant
     // Nad "Więcej" przeciągana ikona maleje i chowa podpis, a "Więcej" rośnie pod nią - jak ikona nad folderem.
@@ -288,7 +288,7 @@ private fun DockIcon(dest: BottomDestination, selected: Boolean, lifted: Boolean
     val labelHeight = (16 * LocalDensity.current.fontScale).dp
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            iconModifier.size(minOf(48.dp, width)).graphicsLayer { scaleX = scale; scaleY = scale }
+            modifier.size(minOf(48.dp, width)).graphicsLayer { scaleX = scale; scaleY = scale }
                 .shadow(if (lifted) 4.dp else 0.dp, CircleShape)
                 .clip(CircleShape)
                 .background(when {
@@ -411,7 +411,7 @@ fun ElektronBottomBar(
                                 contentAlignment = Alignment.TopCenter
                             ) {
                                 DockIcon(dest, selected, lifted = false, highlighted = isMore && dock.hoverMore, width = slotWidth,
-                                    labelStyle = labelStyle, interaction = interaction, iconModifier = Modifier.tourTarget("nav:$route"))
+                                    labelStyle = labelStyle, interaction = interaction, modifier = Modifier.tourTarget("nav:$route"))
                             }
                         }
                     }
@@ -593,6 +593,7 @@ fun ElektronNavigationRail(destinations: List<BottomDestination>, currentRoute: 
 /** Pasek boczny zamiast dolnego: okno od 600 dp szerokości w poziomie albo od 840 dp (tablet). */
 @Composable
 fun useNavigationRail(): Boolean {
-    val config = LocalConfiguration.current
-    return config.screenWidthDp >= 600 && (config.screenWidthDp > config.screenHeightDp || config.screenWidthDp >= 840)
+    val size = LocalWindowInfo.current.containerSize
+    val width = with(LocalDensity.current) { size.width.toDp() }
+    return width >= 600.dp && (size.width > size.height || width >= 840.dp)
 }

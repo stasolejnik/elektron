@@ -72,4 +72,18 @@ class OptivumScheduleParserTest {
         assertNull("plan oddziału to nie ten parser", OptivumScheduleParser.parse(page("1A", "oddziału", ""), "o3"))
         assertNull(OptivumScheduleParser.parse(Jsoup.parse("<html><body>wygenerowano</body></html>"), "n1"))
     }
+
+    @Test fun brokenSecondRowCannotReplaceAValidSchedule() {
+        fun lesson(n: Int, time: String) = row(n, time, "mat", "", "", "", "")
+        val first = lesson(1, "8:00-8:45")
+        val second = lesson(2, "8:55-9:40")
+        fun doc(extra: String) = page("Sala", "sali", first + extra)
+        assertTrue(OptivumTimetableParser.parse(doc(second), "o1").layoutOk)
+        assertEquals(2, OptivumScheduleParser.parse(doc(second), "s1")?.bells?.size)
+        for (invalid in listOf(first, second.replace("nr", "other"), second.replace(">2<", ">x<"),
+            lesson(2, "8:60-9:40"), lesson(2, "8:55-24:40"), lesson(2, "9:40-8:55"), lesson(2, "8:55-8:55"))) {
+            assertNull(OptivumScheduleParser.parse(doc(invalid), "s1"))
+            assertTrue(!OptivumTimetableParser.parse(doc(invalid), "o1").layoutOk)
+        }
+    }
 }

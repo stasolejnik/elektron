@@ -292,6 +292,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
         if (vehicleJob?.isActive == true) return
         vehicleJob = viewModelScope.launch {
             // Przebieg trasy: raz na otwarcie i ponownie, gdy pojazd przejdzie na inny wariant trasy (np. na pętli).
+            var routeJob: Job? = null
             var shapeFor: String? = if (view.shape != null) view.track?.position?.routeVariantId.orEmpty() else null
             while (true) {
                 runCatchingCancellable { repository.vehicle(id) }
@@ -302,7 +303,9 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
                             val changed = shapeFor != null
                             shapeFor = variant
                             if (changed) vehicle.update { it?.copy(shape = null) }
-                            launch {
+                            // Wolna odpowiedź dla poprzedniego wariantu nie może zastąpić nowej trasy.
+                            routeJob?.cancel()
+                            routeJob = launch {
                                 runCatchingCancellable { repository.route(id) }
                                     .getOrNull()?.let { shape -> vehicle.update { it?.copy(shape = shape) } }
                             }
@@ -330,11 +333,11 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
         val reusable = !force && old?.canReuse(destination.key, AppClock.millis(), prefs.originKey, prefs.allowTransfers, commuteNow.direction, fromMs) == true
         val requestedCount = minimumCount.coerceIn(1, 300)
         val existingCount = old?.journeys?.count { it.departureMs > AppClock.millis() } ?: 0
-        if (!more && reusable && (existingCount >= requestedCount || old?.nextWhenMs == null)) {
+        if (!more && reusable && (existingCount >= requestedCount || old.nextWhenMs == null)) {
             journeyError.value = null
             // Dojście "niedostępne" przez brak sieci - po powrocie internetu ponawiamy (dawniej dopiero
             // z nowym wynikiem, do 10 minut później).
-            val retryWalking = old!!.journeys.any { !it.walkAvailable && !it.walkPending } && walkingJob?.isActive != true &&
+            val retryWalking = old.journeys.any { !it.walkAvailable && !it.walkPending } && walkingJob?.isActive != true &&
                 journeyRepository.walkingRetryDue()
             val current = if (!retryWalking) old else old.copy(journeys = old.journeys.map {
                 if (it.walkAvailable) it else it.copy(walkPending = true)
@@ -410,7 +413,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
                         checkSavedStops()
                         loadWalking(shown ?: published)
                         val next = published.nextWhenMs
-                        if (published.journeys.size >= journeyMinimumCount || next == null || (cursor != null && next <= cursor!!)) return@runCatchingCancellable
+                        if (published.journeys.size >= journeyMinimumCount || next == null || (cursor != null && next <= cursor)) return@runCatchingCancellable
                         // Do szkoły: dalej niż pół godziny po lekcji szukać nie ma po co - dawniej strony bez pasującego
                         // kursu (np. inny przystanek w odpowiedzi planera) ciągnęły szukanie godzinami do przodu.
                         if (toSchool && next > TransitCommute.searchEndMs(commuteNow.targetMs, fromMs!!)) return@runCatchingCancellable

@@ -198,6 +198,12 @@ Własne dni wolne to daty w DataStore (`personal_days_off`). `TimetableRepositor
 `Lesson.personalDayOff` przy odczycie, bez zmiany szablonu tygodnia w Room. `SubstitutionDisplay.takesPlace`
 pomija takie lekcje. Eksport pomija wskazane daty także w tygodniach wyliczanych z szablonu.
 Czas szkoły to `AppClock.schoolZone`. Ciche godziny liczą się według zegara telefonu.
+Przejazdy liczą czas do północy z bieżącej chwili i początku następnego dnia w strefie szkoły.
+Po zmianie przesunięcia zegara obliczają termin od nowa.
+
+`LessonReminderScheduler.claimDelivery` sprawdza wybraną klasę i aktualny plan pod tą samą blokadą
+co ponowne planowanie alarmu. Znacznik ostatniego przypomnienia zawiera klasę, numer i początek lekcji.
+Starszy zapis bez klasy jest czytany do pierwszego nowego przypomnienia.
 
 ## Powiadomienia push
 

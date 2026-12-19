@@ -56,7 +56,7 @@ konta, nie zbiera danych osobowych, nie ma reklam i działa także bez internetu
 - Widok dnia i tygodnia z lekcjami **tylko Twoich grup** (języki, WF, religia, zajęcia praktyczne).
 - Szczegóły lekcji: sala, nauczyciel, grupa, zastępstwo i notatka.
 - **Skrócone lekcje** odczytywane z informacji szkoły oraz dni wolne: święta, przerwy świąteczne, ferie i wakacje.
-- **Własny dzień wolny** - oko przy dacie ukrywa lekcje na ten dzień, przekreślone oko je przywraca.
+- **Własny dzień wolny** - oko przy dacie ukrywa lekcje na ten dzień, przekreślone oko je przywraca. Przycisk **Pokaż zwykły plan** pozwala sprawdzić lekcje bez włączania przypomnień.
 - **Notatki do lekcji** (np. „kartkówka”) z przypomnieniem dzień wcześniej albo tuż przed lekcją.
 - **Eksport do kalendarza** (plik .ics): do końca tygodnia, na 4 tygodnie albo do końca roku szkolnego.
 

@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 import pl.zse.bydgoszcz.elektron.testutil.FakeSettings
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [26, 28, 34])
+@Config(sdk = [26, 28, 34, 37])
 class NotificationChannelsTest {
     @Test fun channelsAreCreatedOnEverySupportedAndroidVersion() {
         val context = ApplicationProvider.getApplicationContext<Context>()

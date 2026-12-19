@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -27,18 +28,20 @@ class TransitSchoolDay @Inject constructor(
     private val settings: SettingsRepository,
     private val timetable: TimetableRepository
 ) {
+    // Zmiana symulowanego czasu musi też anulować oczekiwanie na poprzednią północ.
     @OptIn(ExperimentalCoroutinesApi::class)
-    // Także po zmianie symulowanego czasu (tryb dewelopera) - plan od nowego "dziś", nie z chwili startu.
-    // ...i po północy (proces z otwartą aplikacją żyje nieraz dniami - dawniej zakres tygodnia z dnia startu).
-    private val midnight = flow {
-        while (true) {
-            emit(Unit)
-            val now = AppClock.now()
-            delay(Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMillis() + 1_000L)
+    private val schoolDate = AppClock.offsetMs.flatMapLatest {
+        flow {
+            while (true) {
+                val now = Instant.ofEpochMilli(AppClock.millis())
+                emit(now.atZone(AppClock.schoolZone).toLocalDate())
+                delay(untilSchoolMidnight(now).toMillis() + 1L)
+            }
         }
     }
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val lessons: Flow<List<Lesson>> = combine(settings.selectedClassId, AppClock.offsetMs, midnight) { classId, _, _ -> classId to AppClock.today() }
+    val lessons: Flow<List<Lesson>> = combine(settings.selectedClassId, schoolDate) { classId, today -> classId to today }
         .distinctUntilChanged().flatMapLatest { (classId, today) ->
         if (classId == null) flowOf(emptyList())
         else {
@@ -47,4 +50,10 @@ class TransitSchoolDay @Inject constructor(
             }
         }
     }.catch { emit(emptyList()) }
+}
+
+// Doba w Polsce może trwać 23 lub 25 godzin. Liczymy od rzeczywistej chwili, również w powtórzonej godzinie.
+internal fun untilSchoolMidnight(now: Instant): Duration {
+    val tomorrow = now.atZone(AppClock.schoolZone).toLocalDate().plusDays(1)
+    return Duration.between(now, tomorrow.atStartOfDay(AppClock.schoolZone).toInstant())
 }
