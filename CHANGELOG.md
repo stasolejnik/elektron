@@ -6,15 +6,17 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 
 ## [Niewydane]
 
-- Ogłoszenia zachowują treść tabel wstawionych w inne tabele. Głęboko zagnieżdżone fragmenty otwierają się jako tekst. Mniej kopiowania przy długich akapitach, podgląd i zdjęcie z jednego odczytu opisu RSS. Poprawione wyświetlanie opisów z zakodowanymi znacznikami HTML i polskich znaków na stronach z odstępami w zapisie kodowania.
 - **Własny dzień wolny** (Plan → Dzień). Dotknięcie oka przy dacie ukrywa lekcje na ten jeden dzień. W planie dnia jest karta „Dzień wolny”, w tygodniu „Wolne”. Przekreślone oko przywraca lekcje razem z notatkami. Ukryty dzień jest pomijany przy przypomnieniach, powiadomieniu na żywo, szukaniu następnej lekcji, dojazdu na nią i eksporcie do kalendarza. Plan klasy w bazie zostaje bez zmian.
 - **Powiadomienie o wycofaniu zastępstwa** Twojej klasy i grupy. Jeśli szkoła usunie wpis, powiadomienie zastępuje poprzednie w panelu. Tylko dla lekcji, które jeszcze się nie skończyły, po odczytaniu całego dnia. Brak daty na stronie i poprawka sali nie oznaczają wycofania. Jeśli Android zamknie aplikację po zapisaniu zmian, przy następnej synchronizacji aplikacja sprawdzi, czy wycofanie nadal jest aktualne.
 - Zastępstwa od poprzedniego wejścia do zakładki mają plakietki „Nowe” i „Zmienione”. Przy zajęciach łączonych aplikacja sprawdza też plan nieobecnego nauczyciela. Wpis przypisany w uwagach nie pojawia się u pozostałych klas jako nieprzypisany, chyba że pasuje do ich lekcji. Linie informacji szkoły wymieniające klasy widać tylko u tych klas.
-- Zmiana samych uwag zastępstwa także uruchamia sprawdzenie przez push. Bez drugiego powiadomienia o tym samym wpisie bez klasy. Gdy nie da się pobrać planu nauczyciela, dotychczasowe przypisanie klasy i grupy pozostaje przy wpisie.
 - Skrócone lekcje dla części klas nie zmieniają godzin całej szkoły. Poprawione rozpoznawanie zaprzeczeń, małych liter w nazwach klas i zawieszenia zajęć od lekcji 0. Zastępstwo znika po dzisiejszym dzwonku, także w dzień skrócony.
+- Zmiana samych uwag zastępstwa także uruchamia sprawdzenie przez push. Bez drugiego powiadomienia o tym samym wpisie bez klasy. Gdy nie da się pobrać planu nauczyciela, dotychczasowe przypisanie klasy i grupy pozostaje przy wpisie.
 - Plan, przypomnienia, odliczanie i dojazdy według czasu w Polsce także na telefonie w innej strefie.
 - Wolne sale po północy przeliczają się także wtedy, gdy poprzednie sprawdzenie jeszcze się kończy. Po zmianie lekcji nie widać wyniku z poprzedniej.
-- Przejazdy bez mignięcia pustej listy między odczytem zapisu a pobieraniem. Trasa pojazdu z osobnego zapytania BUSearch, odświeżanie z ETag. Pamięć podręczna obrazków według nagłówków serwera, aktualizacja bibliotek i targetSdk 36.
+- Przejazdy pokazują zapisane kursy podczas odświeżania bez mignięcia pustej listy.
+- Ogłoszenia zachowują treść tabel wstawionych w inne tabele. Poprawione wyświetlanie opisów RSS z zakodowanymi znacznikami HTML i polskich znaków na stronach z odstępami w zapisie kodowania.
+- Długie ogłoszenia wymagają mniej kopiowania tekstu. Głęboko zagnieżdżone fragmenty otwierają się jako tekst. Podgląd i zdjęcie pochodzą z jednego odczytu opisu RSS.
+- Trasa pojazdu z osobnego zapytania BUSearch, odświeżanie z ETag. Pamięć podręczna obrazków według nagłówków serwera, aktualizacja bibliotek i targetSdk 36.
 
 ## [1.1.0] - 2026-12-10 (48)
 

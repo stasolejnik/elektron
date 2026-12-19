@@ -238,6 +238,10 @@ internal fun DevSection(viewModel: SettingsViewModel) {
         )
     }
     // Podgląd "Co nowego": to samo okno, które zobaczy ktoś aktualizujący z poprzedniej wersji (bez zmiany zapisu).
+    var showUnreleased by rememberSaveable { mutableStateOf(false) }
+    if (showUnreleased && Changelog.unreleased.isNotEmpty()) {
+        ChangelogDialog(listOf(Changelog.Entry(0, "Niewydane", Changelog.unreleased))) { showUnreleased = false }
+    }
     var showChangelog by rememberSaveable { mutableStateOf(false) }
     if (showChangelog) {
         val code = BuildConfig.VERSION_CODE
@@ -275,6 +279,9 @@ internal fun DevSection(viewModel: SettingsViewModel) {
         RowDivider()
         ActionRow("Usuń symulacje") { viewModel.devClearSimulations() }
         RowDivider()
+        if (Changelog.unreleased.isNotEmpty()) {
+            ActionRow("Podgląd „Co nowego” - niewydane") { showUnreleased = true }
+        }
         ActionRow("Podgląd „Co nowego”") { showChangelog = true }
         RowDivider()
         ActionRow("Podgląd komunikatu o Androidzie") { showOpenAndroid = true }

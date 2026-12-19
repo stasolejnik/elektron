@@ -30,4 +30,9 @@ class ChangelogTest {
         val item = Changelog.entries.first { it.versionCode == 38 }.items.any { it.startsWith("Powiadomienie o nowej wersji") }
         assertEquals(BuildConfig.UPDATE_CHECK, item)
     }
+
+    @Test fun draftIsOnlyForPreview() {
+        assertTrue(Changelog.unreleased.none { it.isBlank() || '—' in it || '–' in it })
+        assertTrue(Changelog.newerThan(0).none { it.versionName == "Niewydane" || it.versionCode <= 0 })
+    }
 }

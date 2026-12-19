@@ -324,6 +324,13 @@ Numer wersji to `versionCode` i `versionName` w `app/build.gradle.kts`. Każde w
 ma wyższy `versionCode` niż poprzednie (np. 1.1.0-beta2 - 47, 1.1.0 - 48): aktualizacja z aplikacji odrzuca plik
 z tym samym kodem, a okno „Co nowego” pokazuje wpisy według kodu.
 
+W `CHANGELOG.md` w sekcji „Niewydane” i w `Changelog.unreleased` dodawaj zmiany według
+przydatności dla ucznia. Najpierw nowe funkcje i ulepszenia, potem istotne poprawki,
+wydajność i stabilność, drobiazgi wizualne, na końcu technikalia. W oknie „Co nowego”
+pomiń szczegóły wewnętrzne. Tę samą kolejność zachowaj na GitHubie i w F-Droid.
+W trybie dewelopera można osobno podejrzeć niewydane zmiany. Przy wydaniu przenieś
+je do `Changelog.entries` i zostaw pustą listę `unreleased`.
+
 1. **Wersja:** podnieś `versionCode` o 1 i ustaw `versionName` (`1.2.0` albo `1.2.0-beta1`).
 2. **Opis zmian, od najważniejszych:**
    - `CHANGELOG.md` - sekcja `## [wersja] - RRRR-MM-DD (versionCode)` (przed wydaniem `niewydane`) i odnośnik

@@ -6,6 +6,21 @@ object Changelog {
 
     data class Entry(val versionCode: Int, val versionName: String, val items: List<String>)
 
+    // Kolejność jak w CHANGELOG.md, od najważniejszych dla ucznia. Przy wydaniu
+    // przenieś tę listę do entries z właściwym kodem i nazwą wersji.
+    val unreleased: List<String> = listOf(
+        "Własny dzień wolny. W widoku dnia dotknij oka przy dacie, żeby ukryć lekcje i wyłączyć przypomnienia. Dotknij ponownie, żeby je przywrócić.",
+        "Powiadomienie, gdy szkoła wycofa zastępstwo Twojej klasy i grupy przed końcem lekcji.",
+        "Plakietki „Nowe” i „Zmienione” przy zastępstwach od ostatniego otwarcia zakładki.",
+        "Przy zajęciach łączonych aplikacja sprawdza też plan nieobecnego nauczyciela. Informacje szkoły z nazwą klasy widzą uczniowie tej klasy.",
+        "Skrócone lekcje dla wybranych klas nie zmieniają godzin dla całej szkoły.",
+        "Powiadomienia także po zmianie samych uwag zastępstwa, bez powtarzania tego samego wpisu bez klasy.",
+        "Plan, przypomnienia i dojazdy według czasu w Polsce także za granicą.",
+        "Wolne sale odświeżają się po północy i po zmianie lekcji.",
+        "Zapisane kursy w Przejazdach pozostają widoczne podczas odświeżania.",
+        "Poprawione tabele i polskie znaki w ogłoszeniach. Mniejsze zużycie pamięci przy długich tekstach."
+    )
+
     val entries: List<Entry> = listOf(
         Entry(48, "1.1.0", listOf(
             "Plany nauczycieli i sal - ikona budynku nad planem; dotknięcie lekcji pokazuje szczegóły i zastępstwa",
