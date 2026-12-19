@@ -41,4 +41,19 @@ class EncodingAwareBodyTest {
             .build()
         assertEquals("Zażółć", EncodingAwareBody.asDocument(response).selectFirst("p")?.text())
     }
+
+    @Test fun metaCharsetWithSpacesAndQuotes() {
+        val head = """<meta charset = "ISO-8859-2">"""
+        assertEquals(iso2, EncodingAwareBody.sniffCharsetFromHtml(head.toByteArray()))
+    }
+
+    @Test fun customAttributesAreNotCharsetDeclarations() {
+        assertNull(EncodingAwareBody.extractCharsetFromHeader("text/html; x-charset=ISO-8859-2"))
+        assertNull(EncodingAwareBody.sniffCharsetFromHtml("<meta data-charset=utf-8>".toByteArray()))
+    }
+
+    @Test fun legacyHttpEquivStillRecognized() {
+        val head = """<META HTTP-EQUIV="Content-Type" CONTENT="text/html;charset=ISO-8859-2">"""
+        assertEquals(iso2, EncodingAwareBody.sniffCharsetFromHtml(head.toByteArray()))
+    }
 }

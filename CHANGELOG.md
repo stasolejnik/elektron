@@ -6,6 +6,7 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 
 ## [Niewydane]
 
+- Ogłoszenia zachowują treść tabel wstawionych w inne tabele. Głęboko zagnieżdżone fragmenty otwierają się jako tekst. Mniej kopiowania przy długich akapitach, podgląd i zdjęcie z jednego odczytu opisu RSS. Poprawione wyświetlanie opisów z zakodowanymi znacznikami HTML i polskich znaków na stronach z odstępami w zapisie kodowania.
 - **Własny dzień wolny** (Plan → Dzień). Dotknięcie oka przy dacie ukrywa lekcje na ten jeden dzień. W planie dnia jest karta „Dzień wolny”, w tygodniu „Wolne”. Przekreślone oko przywraca lekcje razem z notatkami. Ukryty dzień jest pomijany przy przypomnieniach, powiadomieniu na żywo, szukaniu następnej lekcji, dojazdu na nią i eksporcie do kalendarza. Plan klasy w bazie zostaje bez zmian.
 - **Powiadomienie o wycofaniu zastępstwa** Twojej klasy i grupy. Jeśli szkoła usunie wpis, powiadomienie zastępuje poprzednie w panelu. Tylko dla lekcji, które jeszcze się nie skończyły, po odczytaniu całego dnia. Brak daty na stronie i poprawka sali nie oznaczają wycofania. Jeśli Android zamknie aplikację po zapisaniu zmian, przy następnej synchronizacji aplikacja sprawdzi, czy wycofanie nadal jest aktualne.
 - Zastępstwa od poprzedniego wejścia do zakładki mają plakietki „Nowe” i „Zmienione”. Przy zajęciach łączonych aplikacja sprawdza też plan nieobecnego nauczyciela. Wpis przypisany w uwagach nie pojawia się u pozostałych klas jako nieprzypisany, chyba że pasuje do ich lekcji. Linie informacji szkoły wymieniające klasy widać tylko u tych klas.

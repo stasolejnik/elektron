@@ -23,9 +23,8 @@ object AnnouncementMapper {
             Log.w(TAG, "Nie udało się sparsować pubDate: ${dto.pubDate} (guid=${dto.guid})")
             return null
         }
-        val excerpt = HtmlSanitizer.firstParagraph(dto.description)
-            ?: HtmlSanitizer.stripTags(dto.description)
-        val cover = HtmlSanitizer.firstImageSrc(dto.description)?.let { schoolImageUrl(it) }
+        val (excerpt, image) = HtmlSanitizer.preview(dto.description)
+        val cover = image?.let(::schoolImageUrl)
         val source = when (dto.source) {
             RssItemDto.Source.RSS_NEWS -> AnnouncementSource.RSS_NEWS.name
             RssItemDto.Source.RSS_LATEST -> AnnouncementSource.RSS_LATEST.name

@@ -72,6 +72,14 @@ Najważniejsze miejsca w `presentation`:
   instalacji (`tourPending`) i z O aplikacji, gdzie jest też „Poleć aplikację” (`settings/RecommendApp.kt`,
   kod QR z biblioteki `io.nayuki:qrcodegen`).
 
+### Odczyt ogłoszeń
+
+`RssParser` odczytuje opis z CDATA i tekstu z encjami XML. `HtmlSanitizer.preview` z jednego
+drzewa HTML bierze pierwszy akapit (w razie braku cały tekst) i adres zdjęcia. Adres sprawdza
+`AnnouncementMapper`. Przy otwieraniu artykułu `ArticleBlocks` zapisuje wiersze zagnieżdżonej
+tabeli jako tekst w komórce. Od 48. poziomu zagnieżdżenia pobiera sam tekst, żeby oszczędzić
+stos wątku. Limit obejmuje też tabele. Oryginalny zapis artykułu w bazie pozostaje bez zmian.
+
 ## Środowisko
 
 - **JDK 17 lub nowszy** (CI używa 21, cel kompilacji to Java 17) i **Android SDK** z platformą 37.2 (Gradle pobierze ją sam, jeśli licencje SDK są zaakceptowane). Ścieżkę

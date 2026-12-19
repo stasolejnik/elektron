@@ -33,18 +33,20 @@ object EncodingAwareBody {
 
     // Wartość także w cudzysłowie (charset="ISO-8859-2") - dawniej taki nagłówek był pomijany
     // (wzorzec nie dopuszczał cudzysłowu), więc kodowanie zgadywane było dopiero z <meta>.
-    private val HEADER_CHARSET = Regex("charset\\s*=\\s*[\"']?([\\w\\-.:]+)", RegexOption.IGNORE_CASE)
+    private val HEADER_CHARSET = Regex("(?:^|;)\\s*charset\\s*=\\s*[\"']?([\\w\\-.:]+)", RegexOption.IGNORE_CASE)
 
     internal fun extractCharsetFromHeader(contentType: String): Charset? {
         val m = HEADER_CHARSET.find(contentType) ?: return null
         return runCatching { Charset.forName(m.groupValues[1]) }.getOrNull()
     }
 
+    private val META_CHARSET = Regex(
+        """<meta\b[^>]*?[\s;]charset\s*=\s*["']?([\w.:-]+)""", RegexOption.IGNORE_CASE
+    )
+
     internal fun sniffCharsetFromHtml(bytes: ByteArray): Charset? {
-        val head = bytes.copyOfRange(0, minOf(4096, bytes.size))
-        val ascii = String(head, Charsets.ISO_8859_1)
-        val m = Regex("<meta[^>]+charset=[\"']?([\\w\\-]+)", RegexOption.IGNORE_CASE).find(ascii)
-            ?: return null
+        val ascii = String(bytes, 0, minOf(4096, bytes.size), Charsets.ISO_8859_1)
+        val m = META_CHARSET.find(ascii) ?: return null
         return runCatching { Charset.forName(m.groupValues[1]) }.getOrNull()
     }
 }

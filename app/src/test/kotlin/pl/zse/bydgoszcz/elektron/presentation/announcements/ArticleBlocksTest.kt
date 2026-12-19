@@ -121,4 +121,26 @@ class ArticleBlocksTest {
         assertTrue(text.contains("Treść."))
         assertFalse("bez samotnego separatora", blocks.filterIsInstance<Text>().any { it.plain.trim() == "|" })
     }
+
+    @Test fun nestedTableKeepsAllCellText() {
+        val inner = "<table><tr><td>Klasa</td><td>Sala</td></tr><tr><td>1A</td><td>101</td></tr></table>"
+        assertEquals(listOf("Plan\nKlasa | Sala\n1A | 101\nKoniec"),
+            texts("<table><tr><td>Plan$inner<p>Koniec</p></td></tr></table>"))
+    }
+
+    @Test fun deepMarkupKeepsTextAndFollowingParagraph() {
+        val deep = "<div>".repeat(1500) + "Treść" + "</div>".repeat(1500)
+        assertEquals(listOf("Treść", "Dalej"), texts("$deep<p>Dalej</p>"))
+    }
+
+    @Test fun manyAdjacentSpansKeepOneStyleRun() {
+        val block = parse("<p>" + "<span>x</span>".repeat(5000) + "<b>y</b></p>").single() as Text
+        assertEquals(listOf("x".repeat(5000), "y"), block.spans.map { it.text })
+        assertTrue(block.spans.last().bold)
+    }
+
+    @Test fun deepTableCellsDoNotRestartDepthLimit() {
+        val nested = "<table><tr><td>".repeat(80) + "Plan<form>Ukryte</form>" + "</td></tr></table>".repeat(80)
+        assertEquals(listOf("Plan"), texts(nested))
+    }
 }

@@ -56,4 +56,19 @@ class RssParserTest {
         val items = RssParser.parse(doc, RssItemDto.Source.RSS_LATEST)
         assertTrue(items.isEmpty())
     }
+
+    @Test fun xmlEscapedDescriptionIsHtmlJustLikeCdata() {
+        val xml = """<rss><channel><item><guid>1</guid><title>Opis</title>
+            <description>&lt;img src="/a.jpg"&gt;&lt;p&gt;Plan &amp;amp; sale&lt;/p&gt;</description>
+            </item></channel></rss>"""
+        val item = RssParser.parse(Jsoup.parse(xml, "", Parser.xmlParser()), RssItemDto.Source.RSS_NEWS).single()
+        assertEquals("""<img src="/a.jpg"><p>Plan &amp; sale</p>""", item.description)
+    }
+
+    @Test fun previewUsesFirstParagraphOrPlainTextAndKeepsImage() {
+        val html = """<img src="/a.jpg"><p>Plan &amp; sale</p><p>Dalej</p>"""
+        assertEquals(HtmlSanitizer.Preview("Plan & sale", "/a.jpg"), HtmlSanitizer.preview(html))
+        assertEquals(HtmlSanitizer.Preview("Bez akapitu", null), HtmlSanitizer.preview("Bez akapitu"))
+        assertEquals(HtmlSanitizer.Preview(null, null), HtmlSanitizer.preview(null))
+    }
 }

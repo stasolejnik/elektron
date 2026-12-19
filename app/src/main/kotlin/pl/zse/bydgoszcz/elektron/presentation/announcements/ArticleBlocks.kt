@@ -62,6 +62,10 @@ internal object ArticleBlocks {
     )
     private val SCHOOL_HOSTS = setOf("zse.bydgoszcz.pl", "zse.edu.bydgoszcz.pl")
     private val IMAGE_PATH = Regex(".*\\.(jpg|jpeg|png|gif|webp)", RegexOption.IGNORE_CASE)
+    private val SPACES = Regex("[\\s\u00a0]+")
+    private val BREAK_SPACES = Regex(" *\n *")
+    private val EXTRA_BREAKS = Regex("\n{3,}")
+    private const val MAX_DEPTH = 48
     private const val MAX_IMAGES = 40
 
     fun parse(fragment: String, baseUrl: String): List<Block> {
@@ -103,7 +107,7 @@ internal object ArticleBlocks {
         val align: Align = Align.START, val pre: Boolean = false
     )
 
-    private class Builder {
+    private class Builder(private var nesting: Int = 0) {
         val blocks = mutableListOf<Block>()
         private val spans = mutableListOf<Span>()
         private var context = Context()
@@ -113,7 +117,17 @@ internal object ArticleBlocks {
         private var imageCount = 0
 
         fun children(element: Element, style: Style, context: Context) {
+            // Edytor strony potrafi wielokrotnie opakować tekst. Jsoup odczytuje tekst
+            // iteracyjnie, więc w głębokim fragmencie nie zużywamy dalej stosu wątku.
+            if (nesting >= MAX_DEPTH) {
+                val plain = element.clone()
+                plain.select(SKIPPED.joinToString(",")).remove()
+                text(plain.text(), style, context)
+                return
+            }
+            nesting++
             element.childNodes().forEach { node(it, style, context) }
+            nesting--
         }
 
         private fun node(node: Node, style: Style, context: Context) {
@@ -124,10 +138,10 @@ internal object ArticleBlocks {
         }
 
         private fun text(raw: String, style: Style, context: Context) {
-            val value = if (context.pre) raw.replace('\u00a0', ' ') else raw.replace(Regex("[\\s\u00a0]+"), " ")
-            if (value.isEmpty() || (value.isBlank() && spans.isEmpty())) return
+            val value = if (context.pre) raw.replace('\u00a0', ' ') else raw.replace(SPACES, " ")
+            if (value.isEmpty() || (value.isBlank() && (spans.isEmpty() && runStyle == null))) return
             if (value.isNotBlank()) flushImages()
-            if (spans.isEmpty()) this.context = context
+            if (spans.isEmpty() && runStyle == null) this.context = context
             append(Span(value, style.bold, style.italic, style.underline, style.strike, style.link, style.scale))
         }
 
@@ -135,7 +149,7 @@ internal object ArticleBlocks {
             val tag = element.tagName().lowercase()
             if (tag in SKIPPED || isNavigation(element, tag)) return
             when (tag) {
-                "br" -> { if (spans.isNotEmpty()) append(Span("\n")); return }
+                "br" -> { if (spans.isNotEmpty() || runStyle != null) append(Span("\n")); return }
                 "img" -> { image(element, parentStyle, parentContext); return }
                 "hr" -> { flush(); flushImages(); if (blocks.isNotEmpty() && blocks.last() != Rule) blocks += Rule; return }
                 "table" -> { table(element, parentStyle); return }
@@ -195,15 +209,13 @@ internal object ArticleBlocks {
             val cellImages = mutableListOf<Image>()
             val rows = element.select("tr").filter { row -> row.closest("table") == element }.mapNotNull { row ->
                 val cells = row.children().filter { it.tagName() in setOf("td", "th") }.map { cell ->
-                    val cellBuilder = Builder()
+                    val cellBuilder = Builder(nesting)
                     cellBuilder.children(cell, styleOf(cell, cell.tagName(), style), Context())
                     cellBuilder.flush()
                     cellBuilder.flushImages()
                     cellImages += images(cellBuilder.blocks)
                     // Komórka jako jeden tekst: akapity komórki rozdzielone nowymi wierszami.
-                    cellBuilder.blocks.filterIsInstance<Text>().flatMapIndexed { index, block ->
-                        if (index == 0) block.spans else listOf(Span("\n")) + block.spans
-                    }
+                    cellText(cellBuilder.blocks)
                 }
                 cells.takeIf { it.any { cell -> cell.any { span -> span.text.isNotBlank() } } }
             }
@@ -214,14 +226,47 @@ internal object ArticleBlocks {
             cellImages.forEach(::addImage)
         }
 
+        // W komórce nie renderujemy drugiej tabeli. Zachowujemy jej wiersze i formatowanie tekstu.
+        private fun cellText(content: List<Block>): List<Span> = buildList {
+            for (block in content) when (block) {
+                is Text -> {
+                    if (isNotEmpty()) add(Span("\n"))
+                    addAll(block.spans)
+                }
+                is Table -> for (row in block.rows) {
+                    if (isNotEmpty()) add(Span("\n"))
+                    row.forEachIndexed { index, cell ->
+                        if (index > 0) add(Span(" | "))
+                        addAll(cell)
+                    }
+                }
+                else -> Unit
+            }
+        }
+
+        // Sąsiednie fragmenty z takim samym stylem łączymy bez kopiowania całego akapitu co znak.
+        private val runText = StringBuilder()
+        private var runStyle: Span? = null
+
         private fun append(span: Span) {
-            val last = spans.lastOrNull()
-            if (last != null && last.copy(text = "") == span.copy(text = "")) spans[spans.lastIndex] = last.copy(text = last.text + span.text)
-            else spans += span
+            val style = span.copy(text = "")
+            if (runStyle != style) {
+                finishRun()
+                runStyle = style
+            }
+            runText.append(span.text)
+        }
+
+        private fun finishRun() {
+            val style = runStyle ?: return
+            spans += style.copy(text = runText.toString())
+            runText.clear()
+            runStyle = null
         }
 
         /** Zamyka bieżący akapit; znacznik listy zostaje do pierwszego niepustego akapitu punktu. */
         fun flush() {
+            finishRun()
             val trimmed = trim(spans)
             spans.clear()
             if (trimmed.isEmpty()) return
@@ -244,7 +289,7 @@ internal object ArticleBlocks {
         val text = StringBuilder()
         val result = mutableListOf<Span>()
         list.forEach { span ->
-            var value = span.text.replace(Regex(" *\n *"), "\n").replace(Regex("\n{3,}"), "\n\n")
+            var value = span.text.replace(BREAK_SPACES, "\n").replace(EXTRA_BREAKS, "\n\n")
             if (text.isEmpty()) value = value.trimStart(' ', '\n')
             if (text.endsWith(" ") || text.endsWith("\n")) value = value.trimStart(' ')
             if (text.endsWith("\n\n")) value = value.trimStart('\n')
@@ -305,10 +350,10 @@ internal object ArticleBlocks {
     }
 
     private fun cssOf(element: Element): Map<String, String> =
-        element.attr("style").split(';').mapNotNull { declaration ->
+        element.attr("style").takeIf { it.isNotBlank() }?.split(';')?.mapNotNull { declaration ->
             val parts = declaration.split(':', limit = 2)
             if (parts.size != 2) null else parts[0].trim().lowercase() to parts[1].trim().lowercase().removeSuffix("!important").trim()
-        }.toMap()
+        }?.toMap().orEmpty()
 
     /** "18pt", "24px", "1.2em", "120%", "large" albo <font size="5"> - względem 16 px. */
     private fun fontScale(css: String?, fontSize: String?): Float? {

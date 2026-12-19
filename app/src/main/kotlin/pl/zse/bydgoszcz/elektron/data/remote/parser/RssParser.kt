@@ -47,7 +47,8 @@ object RssParser {
             val link = item.selectFirst("link")?.text()?.trim().orEmpty()
             val pubDate = item.selectFirst("pubDate")?.text()?.trim().orEmpty()
             val description = item.selectFirst("description")?.let { el ->
-                el.data().ifBlank { el.html() }.ifBlank { el.text() }
+                // XML po odczycie ma już rozkodowane encje. html() zakodowałoby je ponownie.
+                if (el.childrenSize() == 0) el.wholeText() else el.html()
             }?.takeIf { it.isNotBlank() }
 
             if (title.isEmpty()) warnings++

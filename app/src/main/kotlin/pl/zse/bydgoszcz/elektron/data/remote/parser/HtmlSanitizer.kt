@@ -9,20 +9,19 @@ import org.jsoup.nodes.Entities
  * obrazek i czysty tekst. Encje (&quot;, &amp;) dekodujemy przez Jsoup.
  */
 object HtmlSanitizer {
-    fun stripTags(html: String?): String? {
-        if (html.isNullOrBlank()) return null
-        return Jsoup.parse(html).text().trim().ifBlank { null }
+    data class Preview(val excerpt: String?, val image: String?)
+
+    fun preview(html: String?): Preview {
+        if (html.isNullOrBlank()) return Preview(null, null)
+        val doc = Jsoup.parse(html)
+        val excerpt = doc.selectFirst("p")?.text()?.trim()?.ifBlank { null }
+            ?: doc.text().trim().ifBlank { null }
+        val image = doc.selectFirst("img")?.attr("src")?.takeIf { it.isNotBlank() }
+        return Preview(excerpt, image)
     }
+
     fun unescape(escaped: String?): String? {
         if (escaped.isNullOrBlank()) return null
         return Entities.unescape(escaped)
-    }
-    fun firstParagraph(html: String?): String? {
-        if (html.isNullOrBlank()) return null
-        return Jsoup.parse(html).selectFirst("p")?.text()?.trim()?.ifBlank { null }
-    }
-    fun firstImageSrc(html: String?): String? {
-        if (html.isNullOrBlank()) return null
-        return Jsoup.parse(html).selectFirst("img")?.attr("src")?.takeIf { it.isNotBlank() }
     }
 }
