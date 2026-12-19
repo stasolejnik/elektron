@@ -20,6 +20,7 @@ class ChangelogTest {
         val newest = Changelog.entries.maxBy { it.versionCode }
         assertEquals(BuildConfig.VERSION_CODE, newest.versionCode)
         assertTrue(BuildConfig.VERSION_NAME.startsWith(newest.versionName))
+        assertEquals(listOf(newest), Changelog.newerThan(BuildConfig.VERSION_CODE - 1, BuildConfig.VERSION_NAME))
     }
 
     @Test fun textsHaveNoLongDashes() {

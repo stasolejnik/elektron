@@ -40,8 +40,8 @@ android {
         applicationId = "pl.zse.bydgoszcz.elektron"
         minSdk = 26
         targetSdk = 36
-        versionCode = 48
-        versionName = "1.1.0"
+        versionCode = 49
+        versionName = "1.2.0-beta1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }

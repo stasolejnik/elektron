@@ -6,6 +6,8 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 
 ## [Niewydane]
 
+## [1.2.0-beta1] - 2026-12-19 (49)
+
 - **Własny dzień wolny** (Plan → Dzień). Dotknięcie oka przy dacie ukrywa lekcje na ten jeden dzień. W planie dnia jest karta „Dzień wolny”, w tygodniu „Wolne”. Przekreślone oko przywraca lekcje razem z notatkami. Ukryty dzień jest pomijany przy przypomnieniach, powiadomieniu na żywo, szukaniu następnej lekcji, dojazdu na nią i eksporcie do kalendarza. Plan klasy w bazie zostaje bez zmian.
 - **Powiadomienie o wycofaniu zastępstwa** Twojej klasy i grupy. Jeśli szkoła usunie wpis, powiadomienie zastępuje poprzednie w panelu. Tylko dla lekcji, które jeszcze się nie skończyły, po odczytaniu całego dnia. Brak daty na stronie i poprawka sali nie oznaczają wycofania. Jeśli Android zamknie aplikację po zapisaniu zmian, przy następnej synchronizacji aplikacja sprawdzi, czy wycofanie nadal jest aktualne.
 - Zastępstwa od poprzedniego wejścia do zakładki mają plakietki „Nowe” i „Zmienione”. Przy zajęciach łączonych aplikacja sprawdza też plan nieobecnego nauczyciela. Wpis przypisany w uwagach nie pojawia się u pozostałych klas jako nieprzypisany, chyba że pasuje do ich lekcji. Linie informacji szkoły wymieniające klasy widać tylko u tych klas.
@@ -692,7 +694,8 @@ Pierwsza wersja beta: zestaw funkcji zamrożony do wydania 1.0, dalsze wersje 0.
 
 Starsze wersje (0.1.0 - 0.3.1-alpha) nie są opisane w tym pliku.
 
-[Niewydane]: https://github.com/stasolejnik/elektron/compare/v1.1.0...HEAD
+[Niewydane]: https://github.com/stasolejnik/elektron/compare/v1.2.0-beta1...HEAD
+[1.2.0-beta1]: https://github.com/stasolejnik/elektron/releases/tag/v1.2.0-beta1
 [1.1.0]: https://github.com/stasolejnik/elektron/releases/tag/v1.1.0
 [1.0.5]: https://github.com/stasolejnik/elektron/releases/tag/v1.0.5
 [1.0.4]: https://github.com/stasolejnik/elektron/releases/tag/v1.0.4

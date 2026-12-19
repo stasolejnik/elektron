@@ -1,0 +1,7 @@
+Take a day off. Tap the eye next to the date to hide lessons and pause reminders for that day.
+Get notified when the school withdraws a substitution.
+New and changed substitutions stand out with labels.
+Lesson details show lesson duration and put substitutions above the original schedule.
+Older drafts no longer overwrite newer notes.
+Saved announcements remain available offline after restoring a backup.
+Fixes for shortened lessons, widgets and large text.

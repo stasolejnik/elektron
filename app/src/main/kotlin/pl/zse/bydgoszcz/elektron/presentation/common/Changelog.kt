@@ -8,31 +8,32 @@ object Changelog {
 
     // Kolejność jak w CHANGELOG.md, od najważniejszych dla ucznia. Przy wydaniu
     // przenieś tę listę do entries z właściwym kodem i nazwą wersji.
-    val unreleased: List<String> = listOfNotNull(
-        "Własny dzień wolny. W widoku dnia dotknij oka przy dacie, żeby ukryć lekcje i wyłączyć przypomnienia. Dotknij ponownie, żeby je przywrócić.",
-        "Powiadomienie, gdy szkoła wycofa zastępstwo Twojej klasy i grupy przed końcem lekcji.",
-        "Plakietki „Nowe” i „Zmienione” przy zastępstwach od ostatniego otwarcia zakładki.",
-        "Przy zajęciach łączonych aplikacja sprawdza też plan nieobecnego nauczyciela. Informacje szkoły z nazwą klasy widzą uczniowie tej klasy.",
-        "W szczegółach lekcji najpierw zobaczysz zastępstwo, a pod nim pierwotny plan. Obok godzin sprawdzisz, ile minut trwa lekcja.",
-        "Jeśli notatka zmieniła się od otwarcia, możesz skopiować szkic bez nadpisywania nowszej treści.",
-        "Ulubione ogłoszenia zachowują treść offline po odtworzeniu z kopii i po zmianie adresu w archiwum.",
-        "Skrócone lekcje dla wybranych klas nie zmieniają godzin dla całej szkoły.",
-        "Powiadomienia także po zmianie samych uwag zastępstwa, bez powtarzania tego samego wpisu bez klasy.",
-        "Plan, przypomnienia i dojazdy według czasu w Polsce także za granicą.",
-        "Wybór klasy, grup i koloru przedmiotu można przewijać w poziomej orientacji ekranu i przy dużej czcionce.",
-        "Po restarcie telefonu widżety planują odświeżanie bez czekania na przypomnienia.",
-        "Wolne sale odświeżają się po północy i po zmianie lekcji.",
-        "Zapisane kursy w Przejazdach pozostają widoczne podczas odświeżania.",
-        "Poprawione tabele i polskie znaki w ogłoszeniach. Mniejsze zużycie pamięci przy długich tekstach.",
-        "Ogłoszenia po zmianie sieci sprawdzają połączenie. Bez internetu przycisk „Pokaż więcej” korzysta z zapisanej listy.",
-        if (BuildConfig.UPDATE_CHECK) "Po zmianie kanału aktualizacji zobaczysz wynik dla wybranego kanału." else null,
-        "Błędy odczytu notatek i ulubionych nie ujawniają ich treści w logach. Raport pomija też błędy Przejazdów.",
-        "Gdy Android blokuje przeglądarkę lub pocztę, aplikacja pozostaje otwarta.",
-        "Skróty po przytrzymaniu ikony mieszczą się w limicie telefonu. Po przerwaniu zmiany ikony aplikacja usuwa duplikat przy następnym uruchomieniu.",
-        "Czytnik ekranu na kafelku najbliższej lekcji pomija nieaktualne informacje i nie powtarza czasu na Androidzie 8 i 9."
-    )
+    val unreleased: List<String> = emptyList()
 
     val entries: List<Entry> = listOf(
+        Entry(49, "1.2.0-beta1", listOfNotNull(
+            "Własny dzień wolny. W widoku dnia dotknij oka przy dacie, żeby ukryć lekcje i wyłączyć przypomnienia. Dotknij ponownie, żeby je przywrócić.",
+            "Powiadomienie, gdy szkoła wycofa zastępstwo Twojej klasy i grupy przed końcem lekcji.",
+            "Plakietki „Nowe” i „Zmienione” przy zastępstwach od ostatniego otwarcia zakładki.",
+            "Przy zajęciach łączonych aplikacja sprawdza też plan nieobecnego nauczyciela. Informacje szkoły z nazwą klasy widzą uczniowie tej klasy.",
+            "W szczegółach lekcji najpierw zobaczysz zastępstwo, a pod nim pierwotny plan. Obok godzin sprawdzisz, ile minut trwa lekcja.",
+            "Jeśli notatka zmieniła się od otwarcia, możesz skopiować szkic bez nadpisywania nowszej treści.",
+            "Ulubione ogłoszenia zachowują treść offline po odtworzeniu z kopii i po zmianie adresu w archiwum.",
+            "Skrócone lekcje dla wybranych klas nie zmieniają godzin dla całej szkoły.",
+            "Powiadomienia także po zmianie samych uwag zastępstwa, bez powtarzania tego samego wpisu bez klasy.",
+            "Plan, przypomnienia i dojazdy według czasu w Polsce także za granicą.",
+            "Wybór klasy, grup i koloru przedmiotu można przewijać w poziomej orientacji ekranu i przy dużej czcionce.",
+            "Po restarcie telefonu widżety planują odświeżanie bez czekania na przypomnienia.",
+            "Wolne sale odświeżają się po północy i po zmianie lekcji.",
+            "Zapisane kursy w Przejazdach pozostają widoczne podczas odświeżania.",
+            "Poprawione tabele i polskie znaki w ogłoszeniach. Mniejsze zużycie pamięci przy długich tekstach.",
+            "Ogłoszenia po zmianie sieci sprawdzają połączenie. Bez internetu przycisk „Pokaż więcej” korzysta z zapisanej listy.",
+            if (BuildConfig.UPDATE_CHECK) "Po zmianie kanału aktualizacji zobaczysz wynik dla wybranego kanału." else null,
+            "Błędy odczytu notatek i ulubionych nie ujawniają ich treści w logach. Raport pomija też błędy Przejazdów.",
+            "Gdy Android blokuje przeglądarkę lub pocztę, aplikacja pozostaje otwarta.",
+            "Skróty po przytrzymaniu ikony mieszczą się w limicie telefonu. Po przerwaniu zmiany ikony aplikacja usuwa duplikat przy następnym uruchomieniu.",
+            "Czytnik ekranu na kafelku najbliższej lekcji pomija nieaktualne informacje i nie powtarza czasu na Androidzie 8 i 9."
+        )),
         Entry(48, "1.1.0", listOf(
             "Plany nauczycieli i sal - ikona budynku nad planem; dotknięcie lekcji pokazuje szczegóły i zastępstwa",
             "Wolne sale na wybraną lekcję, od razu z zapisanych planów",
