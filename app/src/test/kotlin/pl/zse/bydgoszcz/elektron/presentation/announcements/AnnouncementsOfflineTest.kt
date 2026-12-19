@@ -104,4 +104,27 @@ class AnnouncementsOfflineTest {
         assertEquals(listOf(false, true, false), states)
         assertFalse(registered)
     }
+
+    @Test fun failedRegistrationDoesNotLockTheListOffline() = runTest {
+        var attempts = 0
+        var stopped = false
+        val states = networkSnapshots(register = {
+            if (++attempts == 1) throw IllegalStateException()
+            val stop: () -> Unit = { stopped = true }
+            stop
+        }, current = { false }).take(2).toList()
+        assertEquals(listOf(true, false), states)
+        assertTrue(stopped)
+        assertEquals(2, attempts)
+    }
+
+    @Test fun deniedRegistrationStillAllowsManualRequests() = runTest {
+        var attempts = 0
+        val states = networkSnapshots(register = {
+            attempts++
+            throw SecurityException()
+        }, current = { false }).toList()
+        assertEquals(listOf(true), states)
+        assertEquals(1, attempts)
+    }
 }
