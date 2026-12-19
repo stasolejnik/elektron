@@ -385,4 +385,37 @@ class AnnouncementsRepositoryImplTest {
         assertTrue(repo.getAll().any { it.url == "https://zse/missing-first-page" })
     }
 
+
+    @Test fun restoreCombinesNewerHeaderWithOnlyOfflineCopy() = runBlocking {
+        val store = FavoriteAnnouncementsStore(null)
+        val article = AnnouncementEntity("id", "Stary", "https://zse/a", 1_800_000_000,
+            null, null, "<p>Treść</p>", false, "RSS_NEWS", true)
+        store.write(listOf(article))
+        db.announcementDao().upsertAll(listOf(article.copy(title = "Nowy", fullHtml = null)))
+        val restored = AnnouncementsRepositoryImpl(source, db.announcementDao(), db, store)
+        restored.observeAll().first()
+        val expected = article.copy(title = "Nowy")
+        assertEquals(expected, db.announcementDao().getById("id"))
+        assertEquals(listOf(expected), store.read())
+    }
+
+    @Test fun archiveCannotReplaceFavoriteWhenRssLinkChangedButGuidStayed() = runBlocking {
+        val saved = AnnouncementEntity("https://zse/a", "Tytuł", "https://zse/b", 1_800_000_000,
+            null, null, "<p>Treść</p>", false, "RSS_NEWS", true)
+        db.announcementDao().upsertAll(listOf(saved))
+        source.archive = mapOf(1 to listOf(archiveItem(saved.id)))
+        assertEquals(0, repo.loadOlder().getOrThrow().added)
+        assertEquals(saved, db.announcementDao().getById(saved.id))
+        Assert.assertFalse(source.dateStarted.isCompleted)
+    }
+
+    @Test fun restoreMoreThanSqliteParameterLimit() = runBlocking {
+        val store = FavoriteAnnouncementsStore(null)
+        val articles = (1..1100).map { n -> AnnouncementEntity("id$n", "Tytuł", "https://zse/$n",
+            1_800_000_000, null, null, null, false, "RSS_NEWS", true) }
+        store.write(articles)
+        val restored = AnnouncementsRepositoryImpl(source, db.announcementDao(), db, store)
+        assertEquals(1100, restored.observeAll().first().size)
+        assertEquals(1100, db.announcementDao().getFavorites().size)
+    }
 }

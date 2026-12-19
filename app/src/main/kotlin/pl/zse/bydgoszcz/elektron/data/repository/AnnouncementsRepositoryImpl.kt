@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import pl.zse.bydgoszcz.elektron.data.local.existingArchiveKeys
+import pl.zse.bydgoszcz.elektron.data.local.getByIds
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import android.util.Log
 import androidx.room.withTransaction
@@ -49,16 +51,18 @@ class AnnouncementsRepositoryImpl @Inject constructor(
     private var favoritesReady = false
     private suspend fun restoreFavorites() = favoritesMutex.withLock {
         if (!favoritesReady) {
-            val saved = favoritesStore.read()
-            val existing = dao.getFavorites()
-            val merged = (saved.orEmpty() + existing).associateBy { it.id }.values.toList()
-            // Write migration before changing the original cache; a failed write loses nothing.
-            favoritesStore.write(merged)
-            db.withTransaction {
-                val known = dao.getByIds(merged.map { it.id }).associateBy { it.id }
-                dao.upsertAll(merged.map { favorite -> known[favorite.id]?.copy(isFavorite = true,
-                    fullHtml = known[favorite.id]?.fullHtml ?: favorite.fullHtml) ?: favorite })
+            val saved = favoritesStore.read().orEmpty().associateBy { it.id }
+            val existing = dao.getFavorites().associateBy { it.id }
+            val known = existing + dao.getByIds((saved.keys - existing.keys).toList()).associateBy { it.id }
+            // Room może mieć nowszy nagłówek, a kopia w pliku jedyną pełną treść.
+            // Najpierw scal obie wersje, dopiero potem aktualizuj plik i bazę.
+            val merged = (saved.keys + existing.keys).map { id ->
+                val row = known[id] ?: saved.getValue(id)
+                row.copy(isFavorite = true, fullHtml = row.fullHtml?.takeIf { it.isNotBlank() } ?: saved[id]?.fullHtml)
             }
+            favoritesStore.write(merged)
+            val changed = merged.filter { it != known[it.id] }
+            if (changed.isNotEmpty()) db.withTransaction { dao.upsertAll(changed) }
             favoritesReady = true
         }
     }
@@ -239,13 +243,15 @@ class AnnouncementsRepositoryImpl @Inject constructor(
                         nextArchivePage = page
                         return@withLock AnnouncementsRepository.OlderResult(0, exhausted = true)
                     }
-                    val known = dao.existingUrls(items.map { it.url }).toSet()
-                    val fresh = items.filter { it.url !in known }
+                    val known = dao.existingArchiveKeys(items.map { it.url })
+                    val fresh = items.filter { it.url !in known }.distinctBy { it.url }
                     if (fresh.isNotEmpty()) {
                         // Daty tylko dla nowych wpisów, równolegle (najwyżej 5 zapytań).
-                        val dates = coroutineScope {
-                            fresh.map { item -> async { runCatchingCancellable { source.fetchArticleDate(item.url) }.getOrNull() } }
-                                .awaitAll()
+                        val dates = fresh.chunked(5).flatMap { batch ->
+                            coroutineScope {
+                                batch.map { item -> async { runCatchingCancellable { source.fetchArticleDate(item.url) }.getOrNull() } }
+                                    .awaitAll()
+                            }
                         }
                         val entities = fresh.mapIndexed { i, item ->
                             AnnouncementEntity(
@@ -265,8 +271,8 @@ class AnnouncementsRepositoryImpl @Inject constructor(
                             db.withTransaction {
                                 // RSS/push may have saved the same article while dates were downloading.
                                 // Preserve its bookmark and offline content rather than replacing it.
-                                val existing = dao.existingUrls(entities.map { it.url }).toSet()
-                                val missing = entities.filter { it.url !in existing }.distinctBy { it.id }
+                                val existing = dao.existingArchiveKeys(entities.map { it.url })
+                                val missing = entities.filter { it.url !in existing }
                                 dao.upsertAll(missing)
                                 missing
                             }

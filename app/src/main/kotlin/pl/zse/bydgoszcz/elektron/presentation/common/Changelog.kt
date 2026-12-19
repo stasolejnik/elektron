@@ -13,6 +13,7 @@ object Changelog {
         "Powiadomienie, gdy szkoła wycofa zastępstwo Twojej klasy i grupy przed końcem lekcji.",
         "Plakietki „Nowe” i „Zmienione” przy zastępstwach od ostatniego otwarcia zakładki.",
         "Przy zajęciach łączonych aplikacja sprawdza też plan nieobecnego nauczyciela. Informacje szkoły z nazwą klasy widzą uczniowie tej klasy.",
+        "Ulubione ogłoszenia zachowują treść offline po odtworzeniu z kopii i po zmianie adresu w archiwum.",
         "Skrócone lekcje dla wybranych klas nie zmieniają godzin dla całej szkoły.",
         "Powiadomienia także po zmianie samych uwag zastępstwa, bez powtarzania tego samego wpisu bez klasy.",
         "Plan, przypomnienia i dojazdy według czasu w Polsce także za granicą.",

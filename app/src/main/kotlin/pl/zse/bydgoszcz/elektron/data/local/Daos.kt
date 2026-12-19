@@ -209,10 +209,12 @@ interface AnnouncementDao {
     suspend fun updateArticle(id: String, html: String)
 
     @Query("SELECT * FROM announcements WHERE id IN (:ids)")
-    suspend fun getByIds(ids: List<String>): List<AnnouncementEntity>
+    suspend fun getByIdsBatch(ids: List<String>): List<AnnouncementEntity>
 
-    @Query("SELECT url FROM announcements WHERE url IN (:urls)")
-    suspend fun existingUrls(urls: List<String>): List<String>
+    // W archiwum URL jest także identyfikatorem. RSS może mieć ten sam identyfikator
+    // i inny adres po zmianie odnośnika. Nie nadpisuj wtedy zapisanego artykułu.
+    @Query("SELECT url FROM announcements WHERE url IN (:urls) UNION SELECT id FROM announcements WHERE id IN (:urls)")
+    suspend fun existingArchiveKeysBatch(urls: List<String>): List<String>
 
     @Query("SELECT COUNT(*) FROM announcements")
     suspend fun count(): Int
@@ -270,5 +272,12 @@ interface SyncStateDao {
  */
 suspend fun LessonGroupDao.getForLessons(lessonIds: List<String>): List<LessonGroupEntity> =
     if (lessonIds.size <= SQL_BATCH) getForLessonsBatch(lessonIds) else lessonIds.chunked(SQL_BATCH).flatMap { getForLessonsBatch(it) }
+
+suspend fun AnnouncementDao.getByIds(ids: List<String>): List<AnnouncementEntity> =
+    ids.distinct().chunked(SQL_BATCH).flatMap { getByIdsBatch(it) }
+
+// Dwa wystąpienia listy w zapytaniu, łącznie poniżej limitu 999 parametrów.
+suspend fun AnnouncementDao.existingArchiveKeys(urls: List<String>): Set<String> =
+    urls.distinct().chunked(SQL_BATCH / 2).flatMapTo(HashSet()) { existingArchiveKeysBatch(it) }
 
 private const val SQL_BATCH = 500
