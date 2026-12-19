@@ -25,8 +25,8 @@ class FavoriteAnnouncementsStore internal constructor(private val file: File?) {
         val text = AtomicFile(file).openRead().bufferedReader().use { it.readText() }
         // Uszkodzony plik nie może na stałe blokować ogłoszeń (synchronizacja, push, artykuł czytają go na początku):
         // zostaje odłożony obok (do ręcznego odzyskania), a ulubione odtwarzają się z bazy.
-        val array = try { JSONArray(text) } catch (error: org.json.JSONException) {
-            Log.w("FavoriteAnnouncements", "Uszkodzony plik ulubionych - odkładam go i odtwarzam z bazy", error)
+        val array = try { JSONArray(text) } catch (_: org.json.JSONException) {
+            Log.w("FavoriteAnnouncements", "Uszkodzony plik ulubionych - odkładam go i odtwarzam z bazy")
             runCatching { file.renameTo(File(file.path + ".corrupt")); File(file.path + ".bak").delete() }
             return@withContext null
         }

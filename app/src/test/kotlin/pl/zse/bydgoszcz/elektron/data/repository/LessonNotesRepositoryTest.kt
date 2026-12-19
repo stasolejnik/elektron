@@ -112,4 +112,24 @@ class LessonNotesRepositoryTest {
             assertEquals("o4", repo.notes.first().single().classId)
         } finally { scope.cancel(); scope.coroutineContext[Job]!!.join() }
     }
+
+    @Test fun brokenArrayKeepsTheOriginalAndDoesNotExposeTextInExceptions() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = File(context.cacheDir, "note-cut.preferences_pb").apply { delete() }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val store = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
+        try {
+            val key = stringPreferencesKey("notes")
+            val broken = """[{"text":"prywatny szkic"""
+            store.edit { it[key] = broken }
+            val repo = LessonNotesRepository(store)
+            val read = runCatching { repo.notes.first() }.exceptionOrNull()
+            val write = runCatching { repo.delete("id") }.exceptionOrNull()
+            for (error in listOf(read, write)) {
+                assertTrue(error is IOException)
+                assertFalse(error!!.stackTraceToString().contains("prywatny szkic"))
+            }
+            assertEquals(broken, store.data.first()[key])
+        } finally { scope.cancel(); file.delete() }
+    }
 }

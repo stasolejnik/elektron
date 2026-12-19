@@ -281,6 +281,9 @@ class AnnouncementsRepositoryImplTest {
             repo = AnnouncementsRepositoryImpl(source, db.announcementDao(), db, FavoriteAnnouncementsStore(file))
             assertTrue(repo.syncAll().isSuccess)
             assertTrue(File(file.path + ".corrupt").exists())
+            val warning = org.robolectric.shadows.ShadowLog.getLogsForTag("FavoriteAnnouncements").last()
+            Assert.assertNull(warning.throwable)
+            Assert.assertFalse(warning.msg.contains("ucięte"))
             assertEquals(listOf(id), FavoriteAnnouncementsStore(file).read()!!.map { it.id })
         } finally { file.delete(); File(file.path + ".corrupt").delete() }
     }

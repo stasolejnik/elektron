@@ -8,6 +8,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
+import java.io.IOException
+import org.json.JSONException
 import org.json.JSONArray
 import org.json.JSONObject
 import pl.zse.bydgoszcz.elektron.domain.model.NoteReminderSettings
@@ -77,7 +79,7 @@ class LessonNotesRepository internal constructor(private val store: DataStore<Pr
     private suspend fun change(key: String, transform: (LessonNote?) -> LessonNote?): Boolean = withContext(Dispatchers.IO) {
         var changed = false
         store.edit { prefs ->
-            val rows = prefs[entries]?.let { JSONArray(it) } ?: JSONArray()
+            val rows = prefs[entries]?.let(::parseRows) ?: JSONArray()
             val matches = (0 until rows.length()).mapNotNull { i ->
                 read(rows, i)?.takeIf { it.key == key }?.let { i to it }
             }
@@ -109,9 +111,17 @@ class LessonNotesRepository internal constructor(private val store: DataStore<Pr
             row.getString("subject"), row.getString("text"), row.getLong("revision"), row.optBoolean("reminded"))
     }.getOrNull()
 
+    // Android dołącza wejściowy JSON do treści JSONException. Wyjątki trafiają
+    // także do logów przypomnień, więc nie przekazujemy dalej ani tekstu, ani przyczyny.
+    private fun parseRows(value: String): JSONArray = try {
+        JSONArray(value)
+    } catch (_: JSONException) {
+        throw IOException("Nieczytelny zapis notatek")
+    }
+
     private fun decode(value: String?): List<LessonNote> {
         if (value == null) return emptyList()
-        val rows = JSONArray(value)
+        val rows = parseRows(value)
         // Lista w bibliotece i widżety używają klucza lekcji jako identyfikatora.
         val notes = linkedMapOf<String, LessonNote>()
         for (i in 0 until rows.length()) {
