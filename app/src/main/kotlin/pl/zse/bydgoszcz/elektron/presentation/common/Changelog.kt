@@ -19,6 +19,7 @@ object Changelog {
         "Przejazdy uwzględniają zmianę czasu, zachowują aktualną trasę pojazdu i przerywają pobieranie tablic po zamknięciu ostatniego widoku kursów.",
         "Po wyjściu z Ulubionych od razu widzisz pierwszą stronę ogłoszeń.",
         "Mniej pracy przy dopasowywaniu zastępstw do rozbudowanego planu.",
+        "Przy dużej czcionce w planie tygodnia widać obie cyfry daty i pełne skróty miesięcy.",
         "Po korekcie zegara aplikacja sprawdza plany sal i nauczycieli z datą pobrania w przyszłości.",
         "Błędy odczytu dat i godzin w logach nie zawierają fragmentów strony szkoły."
     )

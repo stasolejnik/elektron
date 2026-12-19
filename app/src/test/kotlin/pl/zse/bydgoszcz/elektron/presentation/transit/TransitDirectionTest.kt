@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.transit
 
+import pl.zse.bydgoszcz.elektron.testutil.clearAndAwait
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -117,7 +118,7 @@ class TransitDirectionTest {
             vm.stopJourneySession(consumer)
         } finally {
             AppClock.reset()
-            owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
             db.close(); Dispatchers.resetMain(); directory.deleteRecursively()
         }
@@ -156,7 +157,7 @@ class TransitDirectionTest {
             assertEquals(TransitDirection.FROM_SCHOOL, noon.direction)
         } finally {
             AppClock.reset()
-            owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             db.close(); Dispatchers.resetMain(); directory.deleteRecursively()
         }
     }
@@ -208,7 +209,7 @@ class TransitDirectionTest {
             assertTrue(vm.journeys.value!!.journeys.isEmpty())
         } finally {
             AppClock.reset()
-            owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown()
             db.close(); Dispatchers.resetMain(); directory.deleteRecursively()
         }
@@ -250,7 +251,7 @@ class TransitDirectionTest {
             assertEquals(LiveStatus(2, departure + 2 * 60_000L), live[trip.key])
             vm.stopJourneySession(consumer)
         } finally {
-            owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
             Dispatchers.resetMain(); directory.deleteRecursively()
         }

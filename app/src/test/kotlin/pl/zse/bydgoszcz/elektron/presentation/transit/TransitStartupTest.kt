@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.transit
 
+import pl.zse.bydgoszcz.elektron.testutil.clearAndAwait
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -105,7 +106,7 @@ class TransitStartupTest {
             // Pełny wynik trafia do pamięci podręcznej.
             assertTrue(withContext(Dispatchers.IO) { (1..500).any { file.exists() || run { Thread.sleep(10); false } } })
         } finally {
-            release.countDown(); owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            release.countDown(); owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
             Dispatchers.resetMain(); directory.deleteRecursively()
         }
@@ -149,7 +150,7 @@ class TransitStartupTest {
             assertTrue(fresh.complete)
             assertEquals(3, fresh.journeys.size)
         } finally {
-            release.countDown(); owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            release.countDown(); owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
             Dispatchers.resetMain(); directory.deleteRecursively()
         }
@@ -191,7 +192,7 @@ class TransitStartupTest {
             assertEquals(0, requests.get())
             assertFalse(vm.journeyLoading.value)
         } finally {
-            release.countDown(); owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            release.countDown(); owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
             Dispatchers.resetMain(); directory.deleteRecursively()
         }
@@ -225,7 +226,7 @@ class TransitStartupTest {
             assertFalse("stanowiska bez odpowiedzi nadal brakują", merged.complete)
             assertFalse(merged.canReuse(target.key, System.currentTimeMillis()))
         } finally {
-            release.countDown(); owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            release.countDown(); owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
             Dispatchers.resetMain(); directory.deleteRecursively()
         }

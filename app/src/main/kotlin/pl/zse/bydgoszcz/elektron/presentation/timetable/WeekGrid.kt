@@ -132,12 +132,17 @@ internal fun WeekGrid(
 
 @Composable
 private fun WeekHeader(days: List<TimetableViewModel.DayColumn>, today: LocalDate) {
+    val labelSize = remember { TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp) }
+    val weekdaySize = remember { TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 15.sp) }
+    val daySize = remember { TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 17.sp) }
     val months = remember(days) { days.map { it.date.monthValue }.distinct() }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             months.joinToString("/\n") { MONTH_SHORT[it - 1] },
             modifier = Modifier.width(TIME_COLUMN),
             style = MaterialTheme.typography.labelSmall,
+            autoSize = labelSize,
+            maxLines = months.size.coerceAtLeast(1),
             color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center
         )
@@ -153,7 +158,7 @@ private fun WeekHeader(days: List<TimetableViewModel.DayColumn>, today: LocalDat
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(DAY_SHORT[day.dayOfWeek].orEmpty(), style = MaterialTheme.typography.labelLarge,
-                    color = labelColor)
+                    maxLines = 1, autoSize = weekdaySize, color = labelColor)
                 Box(
                     Modifier.padding(top = 2.dp).size(32.dp).clip(CircleShape)
                         .background(if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent),
@@ -161,6 +166,8 @@ private fun WeekHeader(days: List<TimetableViewModel.DayColumn>, today: LocalDat
                 ) {
                     Text(
                         "${day.date.dayOfMonth}",
+                        maxLines = 1,
+                        autoSize = daySize,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isToday) MaterialTheme.colorScheme.onPrimary else labelColor

@@ -16,6 +16,7 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - Przejazdy przeliczają dzień o północy również po zmianie czasu. Spóźniona odpowiedź nie zmienia już trasy pojazdu na poprzednią. Po zamknięciu ostatniego widoku kursów aplikacja przerywa pobieranie tablic odjazdów.
 - Ogłoszenia po wyjściu z Ulubionych od razu pokazują pierwszą stronę wyników.
 - Przy dużej liczbie zastępstw aplikacja sprawdza dla lekcji tylko wpisy z tego samego dnia i numeru lekcji.
+- Przy dużej czcionce w planie tygodnia widać obie cyfry daty, a skróty miesięcy nie łamią się w połowie.
 - Po korekcie zegara telefonu aplikacja ponownie sprawdza plany sal i nauczycieli z datą pobrania w przyszłości.
 - Mniej danych w logach diagnostycznych. Błędy odczytu dat i godzin nie zawierają już fragmentów strony szkoły.
 

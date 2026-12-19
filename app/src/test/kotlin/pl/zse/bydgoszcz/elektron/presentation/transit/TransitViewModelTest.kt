@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.transit
 
+import pl.zse.bydgoszcz.elektron.testutil.clearAndAwait
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.mutableStateOf
 import android.content.Context
@@ -82,7 +83,7 @@ class TransitViewModelTest {
             vm.loadJourneys()
             assertFalse(vm.journeyLoading.value)
         } finally {
-            owner.clear(); client.dispatcher.executorService.shutdown(); Dispatchers.resetMain()
+            owner.clearAndAwait(vm); client.dispatcher.executorService.shutdown(); Dispatchers.resetMain()
         }
     }
     @Test fun changingGoalClearsOldResultsAndErrorsAndMapSearchIsNotTruncated() = runTest {
@@ -142,7 +143,7 @@ class TransitViewModelTest {
             vm.settings.first { !it.preferences.visible }
             assertFalse(vm.journeyLoading.value)
         } finally {
-            owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
             Dispatchers.resetMain(); directory.deleteRecursively()
         }
@@ -187,7 +188,7 @@ class TransitViewModelTest {
             vm.moreLoading.first { !it }
             assertNull(vm.journeyError.value)
         } finally {
-            owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
             Dispatchers.resetMain(); directory.deleteRecursively()
         }
@@ -236,7 +237,7 @@ class TransitViewModelTest {
             assertEquals(goal.key, vm.journeys.first { it != null }!!.destinationKey)
             assertEquals(1, requests.get())
         } finally {
-            release.countDown(); screen.cancel(); owner.clear()
+            release.countDown(); screen.cancel(); owner.clearAndAwait(vm)
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
             Dispatchers.resetMain(); directory.deleteRecursively()
         }
@@ -312,7 +313,7 @@ class TransitViewModelTest {
             assertEquals(6, vm.journeys.value!!.journeys.map { it.key }.distinct().size)
         } finally {
             releaseFirst.countDown()
-            owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
             Dispatchers.resetMain(); directory.deleteRecursively()
         }
@@ -358,7 +359,7 @@ class TransitViewModelTest {
             vm.refreshJourneys(3)
             assertEquals(3, plans.get())
         } finally {
-            owner.clear(); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
             Dispatchers.resetMain(); directory.deleteRecursively()
         }
@@ -393,7 +394,7 @@ class TransitViewModelTest {
             assertFalse(saved.preferences.visible)
             assertFalse(vm.saving.value)
             assertEquals(3, writes)
-        } finally { gate.complete(Unit); owner.clear(); client.dispatcher.executorService.shutdown(); Dispatchers.resetMain() }
+        } finally { gate.complete(Unit); owner.clearAndAwait(vm); client.dispatcher.executorService.shutdown(); Dispatchers.resetMain() }
     }
 
 
