@@ -49,8 +49,18 @@ class LessonNotesRepositoryTest {
         try {
             store.edit { it[stringPreferencesKey("notes")] =
                 """[{"class":"o3","date":"2026-13-45","number":2,"subject":"mat","text":"zła","revision":1},
-                    {"class":"o3","date":"2026-11-10","number":3,"subject":"fiz","text":"dobra","revision":2}]""" }
-            assertEquals(listOf("dobra"), LessonNotesRepository(store).notes.first().map { it.text })
+                    {"class":"o3","date":"2026-11-10","number":3,"subject":"fiz","text":"dobra","revision":2},
+                    {"class":"o3","date":"2026-11-10","number":3,"subject":"fiz","text":"starsza","revision":1}]""" }
+            val repo = LessonNotesRepository(store)
+            val note = repo.notes.first().single()
+            assertEquals("dobra", note.text)
+            assertTrue(repo.claimReminder(note.key, note.revision))
+            repo.releaseReminder(note.key, note.revision)
+            repo.save(note.copy(text = "Edycja"))
+            repo.delete(note.key)
+            val rows = org.json.JSONArray(store.data.first()[stringPreferencesKey("notes")]!!)
+            assertEquals(1, rows.length())
+            assertEquals("zła", rows.getJSONObject(0).getString("text"))
         } finally { scope.cancel(); file.delete() }
     }
 
@@ -81,6 +91,11 @@ class LessonNotesRepositoryTest {
             repo.save(saved.copy(text = "Edycja"))
             val newer = repo.notes.first().first { it.classId == "o3" }
             assertTrue(newer.revision > saved.revision)
+            val stale = runCatching { repo.save(saved.copy(text = "Starszy szkic"), saved.revision) }
+            assertTrue(stale.exceptionOrNull() is LessonNotesRepository.NoteChangedException)
+            val deletion = runCatching { repo.delete(saved.key, saved.revision) }
+            assertTrue(deletion.exceptionOrNull() is LessonNotesRepository.NoteChangedException)
+            assertEquals(newer, repo.notes.first().first { it.key == saved.key })
             assertFalse(newer.reminded)
             assertFalse(repo.claimReminder(saved.key, saved.revision))
             assertTrue(repo.claimReminder(newer.key, newer.revision))

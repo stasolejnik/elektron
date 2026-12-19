@@ -98,7 +98,7 @@ class NoteReminderScheduler @Inject constructor(
     }
     private suspend fun eligibleLessons(now: LocalDateTime): Pair<List<LessonNote>, List<Lesson>> {
         val classId = settings.selectedClassId.first() ?: return emptyList<LessonNote>() to emptyList()
-        val all = notes.notes.first().filter { it.classId == classId && it.date >= now.toLocalDate() }
+        val all = notes.notes.first().filter { !it.reminded && it.classId == classId && it.date >= now.toLocalDate() }
         if (all.isEmpty()) return all to emptyList()
         val lessons = LessonGroups.filter(timetable.getLessonsOnce(classId, now.toLocalDate(), all.maxOf { it.date }),
             settings.groupSelections(classId).first())
@@ -125,11 +125,11 @@ class NoteReminderScheduler @Inject constructor(
         // i odwołanie lekcji muszą obowiązywać także tuż przed wysłaniem powiadomienia.
         if (notes.remindersEnabled.first() && notifications.canPostNotes()) {
             val (all, lessons) = eligibleLessons(now)
-            if (all.any { it.key == key && it.revision == revision && !it.reminded }) {
+            if (all.any { it.key == key && it.revision == revision }) {
                 // Kilka notatek na jutro ma ten sam termin 18:00 — dostarczamy je w jednym przebiegu.
                 val timing = notes.reminderTiming.first()
                 val byKey = lessons.associateBy(LessonNote::key)
-                for (note in all.filterNot { it.reminded }) {
+                for (note in all) {
                     val lesson = byKey[note.key] ?: continue
                     if (!LessonNote.canEdit(lesson, now) || !NoteReminders.matchesGroups(note, lesson) || NoteReminders.plannedAt(note, lesson, timing) > now ||
                         !SubstitutionDisplay.takesPlace(lesson)) continue

@@ -74,7 +74,11 @@ class LessonNotesViewModel @Inject constructor(
     fun openEditor(lesson: Lesson) {
         val sameDraft = savedState.get<String>("editor_class") == lesson.classId &&
             savedState.get<Long>("editor_date") == lesson.date.toEpochDay() && savedState.get<Int>("editor_number") == lesson.number
-        if (!sameDraft) editText(state.value.notes.firstOrNull { it.key == LessonNote.key(lesson) }?.text.orEmpty())
+        if (!sameDraft) {
+            val note = state.value.notes.firstOrNull { it.key == LessonNote.key(lesson) }
+            editText(note?.text.orEmpty())
+            savedState["editor_revision"] = note?.revision ?: 0L
+        }
         savedState["editor_class"] = lesson.classId
         savedState["editor_date"] = lesson.date.toEpochDay()
         savedState["editor_number"] = lesson.number
@@ -85,12 +89,13 @@ class LessonNotesViewModel @Inject constructor(
     fun closeEditor() {
         editorJob?.cancel(); editorJob = null
         editorLesson.value = null; editorText.value = ""; editorAvailable.value = false; orphanedDraft.value = false; error.value = null
-        listOf("editor_class", "editor_date", "editor_number", "editor_text").forEach { savedState.remove<Any>(it) }
+        listOf("editor_class", "editor_date", "editor_number", "editor_text", "editor_revision").forEach { savedState.remove<Any>(it) }
     }
     val saving = MutableStateFlow(false)
     val settingsError = MutableStateFlow<String?>(null)
     fun save(lesson: Lesson, text: String, onSaved: () -> Unit) {
         if (saving.value || !state.value.ready || state.value.error) return
+        val revision = savedState.get<Long>("editor_revision") ?: 0L
         saving.value = true; error.value = null
         viewModelScope.launch {
             try {
@@ -99,21 +104,31 @@ class LessonNotesViewModel @Inject constructor(
                     val latest = LessonGroups.filter(timetable.getLessonsOnce(lesson.classId, lesson.date, lesson.date),
                         settings.groupSelections(lesson.classId).first()).firstOrNull { it.number == lesson.number }
                         ?: error("Lekcja nie jest już w planie")
-                    repository.save(LessonNote(latest.classId, latest.date, latest.number, LessonNote.subject(latest), text, 0))
+                    repository.save(LessonNote(latest.classId, latest.date, latest.number, LessonNote.subject(latest), text, 0), revision)
                 }
                     .onSuccess { scheduler.requestReschedule(); liveLessons?.requestReschedule(); widgetUpdater.requestUpdate(); onSaved() }
-                    .onFailure { error.value = "Nie udało się zapisać notatki. Spróbuj ponownie." }
+                    .onFailure {
+                        error.value = if (it is LessonNotesRepository.NoteChangedException)
+                            "Notatka zmieniła się od otwarcia. Skopiuj szkic i otwórz ją ponownie."
+                        else "Nie udało się zapisać notatki. Spróbuj ponownie."
+                    }
             } finally { saving.value = false }
         }
     }
     fun delete(note: LessonNote, onDeleted: () -> Unit) {
         if (saving.value) return
+        val inEditor = editorLesson.value?.let { LessonNote.key(it) } == note.key
+        val revision = if (inEditor) savedState.get<Long>("editor_revision") ?: 0L else note.revision
         saving.value = true; error.value = null
         viewModelScope.launch {
             try {
-                runCatchingCancellable { repository.delete(note.key) }
+                runCatchingCancellable { repository.delete(note.key, revision) }
                     .onSuccess { scheduler.requestReschedule(); liveLessons?.requestReschedule(); widgetUpdater.requestUpdate(); onDeleted() }
-                    .onFailure { error.value = "Nie udało się usunąć notatki." }
+                    .onFailure {
+                        error.value = if (it is LessonNotesRepository.NoteChangedException)
+                            "Notatka zmieniła się. Sprawdź aktualną treść przed usunięciem."
+                        else "Nie udało się usunąć notatki."
+                    }
             } finally { saving.value = false }
         }
     }

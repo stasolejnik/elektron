@@ -40,55 +40,85 @@ class LessonNotesRepository internal constructor(private val store: DataStore<Pr
     val notes: Flow<List<LessonNote>> = store.data.map { it[entries] }.distinctUntilChanged().map(::decode).flowOn(Dispatchers.Default)
     val remindersEnabled: Flow<Boolean> = store.data.map { it[reminders] ?: false }.distinctUntilChanged()
     suspend fun setReminders(enabled: Boolean) = withContext(Dispatchers.IO) { store.edit { it[reminders] = enabled }; Unit }
-    suspend fun save(note: LessonNote) = withContext(Dispatchers.IO) {
+    class NoteChangedException : IllegalStateException("Zmieniono notatkę")
+
+    /** Edytor pamięta wersję z chwili otwarcia. Zero oznacza nową notatkę. */
+    suspend fun save(note: LessonNote, expectedRevision: Long? = null) {
         require(note.text.length <= LessonNote.MAX_LENGTH)
-        store.edit { prefs ->
-            val all = decode(prefs[entries]).toMutableList()
-            val old = all.firstOrNull { it.key == note.key }
-            // Reopening and saving the same note must not re-arm a delivered reminder.
-            val text = note.text.trim()
-            if (old?.text == text && old.subject == note.subject) return@edit
-            if (old == null && text.isBlank()) return@edit
-            all.removeAll { it.key == note.key }
-            if (note.text.isNotBlank()) all += note.copy(text = note.text.trim(),
+        val text = note.text.trim()
+        change(note.key) { old ->
+            if (old?.text == text && old.subject == note.subject) return@change old
+            if (expectedRevision != null && (old?.revision ?: 0L) != expectedRevision) throw NoteChangedException()
+            if (text.isBlank()) null else note.copy(text = text,
                 revision = maxOf(System.currentTimeMillis(), (old?.revision ?: 0L) + 1), reminded = false)
-            prefs[entries] = encode(all)
         }
     }
-    suspend fun delete(key: String) = withContext(Dispatchers.IO) { store.edit { it[entries] = encode(decode(it[entries]).filterNot { n -> n.key == key }) }; Unit }
+
+    suspend fun delete(key: String, expectedRevision: Long? = null) {
+        change(key) { old ->
+            if (old != null && expectedRevision != null && old.revision != expectedRevision) throw NoteChangedException()
+            null
+        }
+    }
+
     /** Atomowo blokuje podwójne powiadomienie i nie zmienia nowszej edycji notatki. */
-    suspend fun claimReminder(key: String, revision: Long): Boolean = withContext(Dispatchers.IO) {
-        var claimed = false
-        store.edit { prefs ->
-            prefs[entries] = encode(decode(prefs[entries]).map { note ->
-                if (note.key == key && note.revision == revision && !note.reminded) {
-                    claimed = true; note.copy(reminded = true)
-                } else note
-            })
+    suspend fun claimReminder(key: String, revision: Long): Boolean = change(key) { note ->
+        if (note?.revision == revision && !note.reminded) note.copy(reminded = true) else note
+    }
+
+    suspend fun releaseReminder(key: String, revision: Long) {
+        change(key) { note ->
+            if (note?.revision == revision && note.reminded) note.copy(reminded = false) else note
         }
-        claimed
     }
-    /** Failed delivery must not consume a reminder or alter a newer edit. */
-    suspend fun releaseReminder(key: String, revision: Long) = withContext(Dispatchers.IO) {
+
+    // Modyfikujemy tylko wskazany wpis. Nieczytelnych wierszy nie wolno tracić
+    // przy edycji innej notatki ani przy automatycznym dostarczeniu przypomnienia.
+    private suspend fun change(key: String, transform: (LessonNote?) -> LessonNote?): Boolean = withContext(Dispatchers.IO) {
+        var changed = false
         store.edit { prefs ->
-            prefs[entries] = encode(decode(prefs[entries]).map { note ->
-                if (note.key == key && note.revision == revision && note.reminded) note.copy(reminded = false)
-                else note
-            })
-        }; Unit
+            val rows = prefs[entries]?.let { JSONArray(it) } ?: JSONArray()
+            val matches = (0 until rows.length()).mapNotNull { i ->
+                read(rows, i)?.takeIf { it.key == key }?.let { i to it }
+            }
+            val current = matches.maxByOrNull { it.second.revision }
+            val index = current?.first
+            val old = current?.second
+            val next = transform(old)
+            if (old == next) return@edit
+            if (next != null) {
+                val row = index?.let { rows.getJSONObject(it) } ?: JSONObject()
+                row.put("class", next.classId).put("date", next.date.toString()).put("number", next.number)
+                    .put("subject", next.subject).put("text", next.text)
+                    .put("revision", next.revision).put("reminded", next.reminded)
+                if (index == null) rows.put(row)
+            }
+            // Starsza kopia z tym samym kluczem nie powinna wrócić po usunięciu.
+            matches.asReversed().forEach { (i, _) ->
+                if (next == null || i != index) rows.remove(i)
+            }
+            prefs[entries] = rows.toString()
+            changed = true
+        }
+        changed
     }
-    private fun encode(notes: List<LessonNote>): String = JSONArray().apply {
-        notes.forEach { n -> put(JSONObject().put("class", n.classId).put("date", n.date.toString())
-            .put("number", n.number).put("subject", n.subject).put("text", n.text)
-            .put("revision", n.revision).put("reminded", n.reminded)) }
-    }.toString()
-    /** Nieczytelny pojedynczy wpis jest pomijany - dawniej jeden zły wpis ukrywał wszystkie notatki. */
+
+    private fun read(rows: JSONArray, index: Int): LessonNote? = runCatching {
+        val row = rows.getJSONObject(index)
+        LessonNote(row.getString("class"), LocalDate.parse(row.getString("date")), row.getInt("number"),
+            row.getString("subject"), row.getString("text"), row.getLong("revision"), row.optBoolean("reminded"))
+    }.getOrNull()
+
     private fun decode(value: String?): List<LessonNote> {
         if (value == null) return emptyList()
-        val array = JSONArray(value)
-        return (0 until array.length()).mapNotNull { i -> runCatching { array.getJSONObject(i).let {
-            LessonNote(it.getString("class"), LocalDate.parse(it.getString("date")), it.getInt("number"),
-                it.getString("subject"), it.getString("text"), it.getLong("revision"), it.optBoolean("reminded"))
-        } }.onFailure { Log.w("LessonNotes", "Pomijam nieczytelną notatkę nr $i", it) }.getOrNull() }
+        val rows = JSONArray(value)
+        // Lista w bibliotece i widżety używają klucza lekcji jako identyfikatora.
+        val notes = linkedMapOf<String, LessonNote>()
+        for (i in 0 until rows.length()) {
+            val note = read(rows, i)
+            if (note == null) Log.w("LessonNotes", "Pomijam nieczytelną notatkę nr $i")
+            else if (note.revision > (notes[note.key]?.revision ?: Long.MIN_VALUE)) notes[note.key] = note
+        }
+        return notes.values.toList()
     }
 }
