@@ -8,7 +8,12 @@ object Changelog {
 
     // Kolejność jak w CHANGELOG.md, od najważniejszych dla ucznia. Przy wydaniu
     // przenieś tę listę do entries z właściwym kodem i nazwą wersji.
-    val unreleased: List<String> = emptyList()
+    val unreleased: List<String> = listOf(
+        "Własny dzień wolny. Możesz podejrzeć zwykły plan bez włączania przypomnień. W tygodniu lekcje są przyciemnione jak w święta.",
+        "Przejazdy zmieniają kolejność kursów po zakończeniu przewijania. Listę możesz przesuwać także od dolnej krawędzi.",
+        "Plan zachowuje wczytane lekcje przy zmianie widoku dnia i tygodnia. Ikona oka nie przygasa.",
+        "Plany szkoły mają ten sam przełącznik dnia i tygodnia co plan klasy oraz wyraźniejsze numery sal i skróty nauczycieli."
+    )
 
     val entries: List<Entry> = listOf(
         Entry(49, "1.2.0-beta1", listOfNotNull(

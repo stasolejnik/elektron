@@ -1,10 +1,12 @@
 package pl.zse.bydgoszcz.elektron.presentation.transit
 
+import pl.zse.bydgoszcz.elektron.data.repository.TransitJourneyRepository
+import kotlinx.coroutines.flow.filterNotNull
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,8 +31,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -51,7 +51,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import kotlinx.coroutines.delay
-import androidx.compose.animation.core.animateFloatAsState
 
 private val transitTime = DateTimeFormatter.ofPattern("HH:mm")
 private val transitZone get() = AppClock.schoolZone
@@ -66,23 +65,47 @@ internal fun formatTransitTime(timeMs: Long, referenceMs: Long = AppClock.millis
     return prefix + time.format(transitTime)
 }
 
+private data class JourneyList(
+    val result: TransitJourneyRepository.Result?, val live: Map<String, LiveStatus>, val nowMs: Long,
+    val loading: Boolean, val moreLoading: Boolean, val error: String?
+)
+
+// Podczas przeciągania i ruchu bezwładnego opóźnienia nie mogą przesuwać kursów pod palcem.
+// Po zatrzymaniu od razu pokaż najnowszy stan, pomijając pośrednie wyniki planera.
+internal fun <T : Any> idleListUpdates(scrolling: () -> Boolean, current: () -> T) =
+    snapshotFlow { if (scrolling()) null else current() }.filterNotNull()
+
+@Composable
+private fun rememberJourneyList(viewModel: TransitViewModel, list: LazyListState, tick: java.time.LocalDateTime): JourneyList {
+    val result = viewModel.journeys.collectAsStateWithLifecycle()
+    val live = viewModel.live.collectAsStateWithLifecycle()
+    val loading = viewModel.journeyLoading.collectAsStateWithLifecycle()
+    val moreLoading = viewModel.moreLoading.collectAsStateWithLifecycle()
+    val error = viewModel.journeyError.collectAsStateWithLifecycle()
+    val now = rememberUpdatedState(remember(tick) { AppClock.millis() })
+    return key(list, viewModel) {
+        fun current() = JourneyList(result.value, live.value, now.value, loading.value, moreLoading.value, error.value)
+        val updates = remember { idleListUpdates({ list.isScrollInProgress }, ::current) }
+        val displayed by updates.collectAsStateWithLifecycle(initialValue = remember { current() })
+        displayed
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
     val state by viewModel.settings.collectAsStateWithLifecycle()
     val commute by viewModel.commute.collectAsStateWithLifecycle()
-    val result by viewModel.journeys.collectAsStateWithLifecycle()
-    val live by viewModel.live.collectAsStateWithLifecycle()
-    val loading by viewModel.journeyLoading.collectAsStateWithLifecycle()
-    val moreLoading by viewModel.moreLoading.collectAsStateWithLifecycle()
     var picker by rememberSaveable { mutableIntStateOf(0) }
     val toSchool = commute.toSchool
     // Przystanek przy szkole liczy się w obu kierunkach (do szkoły - gdzie wysiadasz).
     val originKey = state.preferences.originKey
+    val listState = key(commute.direction, state.preferences.destination?.key, originKey, state.preferences.allowTransfers) {
+        rememberLazyListState()
+    }
     var visibleCount by rememberSaveable(commute.direction, state.preferences.destination?.key, originKey, state.preferences.allowTransfers) { mutableIntStateOf(3) }
     // Do szkoły z ustawieniem "Kursy na czas przed lekcją": ile wcześniejszych kursów pokazać nad pierwszym ("Pokaż wcześniejsze").
     var earlierCount by rememberSaveable(commute.direction, state.preferences.destination?.key, originKey, state.preferences.allowTransfers) { mutableIntStateOf(0) }
-    val error by viewModel.journeyError.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     val settingsError by viewModel.settingsError.collectAsStateWithLifecycle()
     val visible = LocalScreenVisible.current
@@ -103,7 +126,7 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
     LaunchedEffect(visible, tick, commute.direction, state.preferences.destination?.key, originKey, state.preferences.allowTransfers) {
         if (visible && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) viewModel.refreshJourneys(requestedCount)
     }
-    val nowMs = remember(tick) { AppClock.millis() }
+    val (result, live, nowMs, loading, moreLoading, error) = rememberJourneyList(viewModel, listState, tick)
     val matching = result?.takeIf { viewModel.matchesCurrent(it) }
     val journeys = remember(matching, nowMs, originKey, state.preferences.allowTransfers, live) {
         TransitJourneys.upcoming(matching?.journeys.orEmpty(), nowMs, if (toSchool) null else state.preferences.strictOrigin,
@@ -162,15 +185,11 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
         }
         val canShowEarlier = firstShown > 0
         val showEarlier: () -> Unit = { earlierCount = anchor - firstShown + 3 }
-        val listState = rememberLazyListState()
         // "Pokaż więcej" przyciskiem albo wyraźnym przeciągnięciem w górę na końcu listy (nie samym przewinięciem
         // do dołu - dawniej kursy dociągały się same, a krótki ruch już wczytywał kolejne).
         val pullAction by rememberUpdatedState(if (canShowMore && !loading && !moreLoading) showMore else null)
         val density = LocalDensity.current
         val pullThreshold = with(density) { 120.dp.toPx() }
-        // Źródła danych przy dolnej krawędzi: widać je na końcu listy (pod "Pokaż więcej"), a przy krótkiej liście - na dole ekranu.
-        var creditsHeight by remember { mutableIntStateOf(0) }
-        val atEnd by remember { derivedStateOf { !listState.canScrollForward } }
         // Odświeżanie jak w innych zakładkach: przeciągnięcie listy w dół (bez przycisku na pasku).
         var pulled by remember { mutableStateOf(false) }
         LaunchedEffect(loading) { if (!loading) pulled = false }
@@ -185,7 +204,7 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
         ) {
         LazyColumn(Modifier.fillMaxSize().pullUpAtEnd(listState, pullThreshold) { pullAction?.invoke() },
             state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp,
-                bottom = 16.dp + with(density) { creditsHeight.toDp() }),
+                bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(key = "direction") {
                 DirectionSwitch(commute.direction, enabled = !saving) { viewModel.setDirection(it) }
@@ -220,14 +239,14 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
                 }
             }
             settingsError?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
-            if (loading && !pulled) item(key = "loading") {
+            if (loading && !pulled && journeys.isEmpty()) item(key = "loading") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(if (slow) "Planer odpowiada wolniej niż zwykle - sprawdzanie wszystkich przystanków może potrwać do minuty."
                         else "Szukam połączeń…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (error != null) item { Text(error!! + if (matching != null) " Wyświetlam zapisane wyniki; rozkład mógł się zmienić." else "",
+            if (error != null) item(key = "error") { Text(error + if (matching != null) " Wyświetlam zapisane wyniki; rozkład mógł się zmienić." else "",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             if (matching?.partialFailure == true) item {
                 Text("Nie udało się sprawdzić części stanowisk. Lista może być niepełna; odśwież wyniki, aby ponowić.",
@@ -237,24 +256,19 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
                 Text(if (toSchool) "Nie znaleziono połączenia z Twojego przystanku pod szkołę w sprawdzonym przedziale. Odśwież wyniki lub włącz przesiadki w ustawieniach."
                     else "Nie znaleziono połączenia do Twojego przystanku w sprawdzonym przedziale. Odśwież wyniki lub włącz przesiadki w ustawieniach.")
             }
-            // Animacje: kolejne odjazdy ("Pokaż więcej", wyniki cząstkowe) pojawiają się płynnie,
-            // a przycisk zjeżdża w dół zamiast przeskakiwać.
-            // Wcześniejsze kursy - mniej widoczny napis.
+            // Stałe klucze utrzymują widoczny kurs także po dołożeniu wcześniejszych odjazdów.
             if (canShowEarlier) item(key = "earlier") {
-                TextButton(onClick = showEarlier, modifier = Modifier.fillMaxWidth().animateItem()) {
+                TextButton(onClick = showEarlier, modifier = Modifier.fillMaxWidth()) {
                     Text("Pokaż wcześniejsze", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            itemsIndexed(shown, key = { _, trip -> trip.key }) { _, trip ->
-                Box(Modifier.animateItem()) {
-                    // Dotknięcie: gdzie jest teraz pojazd (gdy BUSearch go śledzi).
-                    JourneyCard(trip, nowMs, onClick = { viewModel.openVehicle(trip) }, live = live[trip.key], lessonStartMs = targetMs,
-                        onClickLabel = "Pokaż, gdzie jest pojazd", showDeparture = !toSchool && state.preferences.strictOrigin == null)
-                }
+            items(shown, key = { it.key }, contentType = { "journey" }) { trip ->
+                JourneyCard(trip, nowMs, onClick = { viewModel.openVehicle(trip) }, live = live[trip.key], lessonStartMs = targetMs,
+                    onClickLabel = "Pokaż, gdzie jest pojazd", showDeparture = !toSchool && state.preferences.strictOrigin == null)
             }
             // Jak w Ogłoszeniach: wypełniony przycisk na środku, w trakcie wczytywania kółko z opisem.
-            if (canShowMore) item(key = "more") {
-                Column(Modifier.fillMaxWidth().padding(top = 4.dp).animateItem(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (canShowMore || moreLoading) item(key = "more") {
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (moreLoading) {
                         CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
                         Text("Wczytuję kolejne kursy…", Modifier.padding(top = 6.dp),
@@ -262,11 +276,8 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
                     } else FilledTonalButton(onClick = showMore, enabled = !loading) { Text("Pokaż więcej") }
                 }
             }
-        }
-        if (state.preferences.destination != null) {
-            val creditsAlpha by animateFloatAsState(if (atEnd) 1f else 0f, label = "credits")
-            TransitCredits(enabled = atEnd, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
-                .onSizeChanged { creditsHeight = it.height }.graphicsLayer { alpha = creditsAlpha })
+            // Stopka przewija się z listą. Przezroczysta nakładka przechwytywała dotyk nad kursami.
+            if (state.preferences.destination != null) item(key = "credits") { TransitCredits() }
         }
         }
     }
@@ -446,18 +457,18 @@ private fun RideTo(line: String, stop: String) {
  * z OpenStreetMap. Dotknięcie otwiera stronę źródła.
  */
 @Composable
-private fun TransitCredits(enabled: Boolean, modifier: Modifier = Modifier) {
+private fun TransitCredits() {
     val context = LocalContext.current
     val style = MaterialTheme.typography.labelSmall
     val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Połączenia i opóźnienia na żywo: BUSearch (Szymon Czaja)", style = style, color = color,
             textAlign = TextAlign.Center,
-            modifier = Modifier.pressable(enabled = enabled, onClickLabel = "Otwórz stronę BUSearch") { SafeUrls.open(context, "https://busearch.pl/bydgoszcz") }
+            modifier = Modifier.pressable(onClickLabel = "Otwórz stronę BUSearch") { SafeUrls.open(context, "https://busearch.pl/bydgoszcz") }
                 .minimumInteractiveComponentSize().padding(horizontal = 8.dp))
         Text("Mapa: © OpenStreetMap", style = style, color = color,
             textAlign = TextAlign.Center,
-            modifier = Modifier.pressable(enabled = enabled, onClickLabel = "Otwórz informacje o OpenStreetMap") { SafeUrls.open(context, "https://www.openstreetmap.org/copyright") }
+            modifier = Modifier.pressable(onClickLabel = "Otwórz informacje o OpenStreetMap") { SafeUrls.open(context, "https://www.openstreetmap.org/copyright") }
                 .minimumInteractiveComponentSize().padding(horizontal = 8.dp))
     }
 }
@@ -470,14 +481,18 @@ private fun Modifier.pullUpAtEnd(state: LazyListState, thresholdPx: Float, onPul
     pointerInput(state, thresholdPx) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (state.canScrollForward) return@awaitEachGesture
-            var pulled = 0f
+            if (state.canScrollForward || state.isScrollInProgress) return@awaitEachGesture
             while (true) {
-                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) break
-                if (state.canScrollForward) break
-                pulled += change.previousPosition.y - change.position.y
-                if (pulled >= thresholdPx) { onPull(); break }
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
+                if (change.id != down.id || state.canScrollForward) break
+                val delta = change.position - down.position
+                if (delta.y > viewConfiguration.touchSlop ||
+                    (kotlin.math.abs(delta.x) > viewConfiguration.touchSlop && kotlin.math.abs(delta.x) > -delta.y)) break
+                // Dopiero po puszczeniu palca, żeby lista nie rosła w trakcie gestu.
+                if (!change.pressed) {
+                    if (-delta.y >= thresholdPx) onPull()
+                    break
+                }
             }
         }
     }

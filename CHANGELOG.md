@@ -6,6 +6,11 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 
 ## [Niewydane]
 
+- **Podgląd własnego dnia wolnego.** „Pokaż zwykły plan” odsłania lekcje bez włączania przypomnień. W tygodniu widać przyciemnione lekcje tak jak w święta. Ikona oka zachowuje kolor przy zmianie dnia.
+- Przejazdy aktualizują kolejność kursów po zakończeniu przewijania. Stopka przewija się razem z listą. Po zmianie trasy lub wpisaniu nowej nazwy przystanku wyniki zaczynają się od góry.
+- Przy przełączaniu między dniem a tygodniem plan od razu pokazuje wczytane lekcje. Siatka tygodnia otwiera się na właściwej godzinie bez przeskoku.
+- Plany nauczycieli i sal mają taki sam przełącznik dnia i tygodnia jak plan klasy. Na listach łatwiej znaleźć skrót nauczyciela i numer sali.
+
 ## [1.2.0-beta1] - 2026-12-19 (49)
 
 - **Własny dzień wolny** (Plan → Dzień). Dotknięcie oka przy dacie ukrywa lekcje na ten jeden dzień. W planie dnia jest karta „Dzień wolny”, w tygodniu „Wolne”. Przekreślone oko przywraca lekcje razem z notatkami. Ukryty dzień jest pomijany przy przypomnieniach, powiadomieniu na żywo, szukaniu następnej lekcji, dojazdu na nią i eksporcie do kalendarza. Plan klasy w bazie zostaje bez zmian.

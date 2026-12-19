@@ -1,11 +1,9 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import androidx.compose.foundation.text.TextAutoSize
 import pl.zse.bydgoszcz.elektron.domain.model.Rooms
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.flow.first
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import pl.zse.bydgoszcz.elektron.presentation.common.tourTarget
@@ -31,7 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,16 +100,14 @@ internal fun WeekGrid(
     val startMin = (all.minOfOrNull { it.timeFrom.hour } ?: 8) * 60
     val endMin = ((all.maxOfOrNull { it.timeTo.toSecondOfDay() / 60 } ?: (15 * 60)) + 59) / 60 * 60
     val totalMin = max(endMin - startMin, 60)
-    val scroll = rememberScrollState()
     val density = LocalDensity.current
-
-    // The anchor selected by the daily opening rule also controls the week view.
-    // After classes, tomorrow opens at its first lesson, not at today's late hour.
-    LaunchedEffect(days.firstOrNull()?.date, selectedDay, openingId, startMin, endMin) {
-        val minute = WeekOpening.startMinute(selectedDay, all, now) ?: startMin
-        val y = with(density) { ((minute - startMin) * PER_MINUTE - 90.dp).toPx() }
-        withTimeoutOrNull(1_000) { snapshotFlow { scroll.maxValue }.first { it > 0 } }
-        scroll.scrollTo(y.toInt().coerceIn(0, scroll.maxValue))
+    // Ustaw przewinięcie przed pierwszym rysowaniem. Zmiana minuty nie przesuwa czytanej siatki.
+    val scroll = key(days.firstOrNull()?.date, selectedDay, openingId, startMin, endMin) {
+        val initial = remember {
+            val minute = WeekOpening.startMinute(selectedDay, all, now) ?: startMin
+            with(density) { ((minute - startMin) * PER_MINUTE - 90.dp).roundToPx().coerceAtLeast(0) }
+        }
+        rememberScrollState(initial)
     }
 
     Column(modifier) {
@@ -177,12 +173,15 @@ private fun WeekHeader(days: List<TimetableViewModel.DayColumn>, today: LocalDat
 
 @Composable
 private fun TimeColumn(startMin: Int, endMin: Int) {
+    val hourSize = remember { TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 11.sp) }
     Box(Modifier.width(TIME_COLUMN).height((endMin - startMin) * PER_MINUTE)) {
         for (hourMin in startMin until endMin step 60) {
             Text(
                 "%02d:00".format(hourMin / 60),
                 modifier = Modifier.offset(y = ((hourMin - startMin) * PER_MINUTE + 2.dp)).fillMaxWidth(),
                 style = MaterialTheme.typography.labelSmall,
+                autoSize = hourSize,
+                maxLines = 1,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
@@ -220,11 +219,7 @@ private fun DayGridColumn(
             }
         }
     ) {
-        if (day.lessons.any { it.personalDayOff }) {
-            Text("Wolne", modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else day.lessons.forEach { lesson ->
+        day.lessons.forEach { lesson ->
             val from = (lesson.timeFrom.toSecondOfDay() / 60 - startMin).coerceAtLeast(0)
             // Błędne godziny na stronie szkoły (koniec przed początkiem) dawałyby ujemną wysokość
             // kafelka - wyjątek w Compose i zamknięcie aplikacji. Najmniej 15 min.

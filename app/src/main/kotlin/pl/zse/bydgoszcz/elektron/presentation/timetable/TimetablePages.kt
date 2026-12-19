@@ -62,29 +62,26 @@ internal fun DayPage(
     onLessonClick: (Lesson) -> Unit
 ) {
     val lessons = week?.firstOrNull { it.date == date }?.lessons.orEmpty()
-    val dayOff = SchoolCalendar.dayOff(date)
-        .takeIf { SchoolCalendar.enabled }
-    var showPlan by rememberSaveable(date, personalDayOff) { mutableStateOf(false) }
+    val dayOff = if (personalDayOff) "To Twój dzień wolny. Dotknij przekreślonego oka, żeby przywrócić lekcje."
+        else SchoolCalendar.dayOff(date).takeIf { SchoolCalendar.enabled }
+    var showPlan by rememberSaveable(date, dayOff) { mutableStateOf(false) }
     LazyColumn(
         modifier,
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        if (personalDayOff) {
-            item(key = "personal_day_off") {
-                DayOffCard("Lekcje ukryte przez Ciebie. Dotknij przekreślonego oka, żeby je przywrócić.", false, null)
+        // Podgląd nie zmienia ustawień dnia ani przypomnień.
+        if (dayOff != null && (personalDayOff || lessons.isNotEmpty())) {
+            item(key = "day_off") {
+                DayOffCard(dayOff, showPlan, if (lessons.isEmpty()) null else ({ showPlan = !showPlan }))
             }
-        } else if (lessons.isEmpty()) {
+            if (!showPlan || lessons.isEmpty()) return@LazyColumn
+        }
+        if (lessons.isEmpty()) {
             // Plan tygodnia jest w bazie, a ten dzień po prostu nie ma lekcji — to nie ładowanie.
             val weekHasLessons = week?.any { it.lessons.isNotEmpty() } == true
             item { if (weekHasLessons) NoLessonsCard() else EmptyOrLoading(loading, pastWeek) }
         } else {
-            // Święto, przerwa, ferie albo wakacje: strona szkoły pokazuje wtedy zwykły plan tygodnia.
-            // Karta dnia wolnego zamiast lekcji; zwykły plan dopiero na żądanie, przygaszony i bez odliczania.
-            if (dayOff != null) {
-                item(key = "day_off") { DayOffCard(dayOff, showPlan) { showPlan = !showPlan } }
-                if (!showPlan) return@LazyColumn
-            }
             // Skrócone lekcje / zawieszone zajęcia z informacji szkoły: jedno wyjaśnienie nad lekcjami.
             if (dayOff == null) ShortenedLessons.dayHeader(lessons)?.let { (title, text) ->
                 item(key = "shortened") { ShortenedDayCard(title, text) }

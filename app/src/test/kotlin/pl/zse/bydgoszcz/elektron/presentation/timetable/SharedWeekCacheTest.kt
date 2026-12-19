@@ -36,4 +36,29 @@ class SharedWeekCacheTest {
             assertEquals(2, starts)
         } finally { jobs.forEach { it.cancel() }; scope.cancel() }
     }
+
+    @Test fun switchingViewsKeepsTheFirstFrameAndReleasesUnusedWeeks() = runTest {
+        var starts = 0
+        val cache = SharedWeekCache<Int, String?>(backgroundScope, 2, stopTimeoutMillis = 500) { key ->
+            flow {
+                starts++
+                emit(null)
+                emit("week-$key")
+                awaitCancellation()
+            }
+        }
+        val day = backgroundScope.launch { cache.get(1).collect() }
+        runCurrent()
+        day.cancel()
+        advanceTimeBy(100)
+        assertEquals("week-1", cache.peek(1))
+        assertNull(cache.peek(2))
+        val week = backgroundScope.launch { cache.get(1).collect() }
+        runCurrent()
+        assertEquals(1, starts)
+        week.cancel()
+        advanceTimeBy(501)
+        runCurrent()
+        assertNull(cache.peek(1))
+    }
 }

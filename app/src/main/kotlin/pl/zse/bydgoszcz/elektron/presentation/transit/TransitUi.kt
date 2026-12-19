@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.transit
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -136,7 +137,8 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
                     Box(Modifier.weight(1f)) {
                         TransitMap(mapStops, if (origin) settings.preferences.preferredOrigin else settings.preferences.destination, saving, choose)
                     }
-                } else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                } else LazyColumn(Modifier.weight(1f), state = key(query) { rememberLazyListState() },
+                    contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (recent.isNotEmpty()) {
                         item(key = "recent-header") { Text("Ostatnie", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface) }
                         // Przytrzymanie usuwa przystanek z ostatnich (wybrany przystanek zostaje wybrany).

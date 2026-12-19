@@ -1,5 +1,8 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import pl.zse.bydgoszcz.elektron.presentation.common.PlanTabs
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -57,10 +60,14 @@ internal fun PlanItemCard(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHighest)
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(lead, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.primary,
-                maxLines = 1, modifier = Modifier.widthIn(min = leadWidth))
-            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.defaultMinSize(minWidth = leadWidth, minHeight = 38.dp)
+                .background(colors.primaryContainer, MaterialTheme.shapes.small).padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center) {
+                Text(lead, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                    color = colors.onPrimaryContainer, textAlign = TextAlign.Center)
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val lines = listOfNotNull(subtitle, trailing?.takeIf { large })
                 lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -74,12 +81,32 @@ internal fun PlanItemCard(
     }
 }
 
-/** Zakładki na całą szerokość; przy dużej czcionce (od 150%) przewijane, żeby nazwy się nie ucinały. */
+/** Zakładki na całą szerokość; przy małej szerokości lub dużej czcionce przewijane, żeby nazwy się nie ucinały. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AdaptiveTabs(selected: Int, tabs: @Composable () -> Unit) {
-    if (LocalDensity.current.fontScale >= 1.5f) PrimaryScrollableTabRow(selectedTabIndex = selected, edgePadding = 8.dp, tabs = tabs)
-    else PrimaryTabRow(selectedTabIndex = selected, tabs = tabs)
+internal fun SchoolPlanTabs(selected: Int, onSelect: (Int) -> Unit) {
+    val labels = listOf("Nauczyciele", "Sale", "Wolne sale")
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth.value / LocalDensity.current.fontScale < 280f) {
+            val colors = MaterialTheme.colorScheme
+            PrimaryScrollableTabRow(
+                selectedTabIndex = selected, edgePadding = 0.dp,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).clip(MaterialTheme.shapes.large),
+                containerColor = colors.surfaceContainerHighest, indicator = {}, divider = {}
+            ) {
+                labels.forEachIndexed { index, title ->
+                    val active = selected == index
+                    Tab(
+                        selected = active, onClick = { onSelect(index) },
+                        selectedContentColor = colors.onPrimary, unselectedContentColor = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(4.dp).clip(MaterialTheme.shapes.medium)
+                            .then(if (active) Modifier.background(colors.primary) else Modifier),
+                        text = { Text(title, maxLines = 1) }
+                    )
+                }
+            }
+        } else PlanTabs(labels, selected, onSelect, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
+    }
 }
 
 /** "104" -> "Sala 104"; nazwy własne ("Hala2", "pc2") bez dopisku. */
@@ -110,7 +137,7 @@ internal fun lessonsCount(n: Int): String = "$n " + when {
     else -> "lekcji"
 }
 
-internal fun bellText(bell: Pair<LocalTime, LocalTime>) = "${bell.first.format(HM)}–${bell.second.format(HM)}"
+internal fun bellText(bell: Pair<LocalTime, LocalTime>) = "${bell.first}-${bell.second}"
 
 internal fun fetched(millis: Long): String {
     val at = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDateTime()

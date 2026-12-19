@@ -68,8 +68,9 @@ dotknięcie daty wraca do dzisiejszego dnia. Trwająca lekcja jest wyróżniona 
 i czasem do dzwonka.
 
 **Własny dzień wolny.** Gdy masz np. wycieczkę, w widoku **Dzień** przejdź do właściwej daty i dotknij
-**oka** obok strzałek. Zamiast lekcji zobaczysz „Dzień wolny”, a w tygodniu „Wolne”. Dotknij
-**przekreślonego oka**, żeby przywrócić lekcje. Działa też bez internetu i dotyczy tylko tej daty.
+**oka** obok strzałek. W widoku dnia zobaczysz „Dzień wolny”. W tygodniu lekcje pozostaną widoczne,
+ale będą przyciemnione tak jak w święta. Przycisk **Pokaż zwykły plan** pozwala podejrzeć lekcje
+bez włączania przypomnień. Dotknij **przekreślonego oka**, żeby przywrócić lekcje. Działa też bez internetu i dotyczy tylko tej daty.
 Notatki zostają. Nie będzie przypomnień o tych lekcjach i notatkach ani odliczania do dzwonka.
 Strona główna, widżety i dojazd do szkoły szukają następnej lekcji w pozostałe dni. Zastępstwa klasy
 nadal możesz sprawdzać i dostawać o nich powiadomienia. Tekst planu do udostępnienia zawiera zwykły plan klasy.

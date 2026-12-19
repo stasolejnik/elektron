@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.transit
 
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.mutableStateOf
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -394,4 +396,25 @@ class TransitViewModelTest {
         } finally { gate.complete(Unit); owner.clear(); client.dispatcher.executorService.shutdown(); Dispatchers.resetMain() }
     }
 
+
+    @Test fun liveUpdatesWaitForScrollToStopAndSkipIntermediateResults() = runTest {
+        val scrolling = mutableStateOf(false)
+        val departures = mutableStateOf(listOf(1, 2, 3))
+        val displayed = mutableListOf<List<Int>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            idleListUpdates({ scrolling.value }) { departures.value }.collect { displayed.add(it) }
+        }
+        scrolling.value = true
+        Snapshot.sendApplyNotifications()
+        departures.value = listOf(2, 1, 3)
+        Snapshot.sendApplyNotifications()
+        departures.value = listOf(2, 3, 4)
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        assertEquals(listOf(listOf(1, 2, 3)), displayed)
+        scrolling.value = false
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        assertEquals(listOf(listOf(1, 2, 3), listOf(2, 3, 4)), displayed)
+    }
 }

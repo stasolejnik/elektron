@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import pl.zse.bydgoszcz.elektron.presentation.common.PlanModeSwitch
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonNumber
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -53,7 +54,6 @@ import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel
 import pl.zse.bydgoszcz.elektron.presentation.timetable.WeekGrid
 import pl.zse.bydgoszcz.elektron.presentation.timetable.rememberEdgePagingConnection
-import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.flow.Flow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.text.buildAnnotatedString
@@ -145,14 +145,13 @@ internal fun ScheduleScreen(
                 }
                 // Dzień / Tydzień i strzałki poprzedni / następny - jak w zakładce Plan.
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-                        SegmentedButton(selected = !weekMode, onClick = { onWeekMode(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Dzień") }
-                        SegmentedButton(selected = weekMode, onClick = { onWeekMode(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Tydzień") }
-                    }
-                    IconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }) {
+                    PlanModeSwitch(weekMode, onWeekMode, Modifier.weight(1f))
+                    IconButton(enabled = pager.currentPage > 0,
+                        onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage - 1).coerceAtLeast(0)) } }) {
                         Icon(Icons.Filled.KeyboardArrowUp, contentDescription = if (weekMode) "Poprzedni tydzień" else "Poprzedni dzień")
                     }
-                    IconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }) {
+                    IconButton(enabled = pager.currentPage < pager.pageCount - 1,
+                        onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage + 1).coerceAtMost(pager.pageCount - 1)) } }) {
                         Icon(Icons.Filled.KeyboardArrowDown, contentDescription = if (weekMode) "Następny tydzień" else "Następny dzień")
                     }
                 }
@@ -193,7 +192,7 @@ private fun ScheduleDay(
     // Zastępstwa z tego dnia (wszystkie klasy) - przy lekcjach oddziałów z planu.
     val subs by remember(date) { substitutions(date) }.collectAsStateWithLifecycle(initialValue = emptyList())
     // Plan sali: zastępstwa przeniesione do niej (np. "s. 204") na lekcjach bez planu - jak przy wolnych salach.
-    val moved = remember(subs, roomLabel) {
+    val moved = remember(schedule.kind, subs, roomLabel) {
         if (schedule.kind == SchoolSchedule.Kind.ROOM) ScheduleSubstitutions.movedTo(roomLabel, subs).groupBy { it.lessonNumber } else emptyMap()
     }
     val rows = remember(schedule, day, moved) { schedule.rows(day, moved.keys) }
@@ -229,7 +228,7 @@ private fun ScheduleDay(
                 else -> {
                     val first = schedule.bells[lessons.first().number]?.first
                     val last = schedule.bells[lessons.last().number]?.second
-                    lessonsCount(lessons.size) + (if (first != null && last != null) " · ${first.format(HM)}–${last.format(HM)}" else "")
+                    lessonsCount(lessons.size) + (if (first != null && last != null) " · ${first.format(HM)}-${last.format(HM)}" else "")
                 }
             }
             DayHeading(dayTitle(date), summary, onHeading)
@@ -272,18 +271,17 @@ private fun MovedRow(number: Int, bell: Pair<LocalTime, LocalTime>?, subs: List<
     val colors = MaterialTheme.colorScheme
     Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer)) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("$number", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 28.dp))
-            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            LessonNumber(number, substitution = true)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text("Zastępstwo w tej sali", style = MaterialTheme.typography.titleMedium)
                 subs.forEach { sub ->
                     Text(listOfNotNull(classOf(sub), SubstitutionDisplay.headline(sub, infoFirst = true)).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium, color = colors.onTertiaryContainer.copy(alpha = 0.8f))
                 }
             }
-            bell?.let { Text(bellText(it), style = MaterialTheme.typography.bodyMedium, color = colors.onTertiaryContainer.copy(alpha = 0.8f),
-                modifier = Modifier.padding(start = 8.dp)) }
+            bell?.let { Text(bellText(it), style = MaterialTheme.typography.labelMedium, color = colors.onTertiaryContainer.copy(alpha = 0.8f),
+                modifier = Modifier.align(Alignment.Top).padding(start = 8.dp, top = 2.dp)) }
         }
     }
 }
@@ -293,14 +291,15 @@ private fun MovedRow(number: Int, bell: Pair<LocalTime, LocalTime>?, subs: List<
 private fun DayHeading(title: String, summary: String?, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Wróć do dnia startowego", onClick = onClick)
         .padding(start = 4.dp, top = 4.dp, bottom = 4.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        summary?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
-/** "Środa • 02.12" - jak tytuł zakładki Plan. */
+private val dayMonth = java.time.format.DateTimeFormatter.ofPattern("d MMMM", PL)
+
 private fun dayTitle(date: LocalDate): String =
-    date.dayOfWeek.getDisplayName(TextStyle.FULL, PL).replaceFirstChar { it.titlecase(PL) } + " • " + date.format(DM)
+    date.dayOfWeek.getDisplayName(TextStyle.FULL, PL).replaceFirstChar { it.titlecase(PL) } + ", " + date.format(dayMonth)
 
 /** Okienko w planie: lekcje bez zajęć między innymi lekcjami; wyróżnione, gdy to lekcja z wolnych sal. */
 @Composable
@@ -335,7 +334,7 @@ private fun ScheduleWeek(
     val week = remember(schedule, monday) { weekColumns(schedule, monday) }
     Column(modifier.padding(top = 4.dp)) {
         Box(Modifier.padding(horizontal = 12.dp)) {
-            DayHeading("Tydzień ${monday.format(DM)}–${monday.plusDays(4).format(DM)}", null, onHeading)
+            DayHeading("Tydzień", "${monday.format(DM)} - ${monday.plusDays(4).format(DM)}", onHeading)
         }
         WeekGrid(
             week, Modifier.fillMaxSize(), notes = emptyMap(), onNote = {},

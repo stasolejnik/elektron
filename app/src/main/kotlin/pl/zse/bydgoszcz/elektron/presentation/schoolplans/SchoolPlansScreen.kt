@@ -80,11 +80,7 @@ private fun Lists(vm: SchoolPlansViewModel, tab: Int, onTab: (Int) -> Unit, onOp
         Text("Plany szkoły", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = 4.dp).semantics { heading() })
     }
-    AdaptiveTabs(tab) {
-        listOf("Nauczyciele", "Sale", "Wolne sale").forEachIndexed { index, title ->
-            Tab(selected = tab == index, onClick = { onTab(index) }, text = { Text(title, maxLines = 1) })
-        }
-    }
+    SchoolPlanTabs(tab, onTab)
     when (tab) {
         0 -> {
             val teachers by vm.teachers.collectAsStateWithLifecycle()

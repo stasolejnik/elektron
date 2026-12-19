@@ -67,14 +67,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.sp
+import pl.zse.bydgoszcz.elektron.presentation.common.PlanModeSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -311,7 +304,11 @@ fun TimetableScreen(
                         val off = date in daysOff
                         if (off || !SchoolCalendar.isDayOff(date)) {
                             IconButton(
-                                enabled = !pagerState.isScrollInProgress,
+                                enabled = !pagerState.isScrollInProgress && pagerState.currentPageOffsetFraction == 0f,
+                                colors = IconButtonDefaults.iconButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                    disabledContentColor = MaterialTheme.colorScheme.onSurface
+                                ),
                                 onClick = { viewModel.setDayOff(date, !off) }
                             ) {
                                 Icon(if (off) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
@@ -354,7 +351,9 @@ fun TimetableScreen(
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    PlanModeSwitch(mode, viewModel::setMode, Modifier.weight(1f).tourTarget("plan:mode"))
+                    PlanModeSwitch(!dayMode, { week ->
+                        viewModel.setMode(if (week) TimetableViewModel.ViewMode.WEEK else TimetableViewModel.ViewMode.DAY)
+                    }, Modifier.weight(1f).tourTarget("plan:mode"))
                     IconButton(onClick = { showNotes = true }, enabled = notesState.ready && !notesState.error,
                         modifier = Modifier.tourTarget("plan:notes")) {
                         Icon(Icons.Filled.EditNote, contentDescription = "Moje notatki")
@@ -408,29 +407,31 @@ fun TimetableScreen(
                     state = pagerState,
                     beyondViewportPageCount = 1,
                     userScrollEnabled = false,
-                    key = { it },
+                    key = { if (dayMode) "day-$it" else "week-$it" },
                     modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }
                 ) { page ->
                     val pageModifier = Modifier.fillMaxSize().nestedScroll(edgePaging)
+                    val date = if (dayMode) TimetableViewModel.dayForPage(base, page)
+                        else TimetableViewModel.mondayForPage(base, page)
+                    val monday = date.with(DayOfWeek.MONDAY)
+                    val week = key(monday, state.selectedClassId) {
+                        val flow = remember { viewModel.week(monday) }
+                        val initial = remember { viewModel.cachedWeek(monday) }
+                        val data by flow.collectAsStateWithLifecycle(initialValue = initial)
+                        remember(data) {
+                            data?.takeIf { days -> days.all { day -> day.lessons.all { it.classId == state.selectedClassId } } }
+                        }
+                    }
+                    val loading = week == null || syncingWeek == monday || state.isRefreshing
+                    val pastWeek = TimetableViewModel.isPastWeek(monday, today)
+                    val current = page == pagerState.currentPage
                     when (mode) {
                         TimetableViewModel.ViewMode.DAY -> {
-                            val date = TimetableViewModel.dayForPage(base, page)
-                            val week by remember(date) { viewModel.week(date.with(DayOfWeek.MONDAY)) }
-                                .collectAsStateWithLifecycle(initialValue = null)
-                            val monday = date.with(DayOfWeek.MONDAY)
-                            val loading = week == null || syncingWeek == monday || state.isRefreshing
-                            val pastWeek = TimetableViewModel.isPastWeek(monday, today)
-                            val current = page == pagerState.currentPage
                             val lessons = week?.firstOrNull { it.date == date }?.lessons.orEmpty()
                             SideEffect { if (current) visiblePlan = VisiblePlan(page, false, date, lessons) }
                             DayPage(date, date in daysOff, week, clock, loading, pastWeek, pageModifier, noteIndex, editNote) { showDetails(it) }
                         }
                         TimetableViewModel.ViewMode.WEEK -> {
-                            val monday = TimetableViewModel.mondayForPage(base, page)
-                            val week by remember(monday) { viewModel.week(monday) }.collectAsStateWithLifecycle(initialValue = null)
-                            val loading = week == null || syncingWeek == monday || state.isRefreshing
-                            val pastWeek = TimetableViewModel.isPastWeek(monday, today)
-                            val current = page == pagerState.currentPage
                             val lessons = week.orEmpty().flatMap { it.lessons }
                             SideEffect { if (current) visiblePlan = VisiblePlan(page, true, monday, lessons) }
                             // Dzień do pokazania: startowy albo otwarty z lekcji (jump), nie anchorDate - ten po
@@ -439,33 +440,6 @@ fun TimetableScreen(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-/** Obie etykiety pozostają w jednym wierszu również przy powiększonej czcionce. */
-@Composable
-private fun PlanModeSwitch(
-    mode: TimetableViewModel.ViewMode, onSelect: (TimetableViewModel.ViewMode) -> Unit, modifier: Modifier
-) {
-    val colors = MaterialTheme.colorScheme
-    val textSize = remember { TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 15.sp, stepSize = 0.5.sp) }
-    Row(modifier.selectableGroup().background(colors.surfaceContainerHighest, MaterialTheme.shapes.large)) {
-        TimetableViewModel.ViewMode.entries.forEach { option ->
-            val selected = option == mode
-            Box(
-                Modifier.weight(1f).heightIn(min = 48.dp)
-                    .clip(MaterialTheme.shapes.large)
-                    .selectable(selected, role = Role.Tab, onClick = { onSelect(option) })
-                    .padding(4.dp)
-                    .then(if (selected) Modifier.background(colors.primary, MaterialTheme.shapes.medium) else Modifier)
-                    .padding(horizontal = 2.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(if (option == TimetableViewModel.ViewMode.DAY) "Dzień" else "Tydzień",
-                    style = MaterialTheme.typography.labelLarge, maxLines = 1, autoSize = textSize,
-                    color = if (selected) colors.onPrimary else colors.onSurfaceVariant)
             }
         }
     }

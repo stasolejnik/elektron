@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.shareIn
 
 /** Bounded sharing: evicted entries survive only while an existing page is collecting them. */
 internal class SharedWeekCache<K, V>(private val parent: CoroutineScope, private val limit: Int,
+    private val stopTimeoutMillis: Long = 0,
     private val source: (K) -> Flow<V>) {
     private val lock = Any()
     private val entries = LinkedHashMap<K, Entry>(16, 0.75f, true)
@@ -19,7 +20,7 @@ internal class SharedWeekCache<K, V>(private val parent: CoroutineScope, private
         val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
         var collectors = 0
         var retired = false
-        val shared = source(key).shareIn(scope, SharingStarted.WhileSubscribed(0, 0), replay = 1)
+        val shared = source(key).shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis, 0), replay = 1)
         val result: Flow<V> = flow {
             val acquired = synchronized(lock) {
                 if (retired && collectors == 0) false else { collectors++; true }
@@ -30,6 +31,9 @@ internal class SharedWeekCache<K, V>(private val parent: CoroutineScope, private
             }
         }
     }
+    /** Pierwsza klatka nowego widoku może użyć danych poprzedniego, bez uruchamiania źródła. */
+    fun peek(key: K): V? = synchronized(lock) { entries[key]?.shared?.replayCache?.lastOrNull() }
+
     fun get(key: K): Flow<V> = synchronized(lock) {
         val entry = entries.getOrPut(key) { Entry(key) }
         while (entries.size > limit) {

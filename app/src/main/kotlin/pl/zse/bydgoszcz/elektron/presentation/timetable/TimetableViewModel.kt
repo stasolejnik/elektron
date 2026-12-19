@@ -166,7 +166,9 @@ class TimetableViewModel @Inject constructor(
      * końca przy przewijaniu planu - każdy obejrzany tydzień zostawał w pamięci na zawsze.
      * Usunięty tydzień, jeśli wciąż jest na ekranie, działa dalej (jest tylko poza buforem).
      */
-    private val weekCache = SharedWeekCache<LocalDate, List<DayColumn>?>(viewModelScope, WEEK_CACHE_SIZE) { monday ->
+    private val weekCache = SharedWeekCache<LocalDate, List<DayColumn>?>(
+        viewModelScope, WEEK_CACHE_SIZE, stopTimeoutMillis = 500
+    ) { monday ->
         settings.selectedClassId.flatMapLatest { cid ->
             val data: Flow<List<DayColumn>?> = if (cid == null) flowOf(emptyList())
             else combine(
@@ -181,6 +183,9 @@ class TimetableViewModel @Inject constructor(
             data.onStart { emit(null) }
         }.flowOn(Dispatchers.Default)
     }
+
+    // Zmiana trybu zastępuje strony pagera. W przerwie między subskrypcjami zachowaj bieżący tydzień.
+    internal fun cachedWeek(monday: LocalDate): List<DayColumn>? = weekCache.peek(monday)
 
     fun week(monday: LocalDate): Flow<List<DayColumn>?> = weekCache.get(monday)
 
