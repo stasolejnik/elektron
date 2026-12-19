@@ -8,23 +8,20 @@ object Changelog {
 
     // Kolejność jak w CHANGELOG.md, od najważniejszych dla ucznia. Przy wydaniu
     // przenieś tę listę do entries z właściwym kodem i nazwą wersji.
-    val unreleased: List<String> = listOf(
-        "Własny dzień wolny. Możesz podejrzeć zwykły plan bez włączania przypomnień. W tygodniu lekcje są przyciemnione jak w święta.",
-        "Jedno przypomnienie o lekcji, nawet gdy alarm i synchronizacja zbiegają się w czasie. Po zmianie klasy liczy się nowy plan.",
-        "Gdy w tabeli szkoły brakuje numeru lekcji, numer się powtarza lub godziny są błędne, zostaje poprzedni plan.",
-        "Przejazdy zmieniają kolejność kursów po zakończeniu przewijania. Listę możesz przesuwać także od dolnej krawędzi.",
-        "Plan zachowuje wczytane lekcje przy zmianie widoku dnia i tygodnia. Ikona oka nie przygasa.",
-        "Plany szkoły mają ten sam przełącznik dnia i tygodnia co plan klasy oraz wyraźniejsze numery sal i skróty nauczycieli.",
-        "Plany szkoły pamiętają wyszukiwanie i miejsce na liście po powrocie z planu. Wolne sale zmieniają dzień o północy.",
-        "Przejazdy uwzględniają zmianę czasu, zachowują aktualną trasę pojazdu i przerywają pobieranie tablic po zamknięciu ostatniego widoku kursów.",
-        "Po wyjściu z Ulubionych od razu widzisz pierwszą stronę ogłoszeń.",
-        "Mniej pracy przy dopasowywaniu zastępstw do rozbudowanego planu.",
-        "Przy dużej czcionce w planie tygodnia widać obie cyfry daty i pełne skróty miesięcy.",
-        "Po korekcie zegara aplikacja sprawdza plany sal i nauczycieli z datą pobrania w przyszłości.",
-        "Błędy odczytu dat i godzin w logach nie zawierają fragmentów strony szkoły."
-    )
+    val unreleased: List<String> = emptyList()
 
     val entries: List<Entry> = listOf(
+        Entry(50, "1.2.0-beta2", listOf(
+            "Własny dzień wolny. „Pokaż zwykły plan” odsłania lekcje bez włączania przypomnień. W tygodniu lekcje są przyciemnione jak w święta.",
+            "Plany szkoły pamiętają wyszukiwanie i miejsce na liście. W planach sal i nauczycieli przełączysz dzień i tydzień tak jak w planie klasy.",
+            "Przejazdy zmieniają kolejność kursów dopiero po zakończeniu przewijania. Po zmianie trasy wyniki zaczynają się od góry.",
+            "Przy przełączaniu dnia i tygodnia wczytane lekcje pozostają na ekranie. Ikona oka nie przygasa.",
+            "Przypomnienia o lekcjach nie powtarzają się przy synchronizacji. Po zmianie klasy liczy się nowy plan.",
+            "Jeśli w tabeli szkoły brakuje numeru lekcji, numer się powtarza lub godziny są błędne, zostaje poprzedni plan.",
+            "Wolne sale zmieniają dzień o północy. Przejazdy uwzględniają zmianę czasu i pokazują aktualną trasę pojazdu.",
+            "Po wyjściu z Ulubionych od razu widzisz pierwszą stronę ogłoszeń.",
+            "Przy dużej czcionce w planie tygodnia widać obie cyfry daty i pełne skróty miesięcy."
+        )),
         Entry(49, "1.2.0-beta1", listOfNotNull(
             "Własny dzień wolny. W widoku dnia dotknij oka przy dacie, żeby ukryć lekcje i wyłączyć przypomnienia. Dotknij ponownie, żeby je przywrócić.",
             "Powiadomienie, gdy szkoła wycofa zastępstwo Twojej klasy i grupy przed końcem lekcji.",

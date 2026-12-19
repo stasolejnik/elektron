@@ -1,0 +1,5 @@
+Preview your usual timetable on a personal day off without turning reminders back on. Lessons appear dimmed in the weekly view, just like on holidays.
+School timetables remember your search and scroll position.
+Departures are reordered only after scrolling stops.
+Switching between day and week views keeps lessons on screen. The eye icon stays visible.
+Fixes for reminders, timetable imports, announcements and dates at large font sizes.
