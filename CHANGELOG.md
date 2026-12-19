@@ -9,6 +9,7 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - **Własny dzień wolny** (Plan → Dzień). Dotknięcie oka przy dacie ukrywa lekcje na ten jeden dzień. W planie dnia jest karta „Dzień wolny”, w tygodniu „Wolne”. Przekreślone oko przywraca lekcje razem z notatkami. Ukryty dzień jest pomijany przy przypomnieniach, powiadomieniu na żywo, szukaniu następnej lekcji, dojazdu na nią i eksporcie do kalendarza. Plan klasy w bazie zostaje bez zmian.
 - **Powiadomienie o wycofaniu zastępstwa** Twojej klasy i grupy. Jeśli szkoła usunie wpis, powiadomienie zastępuje poprzednie w panelu. Tylko dla lekcji, które jeszcze się nie skończyły, po odczytaniu całego dnia. Brak daty na stronie i poprawka sali nie oznaczają wycofania. Jeśli Android zamknie aplikację po zapisaniu zmian, przy następnej synchronizacji aplikacja sprawdzi, czy wycofanie nadal jest aktualne.
 - Zastępstwa od poprzedniego wejścia do zakładki mają plakietki „Nowe” i „Zmienione”. Przy zajęciach łączonych aplikacja sprawdza też plan nieobecnego nauczyciela. Wpis przypisany w uwagach nie pojawia się u pozostałych klas jako nieprzypisany, chyba że pasuje do ich lekcji. Linie informacji szkoły wymieniające klasy widać tylko u tych klas.
+- **Czytelniejsze szczegóły lekcji** w planie klasy, sali i nauczyciela. Przy zastępstwie najpierw widać zmianę, a pod nią pierwotny plan. Obok godzin jest czas trwania lekcji. W planie dnia łatwiej znaleźć trwającą lekcję i wpisy z notatką.
 - Starszy szkic nie nadpisze nowszej notatki. Gdy w zapisie są dwie wersje tej samej notatki, biblioteka pokazuje najnowszą. Zmiana innych notatek nie usuwa nieczytelnego wpisu.
 - Ulubione ogłoszenia zachowują treść do czytania offline przy odtwarzaniu z kopii i po zmianie adresu artykułu w archiwum. Duże listy ulubionych odtwarzają się partiami także na starszym Androidzie.
 - Skrócone lekcje dla części klas nie zmieniają godzin całej szkoły. Poprawione rozpoznawanie zaprzeczeń, małych liter w nazwach klas i zawieszenia zajęć od lekcji 0. Zastępstwo znika po dzisiejszym dzwonku, także w dzień skrócony.
@@ -691,7 +692,7 @@ Pierwsza wersja beta: zestaw funkcji zamrożony do wydania 1.0, dalsze wersje 0.
 
 Starsze wersje (0.1.0 - 0.3.1-alpha) nie są opisane w tym pliku.
 
-[Niewydane]: https://github.com/stasolejnik/elektron/compare/v1.0.5...HEAD
+[Niewydane]: https://github.com/stasolejnik/elektron/compare/v1.1.0...HEAD
 [1.1.0]: https://github.com/stasolejnik/elektron/releases/tag/v1.1.0
 [1.0.5]: https://github.com/stasolejnik/elektron/releases/tag/v1.0.5
 [1.0.4]: https://github.com/stasolejnik/elektron/releases/tag/v1.0.4

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import pl.zse.bydgoszcz.elektron.presentation.common.LessonNumber
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -375,7 +376,7 @@ private fun LessonRow(
     teacherName: (String) -> String?, onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val large = LocalDensity.current.fontScale >= 1.5f
+    val large = LocalDensity.current.fontScale >= 1.3f
     val ongoing = now != null && bell != null
     // Druga linia: oddziały i sala (plan nauczyciela) albo oddziały i nauczyciel (plan sali), jak sala i nauczyciel
     // w zakładce Plan. Dotknięcie karty - szczegóły lekcji. Nauczyciel jak w Planie: inicjał sklejony z nazwiskiem.
@@ -392,13 +393,13 @@ private fun LessonRow(
         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).then(open).semantics(mergeDescendants = true) {},
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = bg, contentColor = fg),
-        border = if (ongoing) BorderStroke(2.dp, emphasis) else null
+        border = if (ongoing) BorderStroke(1.5.dp, emphasis) else null
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${lesson.number}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                color = emphasis, textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 28.dp))
-            Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                Text(lesson.subject ?: "Lekcja", style = MaterialTheme.typography.titleMedium, maxLines = if (large) 2 else 1,
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            LessonNumber(lesson.number, current = ongoing, substitution = changed)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(lesson.subject ?: "Lekcja", style = MaterialTheme.typography.titleMedium, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
                 val line = buildAnnotatedString {
                     val classes = lesson.classes.joinToString(", ")
@@ -422,7 +423,7 @@ private fun LessonRow(
                 // Duża czcionka: godziny pod treścią zamiast w kolumnie obok (jak w zakładce Plan).
                 if (large) bell?.let { Times(it, now, Alignment.Start, Modifier.padding(top = 2.dp), subtle, emphasis) }
             }
-            if (!large) bell?.let { Times(it, now, Alignment.End, Modifier.widthIn(min = 52.dp).padding(start = 8.dp), subtle, emphasis) }
+            if (!large) bell?.let { Times(it, now, Alignment.End, Modifier.align(Alignment.Top).widthIn(min = 52.dp).padding(start = 8.dp, top = 2.dp), subtle, emphasis) }
         }
         if (now != null && bell != null) {
             LinearProgressIndicator(
@@ -440,7 +441,7 @@ private fun LessonRow(
 private fun Times(bell: Pair<LocalTime, LocalTime>, now: LocalTime?, alignment: Alignment.Horizontal, modifier: Modifier,
     timeColor: Color, emphasis: Color) {
     Column(modifier, horizontalAlignment = alignment) {
-        Text(bellText(bell), style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false, color = timeColor)
+        Text(bellText(bell), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, color = timeColor)
         if (now != null) Text("zostało ${LessonClock.minutesCeil(now, bell.second)} min", style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, color = emphasis,
             modifier = Modifier.padding(top = 2.dp))

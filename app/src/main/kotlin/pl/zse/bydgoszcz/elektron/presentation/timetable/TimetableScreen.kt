@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Visibility
@@ -65,9 +67,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -198,17 +205,9 @@ fun TimetableScreen(
     // Nagłówek podąża za stroną w trakcie przesuwania (targetPage), nie dopiero po zatrzymaniu.
     val daysOff by viewModel.daysOff.collectAsStateWithLifecycle(initialValue = emptySet())
     val shownPage = pagerState.targetPage
-    val headerText = when (mode) {
-        TimetableViewModel.ViewMode.DAY -> {
-            val d = TimetableViewModel.dayForPage(base, shownPage)
-            val dn = d.dayOfWeek.getDisplayName(TextStyle.FULL, plLocale).replaceFirstChar { it.titlecase(plLocale) }
-            "$dn • ${d.format(dateFmt)}"
-        }
-        TimetableViewModel.ViewMode.WEEK -> {
-            val monday = TimetableViewModel.mondayForPage(base, shownPage)
-            "Tydzień ${monday.format(dateFmt)}–${monday.plusDays(4).format(dateFmt)}"
-        }
-    }
+    val dayMode = mode == TimetableViewModel.ViewMode.DAY
+    val headerDate = if (dayMode) TimetableViewModel.dayForPage(base, shownPage)
+        else TimetableViewModel.mondayForPage(base, shownPage)
     // Bieżąca data (zmienia się po północy). Aplikacja potrafi wisieć w pamięci całymi dniami,
     // a pager pamięta ostatnio oglądaną stronę — po zmianie daty wracamy do dziś.
     val today by remember { currentDateFlow() }.collectAsStateWithLifecycle(initialValue = AppClock.today())
@@ -287,19 +286,28 @@ fun TimetableScreen(
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 title = {
-                    // Dotknięcie tytułu wraca do dziś.
-                    Text(
-                        text = headerText,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.pressable { scope.launch { pagerState.animateScrollToPage(todayPage) } }
-                    )
+                    // Data ma własny wiersz, żeby nie znikała pod przyciskami na wąskim ekranie.
+                    BoxWithConstraints(Modifier.pressable { scope.launch { pagerState.animateScrollToPage(todayPage) } }) {
+                        val scale = LocalDensity.current.fontScale
+                        val compact = maxWidth.value / scale < 126
+                        val title = if (dayMode) {
+                            headerDate.dayOfWeek.getDisplayName(if (compact) TextStyle.SHORT else TextStyle.FULL, plLocale)
+                                .replaceFirstChar { it.titlecase(plLocale) }
+                        } else "Tydzień"
+                        val caption = if (dayMode) {
+                            headerDate.format(if (compact) dateFmt else DateTimeFormatter.ofPattern("d MMMM", plLocale))
+                        } else "${headerDate.format(dateFmt)} - ${headerDate.plusDays(4).format(dateFmt)}"
+                        Column {
+                            Text(title, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 },
                 actions = {
-                    val dayMode = mode == TimetableViewModel.ViewMode.DAY
                     if (dayMode && state.selectedClassId != null) {
-                        val date = TimetableViewModel.dayForPage(base, shownPage)
+                        val date = headerDate
                         val off = date in daysOff
                         if (off || !SchoolCalendar.isDayOff(date)) {
                             IconButton(
@@ -346,20 +354,7 @@ fun TimetableScreen(
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    SingleChoiceSegmentedButtonRow(Modifier.weight(1f).tourTarget("plan:mode")) {
-                        SegmentedButton(
-                            selected = mode == TimetableViewModel.ViewMode.DAY,
-                            onClick = { viewModel.setMode(TimetableViewModel.ViewMode.DAY) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Dzień") }
-                        SegmentedButton(
-                            selected = mode == TimetableViewModel.ViewMode.WEEK,
-                            onClick = { viewModel.setMode(TimetableViewModel.ViewMode.WEEK) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Tydzień") }
-                    }
+                    PlanModeSwitch(mode, viewModel::setMode, Modifier.weight(1f).tourTarget("plan:mode"))
                     IconButton(onClick = { showNotes = true }, enabled = notesState.ready && !notesState.error,
                         modifier = Modifier.tourTarget("plan:notes")) {
                         Icon(Icons.Filled.EditNote, contentDescription = "Moje notatki")
@@ -444,6 +439,33 @@ fun TimetableScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Obie etykiety pozostają w jednym wierszu również przy powiększonej czcionce. */
+@Composable
+private fun PlanModeSwitch(
+    mode: TimetableViewModel.ViewMode, onSelect: (TimetableViewModel.ViewMode) -> Unit, modifier: Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    val textSize = remember { TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 15.sp, stepSize = 0.5.sp) }
+    Row(modifier.selectableGroup().background(colors.surfaceContainerHighest, MaterialTheme.shapes.large)) {
+        TimetableViewModel.ViewMode.entries.forEach { option ->
+            val selected = option == mode
+            Box(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .clip(MaterialTheme.shapes.large)
+                    .selectable(selected, role = Role.Tab, onClick = { onSelect(option) })
+                    .padding(4.dp)
+                    .then(if (selected) Modifier.background(colors.primary, MaterialTheme.shapes.medium) else Modifier)
+                    .padding(horizontal = 2.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (option == TimetableViewModel.ViewMode.DAY) "Dzień" else "Tydzień",
+                    style = MaterialTheme.typography.labelLarge, maxLines = 1, autoSize = textSize,
+                    color = if (selected) colors.onPrimary else colors.onSurfaceVariant)
             }
         }
     }

@@ -3,6 +3,10 @@ package pl.zse.bydgoszcz.elektron.presentation.timetable
 import pl.zse.bydgoszcz.elektron.domain.model.Rooms
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
+import androidx.compose.material3.Icon
+import pl.zse.bydgoszcz.elektron.presentation.common.LessonNumber
 import androidx.compose.foundation.combinedClickable
 import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
@@ -11,9 +15,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.BorderStroke
 import pl.zse.bydgoszcz.elektron.domain.model.JointGroups
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import pl.zse.bydgoszcz.elektron.domain.model.Lesson
 import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
@@ -72,7 +72,7 @@ internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modi
     val originalSubject = lesson.groups.firstOrNull()?.subject
     val personal = LocalPersonalization.current
     val look = personal.look
-    // Kolor przedmiotu (Ustawienia -> Przedmioty): pasek przy lewej krawędzi karty i numer lekcji.
+    // Własny kolor przedmiotu wyróżnia numer w planie i szczegółach.
     val subjectColor = if (sub == null) personal.subjectColor(originalSubject) else null
 
     // Trwająca lekcja (tylko dzisiejsze karty mają zegar): obramowanie, "zostało X min"
@@ -85,18 +85,18 @@ internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modi
     val emphasis = if (sub != null) fg else accent
     // Trwającą lekcję widać po obramowaniu, pasku i "zostało X min" - bez powtórzonego "Trwa teraz".
     val shownBadge = badge?.takeUnless { ongoing }
-    // Duża czcionka systemowa (od 150%): godziny pod przedmiotem zamiast w kolumnie po prawej, a przedmiot oraz sala
+    // Duża czcionka systemowa (od 130%): godziny pod przedmiotem zamiast w kolumnie po prawej, a przedmiot oraz sala
     // i nauczyciel do 2 linii na całą szerokość karty. Kolumna godzin zabierała wtedy ok. 40% szerokości i z nauczyciela
     // zostawało "M. K…".
-    val large = LocalDensity.current.fontScale >= 1.5f
+    val large = LocalDensity.current.fontScale >= 1.3f
     val lines = if (large) 2 else 1
     val timeColor = if (sub != null) fg.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
     @Composable fun Times(alignment: Alignment.Horizontal, modifier: Modifier = Modifier) = Column(modifier, horizontalAlignment = alignment) {
-        // Obie godziny w jednej linii, np. "08:00–08:45".
-        Text("${lesson.timeFrom}–${lesson.timeTo}",
-            style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false,
+        // Obie godziny w jednej linii, np. "08:00-08:45".
+        Text("${lesson.timeFrom}-${lesson.timeTo}",
+            style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
             color = timeColor)
-        val left = if (ongoing) now?.let { LessonClock.minutesCeil(it, lesson.timeTo) } else null
+        val left = if (ongoing) LessonClock.minutesCeil(now, lesson.timeTo) else null
         if (left != null) {
             Text("zostało $left min",
                 style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
@@ -111,27 +111,20 @@ internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modi
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = bg),
         border = when {
-            ongoing -> BorderStroke(2.dp, emphasis)
+            ongoing -> BorderStroke(1.5.dp, emphasis)
             sub == null && lesson.possibleSubstitutions.isNotEmpty() -> BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f))
             else -> null
         }) {
       Column {
         Row(
-            Modifier
-                .drawBehind {
-                    subjectColor?.let { drawRect(it, size = Size(5.dp.toPx(), size.height)) }
-                }
-                .padding(horizontal = 14.dp, vertical = 7.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("${lesson.number}",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (sub != null) fg else subjectColor ?: MaterialTheme.colorScheme.primary,
-                modifier = Modifier.widthIn(min = 28.dp),
-                textAlign = TextAlign.Center)
-            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+            LessonNumber(lesson.number, current = ongoing, substitution = sub != null, subjectColor = subjectColor)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 if (sub != null) {
+                    Text(if (SubstitutionDisplay.freesLesson(sub)) "Lekcja się nie odbywa" else "Zastępstwo",
+                        style = MaterialTheme.typography.labelSmall, color = fg)
                     // Zastępstwo w widoku dnia: najpierw lekcja na zastępstwie ("edukacja zdrowotna") albo informacja
                     // szkoły ("Zajęcia w auli"), pod nią nauczyciel; bez nich - nauczyciel, który zastępuje, i sala.
                     Text(SubstitutionDisplay.headline(sub, infoFirst = true), style = MaterialTheme.typography.titleMedium, color = fg,
@@ -161,7 +154,7 @@ internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modi
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(personal.subjectName(g.subject) ?: "Lekcja",
                                 style = MaterialTheme.typography.titleMedium,
-                                maxLines = lines, overflow = TextOverflow.Ellipsis,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false))
                             parsed?.label?.let { GroupBadge(LessonGroups.displayLabel(it)) }
                         }
@@ -199,8 +192,12 @@ internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modi
                         color = if (sub != null) fg.copy(alpha = 0.8f) else MaterialTheme.colorScheme.tertiary)
                 }
                 userNote?.let {
-                    Text("Notatka: ${it.text}", style = MaterialTheme.typography.bodySmall,
-                        color = emphasis, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Row(Modifier.padding(top = 4.dp)) {
+                        Icon(Icons.AutoMirrored.Outlined.StickyNote2, contentDescription = "Notatka", tint = emphasis,
+                            modifier = Modifier.padding(top = 1.dp, end = 4.dp).size(16.dp))
+                        Text(it.text, style = MaterialTheme.typography.bodySmall, color = emphasis,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 shownBadge?.let {
                     Text(it,
@@ -213,7 +210,7 @@ internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modi
             }
             // Szerokość według treści (min. 52 dp). Dawniej sztywne 52 dp: przy większej czcionce
             // systemowej godziny były ucinane ("09:5…").
-            if (!large) Times(Alignment.End, Modifier.widthIn(min = 52.dp).padding(start = 8.dp))
+            if (!large) Times(Alignment.End, Modifier.align(Alignment.Top).widthIn(min = 52.dp).padding(start = 8.dp, top = 2.dp))
         }
         if (ongoing) {
             LinearProgressIndicator(

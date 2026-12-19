@@ -13,6 +13,7 @@ object Changelog {
         "Powiadomienie, gdy szkoła wycofa zastępstwo Twojej klasy i grupy przed końcem lekcji.",
         "Plakietki „Nowe” i „Zmienione” przy zastępstwach od ostatniego otwarcia zakładki.",
         "Przy zajęciach łączonych aplikacja sprawdza też plan nieobecnego nauczyciela. Informacje szkoły z nazwą klasy widzą uczniowie tej klasy.",
+        "W szczegółach lekcji najpierw zobaczysz zastępstwo, a pod nim pierwotny plan. Obok godzin sprawdzisz, ile minut trwa lekcja.",
         "Jeśli notatka zmieniła się od otwarcia, możesz skopiować szkic bez nadpisywania nowszej treści.",
         "Ulubione ogłoszenia zachowują treść offline po odtworzeniu z kopii i po zmianie adresu w archiwum.",
         "Skrócone lekcje dla wybranych klas nie zmieniają godzin dla całej szkoły.",

@@ -74,9 +74,10 @@ Notatki zostają. Nie będzie przypomnień o tych lekcjach i notatkach ani odlic
 Strona główna, widżety i dojazd do szkoły szukają następnej lekcji w pozostałe dni. Zastępstwa klasy
 nadal możesz sprawdzać i dostawać o nich powiadomienia. Tekst planu do udostępnienia zawiera zwykły plan klasy.
 
-**Szczegóły lekcji** otwiera dotknięcie: dzień, godziny, sala, nauczyciel, grupa, zastępstwo i notatka.
-Dotknięcie sali albo nauczyciela otwiera jego [plan](#plany-nauczycieli-i-sal-wolne-sale). Przy zajęciach
-łączonych z inną klasą zamiast nauczyciela widać, z którą klasą są.
+**Szczegóły lekcji** otworzysz, dotykając lekcji w planie dnia lub tygodnia. Obok numeru lekcji
+zobaczysz przedmiot, godziny i czas trwania. Jeśli jest zastępstwo, najpierw zobaczysz zmianę,
+a pod nią pierwotny plan. Strzałka przy sali lub nauczycielu prowadzi do [planu](#plany-nauczycieli-i-sal-wolne-sale).
+Przy zajęciach łączonych z inną klasą znajdziesz ją w polu „Grupa”. Ołówek przy notatce otwiera edycję.
 
 **Zastępstwa** są naniesione na lekcje i wyróżnione kolorem zastępstw (do zmiany w Ustawieniach → Wygląd).
 Na pierwszym planie jest lekcja na zastępstwie, gdy szkoła ją podała, a pod nią nauczyciel zastępujący i sala.

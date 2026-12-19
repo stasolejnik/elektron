@@ -1,176 +1,146 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import pl.zse.bydgoszcz.elektron.domain.model.JointGroups
-import pl.zse.bydgoszcz.elektron.domain.model.Lesson
-import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
-import pl.zse.bydgoszcz.elektron.domain.model.LessonGroups
-import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
-import pl.zse.bydgoszcz.elektron.domain.model.SubjectStyles
-import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
-import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
+import pl.zse.bydgoszcz.elektron.domain.model.*
+import pl.zse.bydgoszcz.elektron.presentation.common.LessonField
+import pl.zse.bydgoszcz.elektron.presentation.common.LessonNotice
+import pl.zse.bydgoszcz.elektron.presentation.common.LessonPanel
+import pl.zse.bydgoszcz.elektron.presentation.common.LessonSheet
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
-import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
 import pl.zse.bydgoszcz.elektron.presentation.schoolplans.SchoolPlansViewModel
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Locale
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
 
-/**
- * Szczegóły lekcji po dotknięciu (widok tygodnia i dnia): tylko dane, które aplikacja ma ze
- * strony szkoły - dzień, godziny, przedmiot, grupa, sala, nauczyciel, zastępstwo.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Szczegóły z widoku dnia i tygodnia, również po otwarciu zastępstwa. */
 @Composable
 internal fun LessonDetailsSheet(
     lesson: Lesson, userNote: LessonNote? = null, onEditNote: (() -> Unit)? = null,
-    /** Plan sali / nauczyciela ze strony szkoły (id "s65", "n12"); null - pola bez linków. */
-    onOpenSchedule: ((String) -> Unit)? = null,
-    onDismiss: () -> Unit
+    onOpenSchedule: ((String) -> Unit)? = null, onDismiss: () -> Unit
 ) {
     val personal = LocalPersonalization.current
-    val pl = Locale.forLanguageTag("pl-PL")
     val sub = lesson.substitution
-    val title = lesson.groups.mapNotNull { personal.subjectName(it.subject) }.distinct().joinToString(" / ")
+    val originalTitle = lesson.groups.mapNotNull { personal.subjectName(it.subject) }.distinct().joinToString(" / ")
         .ifBlank { lesson.note ?: "Lekcja" }
-    val dayName = lesson.date.dayOfWeek.getDisplayName(TextStyle.FULL, pl)
 
-    // Od razu cała treść (bez stanu "do połowy"): przy zastępstwie okno jest dłuższe i dawniej
-    // trzeba było je ręcznie rozwijać. Gdy treść się nie mieści (mały ekran, duża czcionka,
-    // poziomo), okno sięga do góry ekranu, a treść przewija się w środku.
-    val sheetState = rememberExpandedSheetState()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp).navigationBarsPadding()
-        ) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-            Spacer(Modifier.height(16.dp))
-            Field("Dzień", "$dayName, ${lesson.date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}")
-            Field("Lekcja", "${lesson.number}. lekcja · ${lesson.timeFrom}–${lesson.timeTo}")
-            lesson.shortened?.let { s ->
-                Field("Zmiana w szkole", ShortenedLessons.label(s) +
-                    (if (s.timesChanged) ". Zwykle ${s.regularFrom}–${s.regularTo}." else ""), MaterialTheme.colorScheme.tertiary)
+    // Przy kilku grupach zmiana może dotyczyć tylko jednej z nich.
+    val replacement = sub?.takeIf { lesson.groups.size == 1 }?.let(SubstitutionDisplay::lesson)
+    val color = if (sub == null) personal.subjectColor(lesson.groups.firstOrNull()?.subject) else null
+    LessonSheet(replacement ?: originalTitle, lesson.date, lesson.number, lesson.timeFrom to lesson.timeTo,
+        onDismiss, subjectColor = color) {
+        // Najpierw aktualna sala i zastępca. Odnośniki do planów dotyczą pierwotnych zajęć.
+        if (sub != null) {
+            SubstitutionNoticeCard(sub, possible = false, subjectInHeader = replacement != null)
+        } else {
+            lesson.possibleSubstitutions.forEach { SubstitutionNoticeCard(it, possible = true) }
+        }
+        lesson.shortened?.let { change ->
+            LessonNotice(Icons.Outlined.Schedule, ShortenedLessons.label(change)) {
+                if (change.timesChanged) Text("Zwykle ${change.regularFrom} - ${change.regularTo}",
+                    style = MaterialTheme.typography.bodyMedium)
             }
+        }
+        lesson.note?.takeIf { sub == null && lesson.groups.isNotEmpty() }?.let {
+            LessonNotice(Icons.Outlined.Info, "Uwaga szkoły") { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        }
 
-            lesson.groups.forEachIndexed { i, g ->
-                if (lesson.groups.size > 1) {
-                    if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    Text(personal.subjectName(g.subject) ?: "Grupa ${i + 1}",
-                        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 8.dp))
+        lesson.groups.forEachIndexed { index, group ->
+            val teacher = group.teacherFullName ?: group.teacherCode
+            val groupLabel = lessonGroupField(
+                LessonGroups.parse(group.subject)?.label?.let(LessonGroups::displayLabel),
+                if (teacher == null) JointGroups.describe(group.classRef, lesson.className) else null
+            )
+            val schoolName = SubjectStyles.key(group.subject)?.takeIf { personal.subjectName(group.subject) != it }
+            val groupTitle = when {
+                lesson.groups.size > 1 -> personal.subjectName(group.subject) ?: "Grupa ${index + 1}"
+                replacement != null -> originalTitle
+                else -> null
+            }
+            if (group.room == null && teacher == null && groupLabel == null && schoolName == null && groupTitle == null)
+                return@forEachIndexed
+            val label = listOfNotNull("Pierwotny plan".takeIf { sub != null }, groupTitle).joinToString(" · ")
+            LessonPanel {
+                if (label.isNotBlank()) Text(label, style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).semantics { heading() })
+                group.room?.let {
+                    LessonField(Icons.Outlined.MeetingRoom, "Sala", it, "Pokaż plan sali",
+                        scheduleAction(group.roomUrl, onOpenSchedule))
                 }
-                val key = SubjectStyles.key(g.subject)
-                // Własna nazwa przedmiotu - pokazujemy też nazwę ze strony szkoły.
-                if (key != null && personal.subjectName(g.subject) != key) Field("Na stronie szkoły", key)
-                // Zajęcia łączone nie mają na stronie nauczyciela - opis ("łączona z 1H") idzie do grupy,
-                // nie pod etykietę "Nauczyciel".
-                val teacher = g.teacherFullName ?: g.teacherCode
-                lessonGroupField(LessonGroups.parse(g.subject)?.label?.let { LessonGroups.displayLabel(it) },
-                    if (teacher == null) JointGroups.describe(g.classRef, lesson.className) else null)
-                    ?.let { Field("Grupa", it) }
-                val roomId = SchoolPlansViewModel.idOf(g.roomUrl)
-                val teacherId = SchoolPlansViewModel.idOf(g.teacherUrl)
-                g.room?.let { Field("Sala", it, link = onOpenSchedule?.takeIf { roomId != null }?.let { open -> { open(roomId!!) } }, linkLabel = "Pokaż plan sali") }
-                teacher?.let { Field("Nauczyciel", it, link = onOpenSchedule?.takeIf { teacherId != null }?.let { open -> { open(teacherId!!) } }, linkLabel = "Pokaż plan nauczyciela") }
+                teacher?.let {
+                    LessonField(Icons.Outlined.Person, "Nauczyciel", it, "Pokaż plan nauczyciela",
+                        scheduleAction(group.teacherUrl, onOpenSchedule))
+                }
+                groupLabel?.let { LessonField(Icons.Outlined.Group, "Grupa", it.removePrefix("Grupa ")) }
+                schoolName?.let { LessonField(Icons.Outlined.School, "Na stronie szkoły", it) }
             }
+        }
 
-            if (sub != null) {
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text(
-                    if (SubstitutionDisplay.freesLesson(sub)) "Lekcja się nie odbywa" else "Zastępstwo",
-                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                Field("Zmiana", SubstitutionDisplay.headline(sub), MaterialTheme.colorScheme.tertiary)
-                // Lekcja z uwag w nagłówku ("edukacja zdrowotna") - zastępca i sala osobno, nie "D. Musierowicz · s. 111" jako "Gdzie".
-                if (SubstitutionDisplay.lesson(sub) != null) {
-                    sub.substituteTeacher?.trim()?.let { Field("Zastępca", it) }
-                    SubstitutionDisplay.where(sub)?.let { Field("Gdzie", it) }
-                } else SubstitutionDisplay.place(sub)?.let { Field("Gdzie", it) }
-                Field("Za nauczyciela", TeacherNames.display(sub.originalTeacher))
-                SubstitutionDisplay.notes(sub)?.let { Field("Uwagi", it) }
-                if (sub.fromNotes) Field("Klasa", SubstitutionDisplay.FROM_NOTES_LABEL)
+        if (userNote != null) {
+            LessonPanel {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).heightIn(min = 40.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.AutoMirrored.Outlined.StickyNote2, null, tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp))
+                    Text("Twoja notatka", style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f).padding(start = 12.dp))
+                    if (onEditNote != null) IconButton(onClick = onEditNote) {
+                        Icon(Icons.Outlined.Edit, "Edytuj notatkę", tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp))
+                    }
+                }
+                Text(userNote.text, style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                if (userNote.subject.isNotBlank() && (userNote.subject != LessonNote.subject(lesson) ||
+                        (replacement != null && replacement != originalTitle))) {
+                    LessonField(Icons.Outlined.Info, "Zapisana dla", LessonNote.subjectLabel(userNote.subject, personal.styles))
+                }
             }
-            if (sub == null) lesson.possibleSubstitutions.forEach { p ->
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("Możliwe zastępstwo", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(bottom = 4.dp))
-                Text("Szkoła nie podała klasy, ale numer lekcji i nauczyciel pasują do tej lekcji. Sprawdź w zakładce " +
-                    "Zastępstwa (część „Bez przypisanej klasy”) albo zapytaj w szkole.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp))
-                Field("Zmiana", SubstitutionDisplay.headline(p), MaterialTheme.colorScheme.tertiary)
-                SubstitutionDisplay.place(p)?.let { Field("Gdzie", it) }
-                Field("Za nauczyciela", TeacherNames.display(p.originalTeacher))
-                p.originalSubject?.let { Field("Przedmiot na stronie zastępstw", it) }
-                SubstitutionDisplay.notes(p)?.let { Field("Uwagi", it) }
+        } else if (onEditNote != null) {
+            Button(onClick = onEditNote, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                shape = MaterialTheme.shapes.medium) {
+                Icon(Icons.Outlined.Add, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Dodaj notatkę")
             }
-            userNote?.let {
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Field("Twoja notatka", it.text)
-                if (it.subject != LessonNote.subject(lesson))
-                    Field("Zapisana dla", LessonNote.subjectLabel(it.subject, personal.styles), MaterialTheme.colorScheme.tertiary)
-            }
-            onEditNote?.let { action ->
-                TextButton(onClick = action) { Text(if (userNote == null) "Dodaj notatkę" else "Edytuj notatkę") }
-            }
-            lesson.note?.takeIf { sub == null && lesson.groups.isNotEmpty() }?.let { Field("Uwaga", it) }
         }
     }
 }
 
+private fun scheduleAction(url: String?, open: ((String) -> Unit)?): (() -> Unit)? {
+    val id = SchoolPlansViewModel.idOf(url) ?: return null
+    if (open == null) return null
+    return { open(id) }
+}
+
 @Composable
-private fun Field(label: String, value: String, valueColor: Color = Color.Unspecified, link: (() -> Unit)? = null, linkLabel: String? = null) {
-    if (link == null) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-            Text(label.uppercase(), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.bodyLarge, color = valueColor)
-        }
-        return
+private fun SubstitutionNoticeCard(sub: Substitution, possible: Boolean, subjectInHeader: Boolean = false) {
+    val heading = when {
+        possible -> "Możliwe zastępstwo"
+        SubstitutionDisplay.freesLesson(sub) -> "Lekcja się nie odbywa"
+        else -> "Zastępstwo"
     }
-    // Pole z planem (sala, nauczyciel): cały wiersz klikalny, strzałka po prawej.
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(MaterialTheme.shapes.small)
-            .clickable(onClickLabel = linkLabel, onClick = link).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label.uppercase(), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+    LessonNotice(if (possible) Icons.AutoMirrored.Outlined.HelpOutline else Icons.Outlined.SwapHoriz, heading) {
+        val headline = SubstitutionDisplay.headline(sub, infoFirst = true)
+        if (!subjectInHeader && headline != heading) Text(headline, style = MaterialTheme.typography.titleLarge)
+        SubstitutionDisplay.place(sub, infoFirst = true)?.let {
+            Text(it, style = if (subjectInHeader) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge)
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Za ${TeacherNames.display(sub.originalTeacher)}", style = MaterialTheme.typography.bodyMedium)
+        SubstitutionDisplay.notes(sub)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        if (sub.fromNotes) Text(SubstitutionDisplay.FROM_NOTES_LABEL, style = MaterialTheme.typography.bodySmall)
+        if (possible) {
+            sub.originalSubject?.let { Text("Przedmiot na stronie zastępstw: $it", style = MaterialTheme.typography.bodyMedium) }
+            Text("Szkoła nie podała klasy. Pasują numer lekcji i nauczyciel. Sprawdź wpis w Zastępstwach " +
+                "w części „Bez przypisanej klasy” lub zapytaj w szkole.", style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
