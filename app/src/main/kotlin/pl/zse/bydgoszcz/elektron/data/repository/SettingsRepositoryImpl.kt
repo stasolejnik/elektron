@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import pl.zse.bydgoszcz.elektron.domain.model.TeacherAliases
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import java.time.LocalDate
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -103,6 +104,7 @@ class SettingsRepositoryImpl internal constructor(
         val WIDGET_OPACITY = intPreferencesKey("widget_opacity")
         val WIDGET_TEACHER = booleanPreferencesKey("widget_show_teacher")
         val WIDGET_ROOM = booleanPreferencesKey("widget_show_room")
+        val TEACHER_ALIASES = stringPreferencesKey("teacher_aliases")
         val SUBJECT_STYLES = stringPreferencesKey("subject_styles")
         val LOOK_WEEK = booleanPreferencesKey("timetable_week_view")
         val LOOK_ROOM = booleanPreferencesKey("timetable_show_room")
@@ -280,8 +282,22 @@ class SettingsRepositoryImpl internal constructor(
         }
     }
 
+    override val teacherAliases: Flow<TeacherAliases> =
+        prefs.map { it[Keys.TEACHER_ALIASES] }.distinctUntilChanged().map { TeacherAliases(decodePairs(it)) }
+
+    override suspend fun setTeacherAlias(teacher: String, name: String?) {
+        require(teacher.isNotBlank() && teacher.none { it in "\t\r\n" })
+        val cleaned = SubjectStyles.cleanName(name, teacher)
+        safeEdit { prefs ->
+            val current = decodePairs(prefs[Keys.TEACHER_ALIASES]).toMutableMap()
+            if (cleaned == null) current.remove(teacher) else current[teacher] = cleaned
+            if (current.isEmpty()) prefs.remove(Keys.TEACHER_ALIASES)
+            else prefs[Keys.TEACHER_ALIASES] = encodePairs(current)
+        }
+    }
+
     override val subjectStyles: Flow<Map<String, SubjectStyle>> =
-        prefs.map { SubjectStyles.decode(it[Keys.SUBJECT_STYLES]) }.distinctUntilChanged()
+        prefs.map { it[Keys.SUBJECT_STYLES] }.distinctUntilChanged().map(SubjectStyles::decode)
 
     override suspend fun setSubjectStyle(subject: String, style: SubjectStyle) {
         safeEdit {
@@ -359,17 +375,17 @@ class SettingsRepositoryImpl internal constructor(
 
     // Format: "przedmiot\twybór" w liniach — nazwy przedmiotów z Optivum nie zawierają
     // tabulatora ani nowej linii.
-    private fun decodeGroups(raw: String?): Map<String, String> =
+    private fun decodePairs(raw: String?): Map<String, String> =
         raw?.lineSequence()?.mapNotNull { line ->
             val i = line.indexOf('\t')
             if (i <= 0) null else line.substring(0, i) to line.substring(i + 1)
         }?.toMap() ?: emptyMap()
 
-    private fun encodeGroups(map: Map<String, String>): String =
+    private fun encodePairs(map: Map<String, String>): String =
         map.entries.joinToString("\n") { "${it.key}\t${it.value}" }
 
     override fun groupSelections(classId: String): Flow<Map<String, String>> =
-        prefs.map { decodeGroups(it[Keys.groups(classId)]) }.distinctUntilChanged()
+        prefs.map { it[Keys.groups(classId)] }.distinctUntilChanged().map(::decodePairs)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val activeGroupSelections: Flow<Map<String, String>> =
@@ -377,9 +393,9 @@ class SettingsRepositoryImpl internal constructor(
 
     override suspend fun setGroupSelection(classId: String, subject: String, choice: String?) {
         safeEdit {
-            val current = decodeGroups(it[Keys.groups(classId)]).toMutableMap()
+            val current = decodePairs(it[Keys.groups(classId)]).toMutableMap()
             if (choice == null) current.remove(subject) else current[subject] = choice
-            it[Keys.groups(classId)] = encodeGroups(current)
+            it[Keys.groups(classId)] = encodePairs(current)
         }
     }
 
@@ -389,9 +405,9 @@ class SettingsRepositoryImpl internal constructor(
     }
     override suspend fun saveGroupChoices(classId: String, changes: Map<String, String?>) {
         store.edit { prefs ->
-            val current = decodeGroups(prefs[Keys.groups(classId)]).toMutableMap()
+            val current = decodePairs(prefs[Keys.groups(classId)]).toMutableMap()
             changes.forEach { (subject, choice) -> if (choice == null) current.remove(subject) else current[subject] = choice }
-            prefs[Keys.groups(classId)] = encodeGroups(current)
+            prefs[Keys.groups(classId)] = encodePairs(current)
             prefs[Keys.GROUPS_CONFIGURED_FOR] = classId
         }
     }

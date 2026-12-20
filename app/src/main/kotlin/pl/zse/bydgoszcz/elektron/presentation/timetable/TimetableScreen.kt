@@ -48,7 +48,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextOverflow
-import pl.zse.bydgoszcz.elektron.presentation.common.currentDateFlow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -176,7 +175,7 @@ fun TimetableScreen(
     }
 
     // Zegar dla plakietek "Trwa teraz" / "Za X min" - aktualny od razu po powrocie do aplikacji.
-    val clock = rememberNow().value.toLocalTime()
+    val clock = rememberNow().value
 
     // Pager stron (dzień albo tydzień). Nowy stan pagera przy zmianie trybu — strona
     // startowa odpowiada bieżącej dacie, więc przełączenie Dzień/Tydzień nie gubi miejsca.
@@ -204,7 +203,7 @@ fun TimetableScreen(
         else TimetableViewModel.mondayForPage(base, shownPage)
     // Bieżąca data (zmienia się po północy). Aplikacja potrafi wisieć w pamięci całymi dniami,
     // a pager pamięta ostatnio oglądaną stronę — po zmianie daty wracamy do dziś.
-    val today by remember { currentDateFlow() }.collectAsStateWithLifecycle(initialValue = AppClock.today())
+    val today = clock.toLocalDate()
     val todayPage = when (mode) {
         TimetableViewModel.ViewMode.DAY -> TimetableViewModel.pageForDay(base, today)
         // Weekend: "dziś" w widoku tygodnia to nadchodzący tydzień (jak dzień startowy w widoku dnia).
@@ -440,7 +439,7 @@ fun TimetableScreen(
                             SideEffect { if (current) visiblePlan = VisiblePlan(page, true, monday, lessons) }
                             // Dzień do pokazania: startowy albo otwarty z lekcji (jump), nie anchorDate - ten po
                             // przewinięciu tygodnia wskazuje ten sam dzień tygodnia w nowym tygodniu.
-                            WeekPage(week, loading, pastWeek, pageModifier, noteIndex, editNote, jump?.day ?: today, jump?.id) { showDetails(it) }
+                            WeekPage(week, clock, loading, pastWeek, pageModifier, noteIndex, editNote, jump?.day ?: today, jump?.id) { showDetails(it) }
                         }
                     }
                 }

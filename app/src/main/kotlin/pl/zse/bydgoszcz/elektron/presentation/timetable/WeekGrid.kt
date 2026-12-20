@@ -57,6 +57,7 @@ import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlin.math.max
 import pl.zse.bydgoszcz.elektron.domain.model.LessonClock
@@ -89,10 +90,10 @@ internal fun WeekGrid(
     focusedDay: LocalDate? = null,
     openingId: Int? = null,
     /** false - siatka cudzego planu (nauczyciel, sala): bez notatek i bez celu przewodnika. */
-    ownPlan: Boolean = true
+    ownPlan: Boolean = true,
+    now: LocalDateTime = rememberNow().value
 ) {
     val days = remember(week) { week.filter { it.dayOfWeek in DAY_SHORT.keys }.sortedBy { it.date } }
-    val now = rememberNow().value
     val today = now.toLocalDate()
     val selectedDay = WeekOpening.selectedDay(days.map { it.date }, focusedDay, today)
     val all = remember(days) { days.flatMap { it.lessons } }
@@ -261,7 +262,7 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
     val fontScale = LocalDensity.current.fontScale   // większa czcionka systemowa = wyższe linie
     val lines = ((lengthMin * PER_MINUTE.value - 6f) / (14f * fontScale)).toInt().coerceAtLeast(1)
     val personal = LocalPersonalization.current
-    val sub = lesson.substitution
+    val sub = lesson.substitution?.let(personal.teachers::substitution)
     val names = lesson.groups.mapNotNull { personal.subjectName(it.subject) }.distinct()
     val name = names.firstOrNull() ?: lesson.note ?: "Lekcja"
     val more = (names.size - 1).takeIf { it > 0 }

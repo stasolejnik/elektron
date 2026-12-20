@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.transit
 
+import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import pl.zse.bydgoszcz.elektron.data.repository.TransitJourneyRepository
 import kotlinx.coroutines.flow.filterNotNull
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
@@ -128,7 +129,7 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
     }
     val (result, live, nowMs, loading, moreLoading, error) = rememberJourneyList(viewModel, listState, tick)
     val matching = result?.takeIf { viewModel.matchesCurrent(it) }
-    val journeys = remember(matching, nowMs, originKey, state.preferences.allowTransfers, live) {
+    val journeys = remember(matching, nowMs, state.preferences.strictOrigin, state.preferences.allowTransfers, live, toSchool) {
         TransitJourneys.upcoming(matching?.journeys.orEmpty(), nowMs, if (toSchool) null else state.preferences.strictOrigin,
             state.preferences.allowTransfers, live)
             .let { if (state.preferences.strictOrigin == null) TransitJourneys.walkable(it, nowMs, live) else it }
@@ -142,9 +143,11 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
     // Do szkoły: domyślnie od najbliższego kursu; z ustawieniem "Kursy na czas przed lekcją" od kursu, który jest
     // na miejscu najbliżej tylu minut przed lekcją (wcześniejsze po "Pokaż wcześniejsze").
     val margin = state.preferences.arrivalMarginMinutes
-    val anchor = remember(journeys, targetMs, live, margin) { if (toSchool) TransitJourneys.anchorToSchool(journeys, targetMs, live, margin) else 0 }
+    val anchor = remember(journeys, targetMs, live, margin, toSchool) { if (toSchool) TransitJourneys.anchorToSchool(journeys, targetMs, live, margin) else 0 }
     val firstShown = (anchor - earlierCount).coerceAtLeast(0)
-    val shown = journeys.subList(firstShown, minOf(journeys.size, anchor + visibleCount).coerceAtLeast(firstShown))
+    val shown = remember(journeys, firstShown, anchor, visibleCount) {
+        journeys.subList(firstShown, minOf(journeys.size, anchor + visibleCount).coerceAtLeast(firstShown))
+    }
     // Dociąganie kolejnego okna planera (z limitem, żeby nie pytać w kółko): po odrzuceniu kursów, na które
     // nie da się dojść, lista bywa krótsza niż żądana, a do szkoły - musi sięgać do godziny lekcji.
     val coversLesson = !toSchool || targetMs == null || journeys.any { (it.schoolArrivalMs ?: it.arrivalMs) > targetMs }
@@ -199,7 +202,7 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
         LaunchedEffect(bounce) { if (bounce) { delay(350); bounce = false } }
         PullToRefreshBox(
             isRefreshing = (pulled && loading) || bounce,
-            onRefresh = { if (canRefresh) { pulled = true; visibleCount = 3; viewModel.loadJourneys(force = true, minimumCount = 3) } else bounce = true },
+            onRefresh = { if (canRefresh) { pulled = true; visibleCount = 3; earlierCount = 0; viewModel.loadJourneys(force = true, minimumCount = 3) } else bounce = true },
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
         LazyColumn(Modifier.fillMaxSize().pullUpAtEnd(listState, pullThreshold) { pullAction?.invoke() },
@@ -258,23 +261,14 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
             }
             // Stałe klucze utrzymują widoczny kurs także po dołożeniu wcześniejszych odjazdów.
             if (canShowEarlier) item(key = "earlier") {
-                TextButton(onClick = showEarlier, modifier = Modifier.fillMaxWidth()) {
-                    Text("Pokaż wcześniejsze", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                PagingButton("Pokaż wcześniejsze", earlier = true, onClick = showEarlier)
             }
             items(shown, key = { it.key }, contentType = { "journey" }) { trip ->
                 JourneyCard(trip, nowMs, onClick = { viewModel.openVehicle(trip) }, live = live[trip.key], lessonStartMs = targetMs,
                     onClickLabel = "Pokaż, gdzie jest pojazd", showDeparture = !toSchool && state.preferences.strictOrigin == null)
             }
-            // Jak w Ogłoszeniach: wypełniony przycisk na środku, w trakcie wczytywania kółko z opisem.
             if (canShowMore || moreLoading) item(key = "more") {
-                Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (moreLoading) {
-                        CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
-                        Text("Wczytuję kolejne kursy…", Modifier.padding(top = 6.dp),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else FilledTonalButton(onClick = showMore, enabled = !loading) { Text("Pokaż więcej") }
-                }
+                PagingButton("Pokaż więcej", loading = moreLoading, enabled = !loading, onClick = showMore)
             }
             // Stopka przewija się z listą. Przezroczysta nakładka przechwytywała dotyk nad kursami.
             if (state.preferences.destination != null) item(key = "credits") { TransitCredits() }

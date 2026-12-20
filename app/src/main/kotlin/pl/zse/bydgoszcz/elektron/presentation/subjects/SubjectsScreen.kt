@@ -1,5 +1,13 @@
 package pl.zse.bydgoszcz.elektron.presentation.subjects
 
+import pl.zse.bydgoszcz.elektron.presentation.common.SearchField
+import pl.zse.bydgoszcz.elektron.presentation.common.PlanTabs
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
@@ -27,10 +35,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -46,16 +52,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.zse.bydgoszcz.elektron.domain.model.SubjectStyles
-import pl.zse.bydgoszcz.elektron.presentation.common.GroupedSection
 import pl.zse.bydgoszcz.elektron.presentation.common.pressable
 import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
 
@@ -66,14 +71,15 @@ fun SubjectsScreen(onClose: () -> Unit, viewModel: SubjectsViewModel = hiltViewM
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val saveError by viewModel.saveError.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
-    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var teachers by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable(state.classId, teachers) { mutableStateOf<String?>(null) }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             LargeTitleBar(
-                title = "Przedmioty",
+                title = "Nazwy i kolory",
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onClose) {
@@ -83,60 +89,88 @@ fun SubjectsScreen(onClose: () -> Unit, viewModel: SubjectsViewModel = hiltViewM
             )
         }
     ) { padding ->
-        when {
-            state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                DelayedLoading { CircularProgressIndicator() }
-            }
-            state.items.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("Brak przedmiotów - plan lekcji jeszcze się nie pobrał.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            else -> LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp)
-            ) {
-                item {
-                    GroupedSection(
-                        "Nazwy i kolory",
-                        footer = "Zmiany widać w planie, na stronie głównej i w widżetach. " +
-                            "Dotyczą wszystkich grup danego przedmiotu."
-                    ) {
-                        state.items.forEachIndexed { i, item ->
-                            if (i > 0) HorizontalDivider(Modifier.padding(start = 52.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            SubjectRow(item) { editing = item.key }
-                        }
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            PlanTabs(listOf("Przedmioty", "Nauczyciele"), if (teachers) 1 else 0,
+                { teachers = it == 1 }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+            if (state.loading) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    DelayedLoading { CircularProgressIndicator() }
+                }
+            } else key(teachers, state.classId) {
+                val focus = LocalFocusManager.current
+                val query by viewModel.teacherQuery.collectAsStateWithLifecycle()
+                if (teachers) {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        SearchField(query, "Szukaj w całej szkole") { viewModel.teacherQuery.value = it }
+                    }
+                }
+                val items = remember(state, query) {
+                    if (teachers) state.teachers.matching(query) else state.items
+                }
+                key(query) {
+                    NameList(items, teachers, searching = teachers && query.isNotBlank()) {
+                        focus.clearFocus()
+                        viewModel.saveError.value = null
+                        editing = it
                     }
                 }
             }
         }
     }
 
-    val current = state.items.firstOrNull { it.key == editing }
+    val current = (if (teachers) state.teachers.all else state.items).firstOrNull { it.key == editing }
     if (current != null) {
         EditSubjectDialog(
-            item = current,
+            item = current, teacher = teachers,
             error = saveError, saving = saving,
-            onSave = { name, color -> viewModel.save(current.key, name, color) { editing = null } },
-            onReset = { viewModel.reset(current.key) { editing = null } },
+            onSave = { name, color -> viewModel.save(current.key, name, color, teachers) { editing = null } },
+            onReset = { viewModel.save(current.key, null, null, teachers) { editing = null } },
             onDismiss = { if (!saving) { editing = null; viewModel.saveError.value = null } }
         )
     }
 }
 
 @Composable
-private fun SubjectRow(item: SubjectsViewModel.Item, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().pressable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun NameList(items: List<SubjectsViewModel.Item>, teachers: Boolean, searching: Boolean, onEdit: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        ColorDot(item.style.color?.let { Color(it) }, size = 22)
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(item.style.name ?: item.key, style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (item.style.name != null) {
-                Text("Na stronie szkoły: ${item.key}", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item {
+            val text = when {
+                searching && items.isEmpty() -> "Nie znaleziono nauczyciela."
+                searching -> "Cała szkoła"
+                items.isEmpty() && teachers -> "Brak nauczycieli w planie Twoich grup."
+                items.isEmpty() -> "Brak przedmiotów w planie klasy."
+                teachers -> "Z Twoich lekcji"
+                else -> "Zmiany dotyczą wszystkich grup przedmiotu."
+            }
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp))
+        }
+        items(items, key = { it.key }) { item ->
+            val top = if (item == items.first()) 18.dp else 5.dp
+            val bottom = if (item == items.last()) 18.dp else 5.dp
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, bottom, bottom))
+                    .background(colors.surfaceContainerHighest)
+                    .pressable(onClickLabel = "Edytuj nazwę") { onEdit(item.key) }
+                    .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (!teachers) ColorDot(item.style.color?.let { Color(it) }, size = 22)
+                Column(Modifier.weight(1f)) {
+                    Text(item.style.name ?: item.key, style = MaterialTheme.typography.bodyLarge)
+                    val details = listOfNotNull(item.key.takeIf { item.style.name != null },
+                        item.code?.takeIf { searching && it.isNotBlank() }).joinToString(" · ")
+                    if (details.isNotEmpty()) {
+                        Text(details, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                }
+                Icon(Icons.Outlined.Edit, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -154,7 +188,7 @@ private fun ColorDot(color: Color?, size: Int) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditSubjectDialog(
-    item: SubjectsViewModel.Item,
+    item: SubjectsViewModel.Item, teacher: Boolean,
     error: String?, saving: Boolean,
     onSave: (String?, Long?) -> Unit,
     onReset: () -> Unit,
@@ -177,21 +211,23 @@ private fun EditSubjectDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(16.dp))
-                Text("Kolor", style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.height(8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ColorChoice(null, selected = color == null, label = "Bez koloru") { color = null }
-                    SubjectStyles.PALETTE.forEachIndexed { i, c ->
-                        val label = "Kolor " + (SubjectStyles.COLOR_NAMES.getOrNull(i) ?: "${i + 1}")
-                        ColorChoice(c, selected = color == c, label = label) { color = c }
+                if (!teacher) {
+                    Spacer(Modifier.height(16.dp))
+                    Text("Kolor", style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ColorChoice(null, selected = color == null, label = "Bez koloru") { color = null }
+                        SubjectStyles.PALETTE.forEachIndexed { i, c ->
+                            val label = "Kolor " + (SubjectStyles.COLOR_NAMES.getOrNull(i) ?: "${i + 1}")
+                            ColorChoice(c, selected = color == c, label = label) { color = c }
+                        }
                     }
                 }
             }
         },
         confirmButton = { TextButton(enabled = !saving, onClick = { onSave(name, color) }) { Text("Zapisz") } },
         dismissButton = {
-            Row {
+            FlowRow {
                 if (!item.style.isDefault) TextButton(enabled = !saving, onClick = onReset) { Text("Przywróć") }
                 TextButton(onClick = onDismiss) { Text("Anuluj") }
             }
@@ -202,14 +238,18 @@ private fun EditSubjectDialog(
 @Composable
 private fun ColorChoice(color: Long?, selected: Boolean, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(36.dp).clip(CircleShape).pressable(onClick = onClick)
+        Modifier.size(48.dp).clip(CircleShape).pressable(onClick = onClick)
             .semantics { contentDescription = label; this.selected = selected },
         contentAlignment = Alignment.Center
     ) {
         ColorDot(color?.let { Color(it) }, size = 36)
         if (selected) {
             Icon(Icons.Filled.Check, contentDescription = null,
-                tint = if (color != null) Color.White else MaterialTheme.colorScheme.onSurface,
+                tint = when {
+                    color == null -> MaterialTheme.colorScheme.onSurface
+                    Color(color).luminance() > 0.18f -> Color.Black
+                    else -> Color.White
+                },
                 modifier = Modifier.size(20.dp))
         }
     }

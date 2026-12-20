@@ -1,7 +1,8 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.presentation.common.SubstitutionNote
 import pl.zse.bydgoszcz.elektron.domain.model.Rooms
-import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import java.time.LocalTime
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
@@ -9,7 +10,6 @@ import androidx.compose.material3.Icon
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonNumber
 import androidx.compose.foundation.combinedClickable
 import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
-import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
 import pl.zse.bydgoszcz.elektron.domain.model.LessonClock
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.BorderStroke
@@ -63,21 +63,19 @@ private val INITIAL_SPACE = Regex("^(\\p{Lu}\\.) ")
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modifier, userNote: LessonNote? = null, onLongClick: (() -> Unit)? = null, onClick: (() -> Unit)? = null) {
-    val sub = lesson.substitution
+internal fun LessonRow(lesson: Lesson, badge: String?, now: LocalTime?, modifier: Modifier = Modifier, userNote: LessonNote? = null, onLongClick: (() -> Unit)? = null, onClick: (() -> Unit)? = null) {
+    val personal = LocalPersonalization.current
+    val sub = lesson.substitution?.let(personal.teachers::substitution)
     val bg = if (sub != null) MaterialTheme.colorScheme.tertiaryContainer
         else MaterialTheme.colorScheme.surfaceContainerHighest
     val fg = if (sub != null) MaterialTheme.colorScheme.onTertiaryContainer
         else MaterialTheme.colorScheme.onSurface
     val originalSubject = lesson.groups.firstOrNull()?.subject
-    val personal = LocalPersonalization.current
     val look = personal.look
     // Własny kolor przedmiotu wyróżnia numer w planie i szczegółach.
     val subjectColor = if (sub == null) personal.subjectColor(originalSubject) else null
 
-    // Trwająca lekcja (tylko dzisiejsze karty mają zegar): obramowanie, "zostało X min"
-    // i pasek postępu - jak na stronie głównej i w widżecie.
-    val now = if (lesson.date == AppClock.today()) rememberNow().value.toLocalTime() else null
+    // Jeden zegar na ekran. Przy podglądzie dnia wolnego nie pokazujemy postępu.
     val ongoing = now != null && LessonClock.isOngoing(lesson, now)
     val accent = MaterialTheme.colorScheme.primary
     // Wyróżnienia (obramowanie, pasek postępu, "zostało", plakietki, notatka) w kolorze karty:
@@ -138,11 +136,6 @@ internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modi
                         append(TeacherNames.display(sub.originalTeacher))
                     }
                     Text(forLine, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.8f))
-                    // Uwagi ze strony zastępstw ("za ostatnią lekcję", "historia").
-                    SubstitutionDisplay.notes(sub)?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = fg,
-                            fontWeight = FontWeight.Medium)
-                    }
                     if (sub.fromNotes) Text(SubstitutionDisplay.FROM_NOTES_LABEL, style = MaterialTheme.typography.bodySmall,
                         color = fg.copy(alpha = 0.8f))
                 } else {
@@ -160,7 +153,7 @@ internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modi
                         }
                         // Zajęcia łączone ("wf-j2 #1AF") nie mają na stronie nauczyciela -
                         // zamiast niego "łączona z 1A".
-                        val teacherOrJoint = (g.teacherFullName ?: g.teacherCode)
+                        val teacherOrJoint = personal.teachers.teacher(g)
                             ?: JointGroups.describe(g.classRef, lesson.className)
                         val meta = listOfNotNull(
                             g.room?.takeIf { look.showRoom }?.let { Rooms.label(it) },
@@ -181,7 +174,7 @@ internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modi
                     // Wpis bez klasy pasujący nauczycielem i numerem lekcji: wskazówka, nie pewne zastępstwo -
                     // karta zostaje zwykła, tylko z obramowaniem i dopiskiem w kolorze zastępstw.
                     lesson.possibleSubstitutions.firstOrNull()?.let { p ->
-                        Text("Możliwe zastępstwo: ${SubstitutionDisplay.headline(p, infoFirst = true)}",
+                        Text("Możliwe zastępstwo: ${SubstitutionDisplay.headline(personal.teachers.substitution(p), infoFirst = true)}",
                             style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.tertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
@@ -212,6 +205,7 @@ internal fun LessonRow(lesson: Lesson, badge: String?, modifier: Modifier = Modi
             // systemowej godziny były ucinane ("09:5…").
             if (!large) Times(Alignment.End, Modifier.align(Alignment.Top).widthIn(min = 52.dp).padding(start = 8.dp, top = 2.dp))
         }
+        if (sub != null) SubstitutionNote(sub, fg, fg)
         if (ongoing) {
             LinearProgressIndicator(
                 progress = { LessonClock.progress(lesson.timeFrom, lesson.timeTo, now) },

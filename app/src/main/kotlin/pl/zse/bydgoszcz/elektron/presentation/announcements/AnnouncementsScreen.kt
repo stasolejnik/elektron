@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.announcements
 
+import pl.zse.bydgoszcz.elektron.presentation.common.SearchField
+import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
 import pl.zse.bydgoszcz.elektron.presentation.common.revealWhen
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -37,17 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TextField
 import androidx.compose.material3.IconButton
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -110,7 +102,7 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
     val snackbar = remember { SnackbarHostState() }
     val message by viewModel.message.collectAsStateWithLifecycle()
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); viewModel.consumeMessage(it) } }
-    val fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
+    val fmt = remember { DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm") }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -137,7 +129,7 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
             ) {
                 item(key = "search") {
                     Column {
-                        SearchField(searchText) { searchText = it; viewModel.setQuery(it) }
+                        SearchField(searchText, "Szukaj w ogłoszeniach") { searchText = it; viewModel.setQuery(it) }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = !state.favoritesOnly, onClick = { viewModel.setFavoritesOnly(false) }, label = { Text("Wszystkie") })
                             FilterChip(selected = state.favoritesOnly, onClick = { viewModel.setFavoritesOnly(true) }, label = { Text("Ulubione (${state.favoriteCount})") })
@@ -196,8 +188,8 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
                         }
                     }
                 }
-                items(state.items, key = { it.id }) { a ->
-                    AnnouncementCard(a, fmt, Modifier.animateItem(), offline = state.offline,
+                items(state.items, key = { it.id }, contentType = { "article" }) { a ->
+                    AnnouncementCard(a, fmt, Modifier, offline = state.offline,
                         onFavorite = { viewModel.toggleFavorite(a.id) }) { viewModel.openArticle(a.id) }
                 }
                 if (state.hasMore && (state.items.isNotEmpty() || state.isSearching)) {
@@ -206,27 +198,15 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
                             Modifier.fillMaxWidth().padding(top = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            if (state.isLoadingMore) {
-                                CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
-                                Text("Pobieram starsze ogłoszenia…",
-                                    Modifier.padding(top = 6.dp),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            } else {
-                                if (state.loadMoreError) {
-                                    Text("Nie udało się pobrać starszych ogłoszeń.",
-                                        Modifier.padding(bottom = 6.dp),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error)
-                                }
-                                FilledTonalButton(onClick = viewModel::loadMore) {
-                                    Text(when {
-                                        state.loadMoreError -> "Spróbuj ponownie"
-                                        state.isSearching -> "Szukaj w starszych ogłoszeniach"
-                                        else -> "Pokaż więcej"
-                                    })
-                                }
+                            if (state.loadMoreError && !state.isLoadingMore) {
+                                Text("Nie udało się pobrać starszych ogłoszeń.", Modifier.padding(bottom = 6.dp),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }
+                            PagingButton(when {
+                                state.loadMoreError -> "Spróbuj ponownie"
+                                state.isSearching -> "Szukaj w starszych ogłoszeniach"
+                                else -> "Pokaż więcej"
+                            }, loading = state.isLoadingMore, retry = state.loadMoreError, onClick = viewModel::loadMore)
                         }
                     }
                 }
@@ -246,10 +226,11 @@ private fun AnnouncementCard(
     onClick: () -> Unit
 ) {
     ElektronCard(modifier = modifier, onClick = onClick) {
-        SafeUrls.schoolImage(a.coverImageUrl)?.let { url ->
+        remember(a.coverImageUrl) { SafeUrls.schoolImage(a.coverImageUrl) }?.let { url ->
+            val context = LocalContext.current
             // Łagodne pojawienie się obrazka + tło zamiast pustego miejsca podczas wczytywania.
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(url).crossfade(250).build(),
+                model = remember(context, url) { ImageRequest.Builder(context).data(url).crossfade(250).build() },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
@@ -279,34 +260,4 @@ private fun AnnouncementCard(
             }
         }
     }
-}
-
-/** Pole wyszukiwania w stylu iOS: zaokrąglone, szare tło, lupa i przycisk czyszczenia. */
-@Composable
-private fun SearchField(query: String, onQuery: (String) -> Unit) {
-    val focus = LocalFocusManager.current
-    TextField(
-        value = query,
-        onValueChange = onQuery,
-        placeholder = { Text("Szukaj w ogłoszeniach") },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQuery(""); focus.clearFocus() }) {
-                    Icon(Icons.Filled.Close, contentDescription = "Wyczyść wyszukiwanie")
-                }
-            }
-        },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent
-        ),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
-    )
 }

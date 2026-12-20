@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.dashboard
 
+import androidx.compose.runtime.getValue
+import pl.zse.bydgoszcz.elektron.presentation.common.SubstitutionContent
 import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
 import pl.zse.bydgoszcz.elektron.presentation.common.revealWhen
 import pl.zse.bydgoszcz.elektron.presentation.common.UpdateActions
@@ -33,7 +35,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
 import pl.zse.bydgoszcz.elektron.domain.repository.AppUpdate
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
@@ -44,7 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -221,7 +221,7 @@ fun DashboardScreen(
                             state.loadingSubs -> item(key = "subs_loading") { DelayedLoading { LoadingCard("Ładowanie zastępstw…") } }
                             state.upcomingSubstitutions.isEmpty() -> item(key = "subs_empty") { EmptyCard("Brak zastępstw") }
                             else -> items(state.upcomingSubstitutions, key = { "sub_${it.id}" }) {
-                                SubstitutionRow(it, Modifier.animateItem(placementSpec = null).semantics(mergeDescendants = true) {}, onOpenSubstitutions)
+                                SubstitutionRow(it, onClick = onOpenSubstitutions)
                             }
                         }
                     }
@@ -362,7 +362,7 @@ private fun WarningNote(text: String) {
 @Composable
 private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit) {
     val lesson = state.nextLesson
-    val sub = lesson?.substitution
+    val sub = lesson?.substitution?.let(LocalPersonalization.current.teachers::substitution)
     val container = if (sub != null) MaterialTheme.colorScheme.tertiaryContainer
         else MaterialTheme.colorScheme.primaryContainer
     val onContainer = if (sub != null) MaterialTheme.colorScheme.onTertiaryContainer
@@ -387,8 +387,8 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
                                 style = MaterialTheme.typography.bodyLarge, color = onContainer)
                             Text("Za: " + listOfNotNull(subjectName, TeacherNames.display(sub.originalTeacher)).joinToString(" · "),
                                 style = MaterialTheme.typography.bodyMedium, color = onContainer.copy(alpha = 0.8f))
-                            SubstitutionDisplay.notes(sub)?.let {
-                                Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+                            SubstitutionDisplay.noteForScreen(sub)?.let {
+                                Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
                                     color = onContainer)
                             }
                         } else {
@@ -399,8 +399,7 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
                             val room = lesson.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }
                             Text(listOfNotNull("${lesson.timeFrom}–${lesson.timeTo}", room?.let(Rooms::label)).joinToString(" · "),
                                 style = MaterialTheme.typography.bodyLarge, color = onContainer)
-                            val teacher = lesson.groups.firstOrNull()?.teacherFullName
-                                ?: lesson.groups.firstOrNull()?.teacherCode
+                            val teacher = lesson.groups.firstOrNull()?.let(personal.teachers::teacher)
                             teacher?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium,
                                     color = onContainer.copy(alpha = 0.8f))
@@ -483,8 +482,8 @@ private fun DayEndCard(info: SchoolDayEnd.Info) {
 @Composable
 private fun FollowingLessonCard(lesson: Lesson, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val sub = lesson.substitution
     val personal = LocalPersonalization.current
+    val sub = lesson.substitution?.let(personal.teachers::substitution)
     val subject = lesson.groups.mapNotNull { g -> personal.subjectName(g.subject) }.distinct().joinToString(" / ").ifBlank { null }
     val title = if (sub != null) SubstitutionDisplay.headline(sub) else subject ?: "Lekcja"
     val place = if (sub != null) SubstitutionDisplay.place(sub)
@@ -519,39 +518,8 @@ private fun SubstitutionRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-    val fmt = DateTimeFormatter.ofPattern("dd.MM")
-    // Cały wiersz jako jeden element dla TalkBack (także gdy wołający podał własny modyfikator).
     ElektronCard(modifier = Modifier.semantics(mergeDescendants = true) {}.then(modifier), onClick = onClick) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
-                Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${s.lessonNumber}", style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                    Text(s.date.format(fmt), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer)
-                }
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                // Nagłówek: nauczyciel zastępujący (bez zastępcy - informacja), pod nim sala.
-                Text(SubstitutionDisplay.headline(s), style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                SubstitutionDisplay.place(s)?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                val subject = LocalPersonalization.current.subjectName(s.originalSubject)
-                Text("Za: " + listOfNotNull(subject, TeacherNames.display(s.originalTeacher)).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SubstitutionDisplay.notes(s)?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.tertiary)
-                }
-                if (s.fromNotes) Text(SubstitutionDisplay.FROM_NOTES_LABEL, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        SubstitutionContent(s, showDate = true)
     }
 }
 
@@ -569,15 +537,16 @@ private fun InfoCard(title: String, body: String) {
 
 @Composable
 private fun AnnouncementRow(a: Announcement, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+    val fmt = remember { DateTimeFormatter.ofPattern("dd.MM.yyyy") }
     val date = a.publishedAt.atZone(ZoneId.systemDefault()).toLocalDate().format(fmt)
     ElektronCard(modifier = modifier, onClick = onClick) {
-        SafeUrls.schoolImage(a.coverImageUrl)?.let { url ->
+        remember(a.coverImageUrl) { SafeUrls.schoolImage(a.coverImageUrl) }?.let { url ->
+            val context = LocalContext.current
             // Pełna szerokość, proporcje 16:9, przycięcie — dawniej ContentScale.Fit
             // zostawiał puste pasy po bokach obrazka.
             // Łagodne pojawienie się obrazka + tło zamiast pustego miejsca podczas wczytywania.
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(url).crossfade(250).build(),
+                model = remember(context, url) { ImageRequest.Builder(context).data(url).crossfade(250).build() },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)

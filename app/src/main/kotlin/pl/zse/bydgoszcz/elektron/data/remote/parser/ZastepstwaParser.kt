@@ -74,8 +74,8 @@ object ZastepstwaParser {
             val lines = cellLines(cells[0])
             val header = lines.indexOfFirst { DATE_RE.containsMatchIn(it) }
             val after = lines.drop(header + 1)
-            val meta = after.filter(::isPublicationLine)
-            val body = after.filterNot(::isPublicationLine)
+            val (meta, content) = after.partition(::isPublicationLine)
+            val body = content
                 .fold(mutableListOf<String>()) { acc, line -> if (!(line.isEmpty() && acc.lastOrNull()?.isEmpty() != false)) acc += line; acc }
                 .dropLastWhile { it.isEmpty() }
             val images = cells[0].select("img[src]").mapNotNull { schoolImage(it.absUrl("src").ifBlank { it.attr("src") }) }.distinct()
@@ -103,7 +103,7 @@ object ZastepstwaParser {
             val fixed = PUBLICATION_KEYWORDS.firstOrNull { editDistance(first.lowercase(), it) in 1..2 } ?: return false
             publicationRest(fixed + trimmed.substring(first.length))
         } ?: return false
-        return META_TOKEN.findAll(rest).all { it.value.isBlank() || ALLOWED_META.matches(it.value) }
+        return META_TOKEN.findAll(rest.replace(STAFF_SIGNATURE, "$1")).all { it.value.isBlank() || ALLOWED_META.matches(it.value) }
     }
 
     /** Reszta linii po słowie kluczowym publikacji; null - linia nie zaczyna się od niego. */
@@ -119,6 +119,8 @@ object ZastepstwaParser {
         return fixed.replaceFirstChar { if (first.first().isUpperCase()) it.titlecase() else it.toString() } + trimmed.substring(first.length)
     }
 
+    // Tylko krótki podpis po godzinie na końcu wiersza, jak w watcherze.
+    private val STAFF_SIGNATURE = Regex("""(\d{1,2}[:.]\d{2})\s*\(\p{Lu}\p{L}{1,2}\)[.,;]?$""")
     private val PUBLICATION_START = Regex("^(publikacja|opublikowan[oy]|aktualizacja|zaktualizowan[oy])(?!\\p{L})", RegexOption.IGNORE_CASE)
     /** Kawałki reszty linii: data, godzina, słowo, liczba, pojedynczy znak. */
     private val META_TOKEN = Regex("\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}|\\d{1,2}[:.]\\d{2}|\\p{L}+|\\d+|\\S")
@@ -133,6 +135,7 @@ object ZastepstwaParser {
 
     /** Odległość Damerau-Levenshteina (zamiana sąsiednich liter to jedna zmiana). */
     private fun editDistance(a: String, b: String): Int {
+        if (kotlin.math.abs(a.length - b.length) > 2) return 3
         val d = Array(a.length + 1) { i -> IntArray(b.length + 1) { j -> if (i == 0) j else if (j == 0) i else 0 } }
         for (i in 1..a.length) for (j in 1..b.length) {
             val cost = if (a[i - 1] == b[j - 1]) 0 else 1

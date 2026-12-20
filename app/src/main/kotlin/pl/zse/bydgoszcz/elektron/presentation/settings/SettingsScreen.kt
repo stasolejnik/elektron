@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -159,27 +160,27 @@ fun SettingsScreen(
                         SwitchRow("Następna lekcja", state.showNextLesson) { viewModel.setShowNextLesson(it) }
                         RowDivider()
                         SwitchRow("Kolejna lekcja", state.showFollowingLesson, enabled = state.showNextLesson,
-                            supporting = "Pod najbliższą lekcją - co masz po niej tego dnia") { viewModel.setShowFollowingLesson(it) }
+                            supporting = "Druga z najbliższych lekcji") { viewModel.setShowFollowingLesson(it) }
                         RowDivider()
                         SwitchRow("Czas do końca lekcji", state.showDayEnd,
-                            supporting = "Ile godzin i minut zostało do końca lekcji dzisiaj - na stronie głównej i w widżecie Plan dnia") { viewModel.setShowDayEnd(it) }
+                            supporting = "Do końca dnia w szkole, także w widżecie") { viewModel.setShowDayEnd(it) }
                         RowDivider()
                         SwitchRow("Zastępstwa", state.showSubstitutions) { viewModel.setShowSubstitutions(it) }
                         RowDivider()
                         SwitchRow("Najnowsze ogłoszenia", state.showAnnouncements) { viewModel.setShowAnnouncements(it) }
                         RowDivider()
                         SwitchRow("Informacje szkoły w ogłoszeniach", state.showNotices,
-                            supporting = "Np. zamiana sal albo skrócone lekcje - na stronie głównej i w zakładce Ogłoszenia") { viewModel.setShowNotices(it) }
+                            supporting = "Także w zakładce Ogłoszenia") { viewModel.setShowNotices(it) }
                         RowDivider()
                         SwitchRow("Przejazdy", transitSettings.preferences.showOnDashboard,
                             enabled = transitSettings.ready && !transitSettings.failed,
-                            supporting = "Dojazd rano i powrót po lekcjach (Ustawienia → Przejazdy)") { transitViewModel.setShowOnDashboard(it) }
+                            supporting = "Dojazd i powrót ze szkoły") { transitViewModel.setShowOnDashboard(it) }
                     }
                 }
                 SettingsPage.LOOK -> {
                     item(key = "look") {
                         GroupedSection("Wygląd", icon = Icons.Outlined.Palette,
-                            footer = "Kolor akcentu i kolor tła dotyczą też widżetów. Kolor tła zmienia tło i karty aplikacji.") {
+                            footer = "Kolory dotyczą też widżetów.") {
                             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                                 val options = listOf(ThemeMode.SYSTEM to "Auto", ThemeMode.LIGHT to "Jasny", ThemeMode.DARK to "Ciemny")
                                 options.forEachIndexed { i, (mode, label) ->
@@ -206,13 +207,12 @@ fun SettingsScreen(
                             }
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                                 RowDivider()
-                                SwitchRow("Kolory z tapety", state.dynamicColor, supporting = "Barwy dopasowane do tapety telefonu zamiast koloru akcentu i koloru tła") { viewModel.setDynamicColor(it) }
+                                SwitchRow("Kolory z tapety", state.dynamicColor, supporting = "Zastępują wybrane tło i akcent") { viewModel.setDynamicColor(it) }
                             }
                         }
                     }
                     item(key = "substitution_color") {
-                        GroupedSection("Zastępstwa", footer = "Numer lekcji, uwagi i wyróżnienia zastępstw w planie, na stronie głównej, " +
-                            "w zakładce Zastępstwa i w widżetach. Wybrany kolor działa także przy kolorach z tapety.") {
+                        GroupedSection("Zastępstwa", footer = "Kolor zastępstw działa też przy kolorach z tapety.") {
                             SubstitutionColorPicker(state.accent,
                                 wallpaperActive = state.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { viewModel.setAccent(it) }
                         }
@@ -222,7 +222,8 @@ fun SettingsScreen(
                 SettingsPage.PLAN -> item(key = "plan") {
                     val look = state.look
                     GroupedSection("Plan lekcji", icon = Icons.Outlined.CalendarMonth) {
-                        ActionRow("Nazwy i kolory przedmiotów", trailingChevron = true, onClick = onOpenSubjects)
+                        ActionRow("Przedmioty i nauczyciele", leading = Icons.Outlined.Edit, trailingChevron = true,
+                            supporting = "Własne nazwy i kolory w planie", onClick = onOpenSubjects)
                         RowDivider()
                         SwitchRow("Pokazuj salę", look.showRoom) { viewModel.setTimetableLook(look.copy(showRoom = it)) }
                         RowDivider()

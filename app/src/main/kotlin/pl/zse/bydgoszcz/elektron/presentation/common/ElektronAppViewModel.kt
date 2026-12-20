@@ -149,7 +149,9 @@ class ElektronAppViewModel @Inject constructor(
     // null = jeszcze nie wczytano: aplikacja czeka na to (ElektronActivity), żeby nazwy/kolory
     // przedmiotów i tryb planu nie przeskakiwały z domyślnych na własne po pierwszej klatce.
     val personalization: StateFlow<Personalization?> =
-        combine(settings.subjectStyles, settings.timetableLook) { styles, look -> Personalization(styles, look) }
+        combine(settings.subjectStyles, settings.timetableLook, settings.teacherAliases) { styles, look, teachers ->
+            Personalization(styles, look, teachers)
+        }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Przewodnik po aplikacji czeka na pokazanie (świeża instalacja). */

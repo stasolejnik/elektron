@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import pl.zse.bydgoszcz.elektron.presentation.common.PlanModeSwitch
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonNumber
 import androidx.compose.foundation.BorderStroke
@@ -73,16 +74,21 @@ internal fun ScheduleScreen(
     val rooms by vm.rooms.collectAsStateWithLifecycle()
     val state = current?.takeIf { it.first == id }?.second ?: SchoolPlansViewModel.ScheduleState.Loading
     val kind = SchoolSchedule.kindOf(id)
+    val aliases = LocalPersonalization.current.teachers
+    val namesById = remember(teachers, aliases) {
+        teachers.orEmpty().associate { it.id to (aliases.names[it.name] ?: it.name) }
+    }
     val person = teachers?.firstOrNull { it.id == id }
+    val alias = person?.let { aliases.names[it.name] }
     val place = rooms?.firstOrNull { it.id == id }
     val title = when {
-        person != null -> person.name
+        person != null -> alias ?: person.name
         place != null -> roomTitle(place.label)
         state is SchoolPlansViewModel.ScheduleState.Ready -> state.loaded.schedule.title
         else -> if (kind == SchoolSchedule.Kind.TEACHER) "Plan nauczyciela" else "Plan sali"
     }
     val subtitle = when {
-        person != null -> "Nauczyciel · ${person.code}"
+        person != null -> (person.name.takeIf { alias != null } ?: "Nauczyciel") + " · ${person.code}"
         place != null -> listOfNotNull(place.description?.let(::roomDescription) ?: "Sala", place.guardians?.let { "opiekun: $it" }).joinToString(" · ")
         else -> null
     }
@@ -114,7 +120,7 @@ internal fun ScheduleScreen(
         is SchoolPlansViewModel.ScheduleState.Ready -> {
             val loaded = state.loaded
             val schedule = loaded.schedule
-            val teacherName: (String) -> String? = { tid -> teachers?.firstOrNull { it.id == tid }?.name }
+            val teacherName: (String) -> String? = namesById::get
             // Dzień startowy: z wolnych sal, dziś, a po ostatniej lekcji tego planu - następny dzień nauki (jak w zakładce Plan).
             val base = remember(target.encoded, schedule.id) {
                 target.date ?: TimetableViewModel.nextSchoolDay(today).let { d ->
@@ -129,7 +135,7 @@ internal fun ScheduleScreen(
             details?.let { d ->
                 val date = LocalDate.ofEpochDay(d.substringBefore('|').toLong())
                 val number = d.substringAfter('|').toInt()
-                ScheduleLessonSheet(schedule, date, number, owner = place?.label?.let(::roomShort) ?: person?.name ?: title, teacherName = teacherName,
+                ScheduleLessonSheet(schedule, date, number, owner = place?.label?.let(::roomShort) ?: title, teacherName = teacherName,
                     substitutions = vm::substitutions,
                     onOpen = { other -> details = null; onOpen(ScheduleTarget(other)) }, onDismiss = { details = null })
             }

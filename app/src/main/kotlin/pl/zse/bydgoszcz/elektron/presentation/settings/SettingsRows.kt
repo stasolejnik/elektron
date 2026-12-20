@@ -20,6 +20,10 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -72,7 +76,7 @@ internal fun SwitchRow(label: String, checked: Boolean, enabled: Boolean = true,
             checked = checked, onCheckedChange = null, enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
-                checkedThumbColor = Color.White,
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                 checkedBorderColor = Color.Transparent,
                 uncheckedBorderColor = Color.Transparent,
                 // outline, nie outlineVariant: wyłączony przełącznik był prawie niewidoczny na białej karcie.
@@ -95,22 +99,36 @@ internal fun ActionRow(
     trailingIcon: Boolean = false,
     trailingChevron: Boolean = false,
     supporting: String? = null,
+    leading: ImageVector? = null,
+    action: ImageVector? = null,
+    clickLabel: String? = null,
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().pressable(enabled = enabled, onClick = onClick)
-            .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().pressable(enabled = enabled, onClickLabel = clickLabel, onClick = onClick)
+            .heightIn(min = if (leading != null || action != null) 60.dp else 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val color = when {
             !enabled -> colors.onSurfaceVariant
             destructive -> colors.error
-            trailingChevron || trailingIcon -> colors.onSurface
+            trailingChevron || trailingIcon || action != null -> colors.onSurface
             else -> colors.primary
         }
+        leading?.let {
+            Icon(it, null, tint = if (destructive) color else colors.onSurfaceVariant,
+                modifier = Modifier.padding(end = 14.dp).size(22.dp))
+        }
         RowLabel(label, supporting, color, Modifier.weight(1f).padding(end = 8.dp))
+        action?.let {
+            val background = if (enabled) colors.primaryContainer else colors.surfaceVariant
+            Box(Modifier.size(32.dp).background(background, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(it, null, tint = if (enabled) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp))
+            }
+        }
         if (trailingIcon) {
             Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null,
                 tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))

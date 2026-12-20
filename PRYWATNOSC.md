@@ -19,7 +19,7 @@ z jakimi serwerami się łączy i co im przekazuje.
 
 | Dane | Po co | W kopii zapasowej Androida |
 |---|---|---|
-| **Ustawienia:** klasa, grupy zajęciowe, daty ukryte w planie (bez przyczyny), wygląd, powiadomienia, układ paska, ekran startowy, Przejazdy (przystanki, widoczność karty) | działanie aplikacji | tak, jeśli masz ją włączoną |
+| **Ustawienia:** klasa, grupy zajęciowe, daty ukryte w planie (bez przyczyny), wygląd, nazwy i kolory przedmiotów, własne nazwy nauczycieli, powiadomienia, układ paska, ekran startowy, Przejazdy (przystanki, widoczność karty) | działanie aplikacji | tak, jeśli masz ją włączoną |
 | **Historia przystanków:** pięć ostatnich Twoich przystanków i pięć ostatnich przystanków przy szkole | szybszy wybór | tak, razem z ustawieniami |
 | **Ostatnie obsłużone przypomnienie o lekcji** | Identyfikator klasy, numer lekcji i czas rozpoczęcia chronią przed ponownym pokazaniem tego samego przypomnienia. | nie |
 | **Notatki do lekcji** i ustawienia ich przypomnień | Twoje notatki. Przy otwartym edytorze Android zachowuje szkic i numer edytowanej wersji, żeby starszy szkic nie nadpisał zmian. | tak |
@@ -119,6 +119,11 @@ Androida) otwierają się w przeglądarce dopiero po dotknięciu. Aplikacja sama
 Nie zawiera Firebase ani sprawdzania aktualizacji z GitHuba.
 
 ## Udostępnianie i eksport
+
+Wyszukiwanie nauczycieli korzysta z listy zapisanej na telefonie. Wpisywane hasła i własne nazwy
+nauczycieli nie są wysyłane do szkoły ani do serwera powiadomień. Własne nazwy mogą być widoczne
+w widżetach i powiadomieniach, również na ekranie blokady. Udostępniany plan, zastępstwa i plik
+kalendarza korzystają z nazwisk przekazanych przez szkołę.
 
 Przycisk udostępniania w planie przekazuje plan dnia albo tygodnia (klasę, godziny, przedmioty, sale, nauczycieli
 i zastępstwa) albo plik kalendarza z lekcjami do aplikacji, którą sam wybierzesz w systemowym oknie udostępniania.

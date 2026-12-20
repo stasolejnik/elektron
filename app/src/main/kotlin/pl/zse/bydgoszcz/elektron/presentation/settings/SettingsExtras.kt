@@ -66,13 +66,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.DirectionsBus
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Notifications
+import android.widget.Toast
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -128,7 +136,7 @@ internal fun HomeSection(current: StartScreen, transitTab: Boolean, onChange: (S
     val shown = startScreenLabel(current, transitTab)
     GroupedSection("Strona główna", icon = Icons.Outlined.Home) {
         ValueRow("Ekran startowy", shown,
-            supporting = if (current == StartScreen.SMART) "W godzinach lekcji plan, poza nimi strona główna" else null) { choosing = true }
+            supporting = if (current == StartScreen.SMART) "Plan w czasie zajęć, poza nimi strona główna" else null) { choosing = true }
         RowDivider()
         cards()
     }
@@ -159,14 +167,14 @@ internal fun TransitSection(
         prefs.arrivalMarginMinutes ?: TransitPreferences.DEFAULT_ARRIVAL_MARGIN,
         onSelect = { onArrivalMargin(it); choosingMargin = false }, onDismiss = { choosingMargin = false })
     GroupedSection("Przejazdy", icon = Icons.Outlined.DirectionsBus,
-        footer = "Autobusy i tramwaje (BUSearch): rano dojazd do szkoły, od połowy dnia lekcji powrót." +
-            if (prefs.showOnDashboard) " Karta na stronie głównej: 2 h przed lekcjami i do godziny po nich." else "") {
+        footer = "BUSearch pokazuje powroty od połowy zajęć." +
+            if (prefs.showOnDashboard) " Karta od 2 godz. przed lekcjami do godziny po nich." else "") {
         // Z "Więcej" zakładka zwykle leży w panelu, nie na samym pasku.
         val inMore = prefs.moreEnabled && "transit" in prefs.moreContent
         SwitchRow("Zakładka Przejazdy", prefs.visible, enabled = ready,
             supporting = if (inMore) "W panelu „Więcej”" else "Na dolnym pasku", onChange = onTab)
         RowDivider()
-        SwitchRow("Karta na stronie głównej", prefs.showOnDashboard, enabled = ready, supporting = "Najbliższy dojazd rano i powrót po lekcjach", onChange = onCard)
+        SwitchRow("Karta na stronie głównej", prefs.showOnDashboard, enabled = ready, supporting = "Najbliższe kursy", onChange = onCard)
         if (prefs.visible || prefs.showOnDashboard) {
             RowDivider()
             ValueRow("Twój przystanek", prefs.destination?.name ?: "Wybierz", enabled = ready) { onPick(false) }
@@ -176,7 +184,7 @@ internal fun TransitSection(
             if (prefs.preferredOrigin != null) {
                 RowDivider()
                 SwitchRow("Także inne przystanki przy szkole", prefs.nearbyStops, enabled = ready,
-                    supporting = "Oprócz wybranego przystanku - kursy z przystanków do 1 km od szkoły i na nie", onChange = onNearby)
+                    supporting = "W promieniu 1 km od szkoły", onChange = onNearby)
             }
             RowDivider()
             SwitchRow("Połączenia z przesiadką", prefs.allowTransfers, enabled = ready, onChange = onTransfers)
@@ -184,8 +192,8 @@ internal fun TransitSection(
             RowDivider()
             val margin = prefs.arrivalMarginMinutes
             SwitchRow("Kursy na czas przed lekcją", margin != null, enabled = ready,
-                supporting = if (margin == null) "Dojazd do szkoły od najbliższego kursu"
-                    else "Dojazd do szkoły od kursu, który jest na miejscu najbliżej $margin min przed lekcją",
+                supporting = if (margin == null) "Od najbliższego kursu"
+                    else "Przyjazd ok. $margin min przed lekcją",
                 onChange = { onArrivalMargin(if (it) TransitPreferences.DEFAULT_ARRIVAL_MARGIN else null) })
             if (margin != null) {
                 RowDivider()
@@ -238,15 +246,15 @@ internal fun NotificationsSection(
         SwitchRow("Nowe zastępstwa", substitutions, supporting = "Zmiany w planie Twojej klasy", onChange = onSubs)
         RowDivider()
         SwitchRow("Zastępstwa bez przypisanej klasy", unassigned,
-            supporting = "Zajęcia łączone kilku klas, np. WF. Szkoła nie podaje klasy, więc mogą Cię nie dotyczyć", onChange = onUnassigned)
+            supporting = "Zajęcia łączone mogą dotyczyć innych klas", onChange = onUnassigned)
         RowDivider()
         SwitchRow("Nowe ogłoszenia", announcements, supporting = "Wpisy na stronie szkoły", onChange = onAnnouncements)
         RowDivider()
-        SwitchRow("Informacje szkoły", notices, supporting = "Dopisane na stronie zastępstw, np. skrócone lekcje albo apel", onChange = onNotices)
+        SwitchRow("Informacje szkoły", notices, supporting = "Np. skrócone lekcje lub apel", onChange = onNotices)
         if (BuildConfig.UPDATE_CHECK) {
             RowDivider()
             SwitchRow("Nowa wersja aplikacji", updates,
-                supporting = "Sprawdzanie w tle najwyżej co 12 godzin, jedno powiadomienie na wersję") { enable ->
+                supporting = "Jedno powiadomienie na wersję") { enable ->
                 val needsPermission = enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
                         PackageManager.PERMISSION_GRANTED
@@ -258,7 +266,7 @@ internal fun NotificationsSection(
         }
         RowDivider()
         SwitchRow("Powiadomienia na żywo", live,
-            supporting = "W dni lekcyjne: co trwa, ile zostało i co dalej. Ciche, więc działa też w ciche godziny"
+            supporting = "Bieżąca lekcja i czas do końca, bez dźwięku"
         ) { enable ->
             val needsPermission = enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -295,7 +303,7 @@ internal fun NotificationsSection(
             ActionRow("Zezwól na alarmy o czasie", trailingChevron = true) { openExactAlarmSettings(ctx) }
         }
         RowDivider()
-        SwitchRow("Ciche godziny", quiet.enabled, supporting = "Bez dźwięku i wibracji - nic nie ginie") { onQuiet(quiet.copy(enabled = it)) }
+        SwitchRow("Ciche godziny", quiet.enabled, supporting = "Bez dźwięku i wibracji") { onQuiet(quiet.copy(enabled = it)) }
         if (quiet.enabled) {
             RowDivider()
             ValueRow("Od", quiet.from.toString()) { picking = true }
@@ -323,8 +331,7 @@ internal fun BackgroundSection() {
         "Praca w tle",
         icon = Icons.Outlined.BatteryChargingFull,
         footer = if (unrestricted) null
-        else "Telefon może usypiać aplikację w tle - widżety przestają się wtedy odświeżać, " +
-            "a powiadomienia przychodzą z opóźnieniem. Ustaw eLektron na „Bez ograniczeń”."
+        else "Ustaw „Bez ograniczeń”, żeby uniknąć opóźnień powiadomień i odświeżania widżetów."
     ) {
         if (unrestricted) {
             ValueRow("Optymalizacja baterii", "Wyłączona", supporting = "Widżety i powiadomienia działają bez ograniczeń", onClick = null)
@@ -354,7 +361,7 @@ internal fun RemindersSection(current: ReminderSettings, status: LessonReminderS
     val enabled = current.mode != ReminderMode.OFF
     GroupedSection("Przypomnienia o lekcjach", icon = Icons.Outlined.Alarm) {
         ValueRow("Przypomnienia", REMINDER_OPTIONS.first { it.first == current.mode }.second,
-            supporting = if (!enabled) "Powiadomienie z salą i informacją o zastępstwie" else null) { choosingMode = true }
+            supporting = if (!enabled) "Sala i ewentualne zastępstwo" else null) { choosingMode = true }
         if (enabled) {
             RowDivider()
             ValueRow("Ile wcześniej", "${current.minutesBefore} min") { choosingMinutes = true }
@@ -401,7 +408,7 @@ internal fun RemindersSection(current: ReminderSettings, status: LessonReminderS
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WidgetsSection(current: WidgetLook, onChange: (WidgetLook) -> Unit) {
-    GroupedSection("Widżety", icon = Icons.Outlined.Widgets, footer = "Dotyczy wszystkich widżetów eLektronu na ekranie głównym. W motywie Auto przy przezroczystości powyżej 40% kolor tekstu dopasowuje się do tapety (jasna tapeta - ciemny tekst).") {
+    GroupedSection("Widżety", icon = Icons.Outlined.Widgets, footer = "W trybie Auto powyżej 40% tekst dopasuje się do tapety.") {
         // Suwak pokazuje przezroczystość (0% = pełne tło, 100% = bez tła); zapisujemy krycie.
         // Widżety odświeżają się po puszczeniu suwaka, nie przy każdym ruchu palca.
         var transparency by remember(current.opacity) { mutableFloatStateOf((100 - current.opacity).toFloat()) }
@@ -439,20 +446,38 @@ internal fun WidgetsSection(current: WidgetLook, onChange: (WidgetLook) -> Unit)
 private fun AddWidgetsSection() {
     val context = LocalContext.current
     val manager = remember(context) { context.getSystemService(AppWidgetManager::class.java) }
-    val supported =
+    val supported = remember(manager) {
         runCatching { manager?.isRequestPinAppWidgetSupported == true }.getOrDefault(false)
-    if (!supported) return
-    val widgets = listOf(
-        "Plan dnia" to DayPlanWidgetReceiver::class.java,
-        "Następna lekcja" to NextLessonWidgetReceiver::class.java,
-        "Zastępstwa" to SubstitutionsWidgetReceiver::class.java,
-        "Przejazdy" to TransitWidgetReceiver::class.java)
-    GroupedSection("Dodaj na ekran główny", icon = Icons.Outlined.Widgets, footer = "Telefon zapyta, czy dodać widżet; potem możesz go przesunąć i zmienić jego rozmiar.") {
-        widgets.forEachIndexed { index, (label, receiver) ->
+    }
+    val manual = "Przytrzymaj puste miejsce na ekranie głównym i wybierz Widżety, a potem eLektron."
+    if (!supported) {
+        Text(manual, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp))
+        return
+    }
+    WidgetActions { receiver ->
+        val requested = runCatching { manager?.requestPinAppWidget(ComponentName(context, receiver), null, null) }
+            .onFailure { Log.w("Widgets", "Nie udało się poprosić o dodanie widżetu", it) }
+            .getOrNull()
+        if (requested != true) Toast.makeText(context, manual, Toast.LENGTH_LONG).show()
+    }
+}
+
+@Composable
+private fun WidgetActions(onAdd: (Class<*>) -> Unit) {
+    val widgets = remember {
+        listOf(
+            Triple("Plan dnia", Icons.Outlined.CalendarToday, DayPlanWidgetReceiver::class.java),
+            Triple("Następna lekcja", Icons.Outlined.Schedule, NextLessonWidgetReceiver::class.java),
+            Triple("Zastępstwa", Icons.Outlined.SwapHoriz, SubstitutionsWidgetReceiver::class.java),
+            Triple("Przejazdy", Icons.Outlined.DirectionsBus, TransitWidgetReceiver::class.java)
+        )
+    }
+    GroupedSection("Dodaj na ekran główny", footer = "Rozmiar zmienisz na ekranie głównym.") {
+        widgets.forEachIndexed { index, (label, icon, receiver) ->
             if (index > 0) RowDivider()
-            ActionRow(label) {
-                runCatching { manager?.requestPinAppWidget(ComponentName(context, receiver), null, null) }
-                    .onFailure { Log.w("Widgets", "Nie udało się poprosić o dodanie widżetu", it) }
+            ActionRow(label, leading = icon, action = Icons.Outlined.Add, clickLabel = "Dodaj widżet") {
+                onAdd(receiver)
             }
         }
     }
@@ -492,7 +517,7 @@ internal fun ClassCard(classes: List<SchoolClass>, selectedId: String?, onSelect
             if (classes.isNotEmpty()) Text("Zmień", style = MaterialTheme.typography.labelLarge, color = colors.primary)
         }
         RowDivider()
-        ActionRow("Grupy zajęciowe", supporting = "Tylko Twoje lekcje w planie i na stronie głównej", trailingChevron = true, onClick = onOpenGroups)
+        ActionRow("Grupy zajęciowe", leading = Icons.Outlined.Group, supporting = "Wybierz swoje zajęcia", trailingChevron = true, onClick = onOpenGroups)
     }
     // Zmiana klasy pobiera dane od nowa i otwiera krok grup bez cofania - jedno przypadkowe
     // dotknięcie na liście było dawniej od razu zmianą klasy.
@@ -526,14 +551,20 @@ internal fun ValueRow(label: String, value: String, supporting: String? = null, 
             .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = if (enabled) colors.onSurface else colors.onSurfaceVariant)
-            supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp)) }
+        val labelColor = if (enabled) colors.onSurface else colors.onSurfaceVariant
+        BoxWithConstraints(Modifier.weight(1f)) {
+            if (maxWidth / LocalDensity.current.fontScale < 280.dp) {
+                Column {
+                    RowLabel(label, supporting, labelColor, Modifier.fillMaxWidth())
+                    Text(value, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp))
+                }
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
+                RowLabel(label, supporting, labelColor, Modifier.weight(1f).padding(end = 12.dp))
+                Text(value, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.End, modifier = Modifier.widthIn(max = minOf(180.dp, this@BoxWithConstraints.maxWidth * 0.52f)))
+            }
         }
-        // Wartość przy prawej krawędzi, tuż przed strzałką (dawniej dwie wagi dzieliły wiersz na pół
-        // i krótka wartość, np. "Stabilne", wisiała w środku). Długa nazwa przystanku zawija się.
-        Text(value, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, textAlign = TextAlign.End,
-            modifier = Modifier.widthIn(max = 180.dp), maxLines = 2)
         if (onClick != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
             tint = colors.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp).size(22.dp))
     }

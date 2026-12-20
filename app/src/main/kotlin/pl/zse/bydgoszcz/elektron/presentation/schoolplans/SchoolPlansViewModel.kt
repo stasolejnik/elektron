@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import pl.zse.bydgoszcz.elektron.domain.model.TeacherAliases
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,7 +20,6 @@ import pl.zse.bydgoszcz.elektron.domain.model.SchoolRoom
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolRoomNames
 import pl.zse.bydgoszcz.elektron.domain.model.SyncErrors
 import pl.zse.bydgoszcz.elektron.domain.model.Teacher
-import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
 import pl.zse.bydgoszcz.elektron.domain.repository.SubstitutionsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
@@ -261,7 +261,7 @@ class SchoolPlansViewModel @Inject constructor(
 
         internal fun person(t: Teacher): Person? {
             val id = idOf(t.url) ?: return null
-            val name = TeacherNames.display(t.fullName).takeIf { it != "wakat" } ?: t.fullName.trim()
+            val name = TeacherAliases.schoolName(t.fullName) ?: t.fullName.trim()
             // Sortowanie po nazwisku: "M. Kowalska" -> "Kowalska M."
             val surname = name.substringAfterLast(". ", name)
             return Person(id, name, t.code, "$surname $name")

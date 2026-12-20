@@ -1,6 +1,5 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
-import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import androidx.compose.runtime.mutableStateOf
 import pl.zse.bydgoszcz.elektron.presentation.common.tourTarget
 import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
@@ -41,7 +40,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import pl.zse.bydgoszcz.elektron.domain.model.Lesson
 import java.time.LocalDate
-import java.time.LocalTime
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
 import androidx.compose.foundation.rememberScrollState
@@ -53,7 +51,7 @@ internal fun DayPage(
     date: LocalDate,
     personalDayOff: Boolean,
     week: List<TimetableViewModel.DayColumn>?,
-    clock: LocalTime,
+    clock: LocalDateTime,
     loading: Boolean,
     pastWeek: Boolean,
     modifier: Modifier,
@@ -86,12 +84,12 @@ internal fun DayPage(
             if (dayOff == null) ShortenedLessons.dayHeader(lessons)?.let { (title, text) ->
                 item(key = "shortened") { ShortenedDayCard(title, text) }
             }
-            val isToday = date == AppClock.today() && dayOff == null
+            val isToday = date == clock.toLocalDate() && dayOff == null
             // Ta sama reguła co strona główna i widżety (LessonClock): "Za X min" tylko przy
             // następnej lekcji w przerwie albo w ostatnich 30 min przed nią. Dawniej każda
             // następna lekcja po wcześniejszej dostawała odliczanie - w trakcie lekcji 3. przy
             // lekcji 4. widniało np. "Za 52 min".
-            val status = if (isToday) LessonClock.status(lessons, LocalDateTime.of(date, clock)) else null
+            val status = if (isToday) LessonClock.status(lessons, clock) else null
             items(lessons, key = { it.id }) { lesson ->
                 val badge = when (status) {
                     is LessonClock.During -> if (status.lesson.id == lesson.id) "Trwa teraz" else null
@@ -99,10 +97,10 @@ internal fun DayPage(
                     is LessonClock.Before -> if (status.next.id == lesson.id) status.minutesUntil?.let { "Za $it min" } else null
                     else -> null
                 }
-                LessonRow(lesson, badge, userNote = notes[LessonNote.key(lesson)],
+                LessonRow(lesson, badge, now = if (isToday) clock.toLocalTime() else null, userNote = notes[LessonNote.key(lesson)],
                     modifier = (if (dayOff != null || lesson.shortened?.suspended == true) Modifier.graphicsLayer { alpha = 0.5f } else Modifier)
                         .then(if (lesson == lessons.first()) Modifier.tourTarget("plan:lesson") else Modifier),
-                    onLongClick = if (LessonNote.canEdit(lesson, AppClock.now()) || notes.containsKey(LessonNote.key(lesson))) ({ onNote(lesson) }) else null,
+                    onLongClick = if (LessonNote.canEdit(lesson, clock) || notes.containsKey(LessonNote.key(lesson))) ({ onNote(lesson) }) else null,
                     onClick = { onLessonClick(lesson) })
             }
         }
@@ -112,6 +110,7 @@ internal fun DayPage(
 @Composable
 internal fun WeekPage(
     week: List<TimetableViewModel.DayColumn>?,
+    clock: LocalDateTime,
     loading: Boolean,
     pastWeek: Boolean,
     modifier: Modifier,
@@ -128,7 +127,7 @@ internal fun WeekPage(
         return
     }
     // Siatka jak w eduVulcan: godziny po lewej, 5 dni, same nazwy przedmiotów.
-    WeekGrid(week, modifier, notes, onNote, onLessonClick, focusedDay, openingId)
+    WeekGrid(week, modifier, notes, onNote, onLessonClick, focusedDay, openingId, now = clock)
 }
 
 /** Dzień bez zajęć mimo planu: powód, a zwykły plan tygodnia ze strony szkoły dopiero po dotknięciu. */

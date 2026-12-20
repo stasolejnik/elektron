@@ -38,9 +38,9 @@ internal fun LessonDetailsSheet(
         onDismiss, subjectColor = color) {
         // Najpierw aktualna sala i zastępca. Odnośniki do planów dotyczą pierwotnych zajęć.
         if (sub != null) {
-            SubstitutionNoticeCard(sub, possible = false, subjectInHeader = replacement != null)
+            SubstitutionNoticeCard(personal.teachers.substitution(sub), possible = false, subjectInHeader = replacement != null)
         } else {
-            lesson.possibleSubstitutions.forEach { SubstitutionNoticeCard(it, possible = true) }
+            lesson.possibleSubstitutions.forEach { SubstitutionNoticeCard(personal.teachers.substitution(it), possible = true) }
         }
         lesson.shortened?.let { change ->
             LessonNotice(Icons.Outlined.Schedule, ShortenedLessons.label(change)) {
@@ -53,7 +53,7 @@ internal fun LessonDetailsSheet(
         }
 
         lesson.groups.forEachIndexed { index, group ->
-            val teacher = group.teacherFullName ?: group.teacherCode
+            val teacher = personal.teachers.teacher(group)
             val groupLabel = lessonGroupField(
                 LessonGroups.parse(group.subject)?.label?.let(LessonGroups::displayLabel),
                 if (teacher == null) JointGroups.describe(group.classRef, lesson.className) else null
@@ -134,7 +134,7 @@ private fun SubstitutionNoticeCard(sub: Substitution, possible: Boolean, subject
             Text(it, style = if (subjectInHeader) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge)
         }
         Text("Za ${TeacherNames.display(sub.originalTeacher)}", style = MaterialTheme.typography.bodyMedium)
-        SubstitutionDisplay.notes(sub)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        SubstitutionDisplay.noteForScreen(sub)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         if (sub.fromNotes) Text(SubstitutionDisplay.FROM_NOTES_LABEL, style = MaterialTheme.typography.bodySmall)
         if (possible) {
             sub.originalSubject?.let { Text("Przedmiot na stronie zastępstw: $it", style = MaterialTheme.typography.bodyMedium) }

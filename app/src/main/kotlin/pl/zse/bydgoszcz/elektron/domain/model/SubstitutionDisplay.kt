@@ -56,6 +56,21 @@ object SubstitutionDisplay {
             .trim().trim(';', ',').trim().takeIf { it.isNotEmpty() }
     }
 
+    // Tylko wyraźnie wyliczone grupy. Treść szkoły i identyfikator zmiany pozostają bez zmian.
+    private val GROUP_NOTE = Regex("""(?:^|[,;]\s*)(\d{1,2})\s*gr\.\s*(?=\p{L})""", RegexOption.IGNORE_CASE)
+
+    private val LANGUAGE = Regex("""\bj\.(?=angielski|niemiecki|polski|francuski|hiszpański)""", RegexOption.IGNORE_CASE)
+
+    fun noteForScreen(sub: Substitution): String? {
+        val note = notes(sub)?.replace(LANGUAGE, "$0 ") ?: return null
+        val first = GROUP_NOTE.find(note) ?: return note
+        if (first.range.first != 0 || first.next() == null) return note
+        return GROUP_NOTE.replace(note) { match ->
+            val start = if (match.range.first == 0) "" else "\n"
+            "${start}Grupa ${match.groupValues[1]}: "
+        }
+    }
+
     private val SEPARATORS = Regex("\\s*[;,]\\s*")
     /** Dopiski po nazwie lekcji: " - teoria", " (zabrać zeszyty)", " z 0 h lek.", " sala 204", " na 8 h lek.". */
     private val LESSON_TAIL = Regex("\\s+-\\s+.*$|\\s*-\\s+.*$|\\s*\\(.*$|\\s+z\\s+\\d+\\s*(h|lek|godz).*$|\\s+sala\\s+.*$|\\s+na\\s+\\d+\\s*h.*$",

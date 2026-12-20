@@ -23,6 +23,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Mail
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material.icons.outlined.QrCode
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,12 +79,11 @@ internal fun UpdatesSection(state: SettingsViewModel.State, viewModel: SettingsV
     var choosingChannel by rememberSaveable { mutableStateOf(false) }
     GroupedSection("Aktualizacje", icon = Icons.Outlined.SystemUpdate,
         footer = if (state.updateChannel == UpdateChannel.BETA)
-            "Wersje beta są testowe i mogą zawierać błędy. Gdy ukaże się wersja stabilna, też ją dostaniesz."
+            "Bety mogą zawierać błędy. Dostaniesz też wydania stabilne."
         else null) {
         ValueRow("Kanał", state.updateChannel.label) { choosingChannel = true }
         RowDivider()
-        RowDivider()
-        ActionRow("Sprawdź aktualizacje", enabled = updateStatus != SettingsViewModel.UpdateStatus.Checking) { viewModel.checkForUpdates() }
+        ActionRow("Sprawdź aktualizacje", action = Icons.Outlined.Refresh, enabled = updateStatus != SettingsViewModel.UpdateStatus.Checking) { viewModel.checkForUpdates() }
         when (val st = updateStatus) {
             SettingsViewModel.UpdateStatus.Idle -> Unit
             SettingsViewModel.UpdateStatus.Checking -> UpdateNote("Sprawdzam…")
@@ -103,10 +112,10 @@ internal fun DataSection(viewModel: SettingsViewModel) {
     var confirmErase by rememberSaveable { mutableStateOf(false) }
     val erase by viewModel.erase.collectAsStateWithLifecycle()
     GroupedSection("Dane", icon = Icons.Outlined.Storage) {
-        ActionRow("Wyczyść dane podręczne", destructive = true,
-            supporting = "Plan, zastępstwa i ogłoszenia pobrane od nowa. Klasa, grupy, notatki i ustawienia zostają.") { confirmReset = true }
+        ActionRow("Wyczyść dane podręczne", leading = Icons.Outlined.CleaningServices, destructive = true,
+            supporting = "Zachowasz klasę, grupy, notatki i ustawienia.") { confirmReset = true }
         RowDivider()
-        ActionRow("Usuń wszystkie dane", destructive = true, enabled = erase != SettingsViewModel.Erase.Running,
+        ActionRow("Usuń wszystkie dane", leading = Icons.Outlined.DeleteOutline, destructive = true, enabled = erase != SettingsViewModel.Erase.Running,
             supporting = if (erase == SettingsViewModel.Erase.Running) "Usuwam…"
                 else "Aplikacja jak po instalacji: znikną też klasa, grupy, notatki, ulubione i ustawienia.") { confirmErase = true }
     }
@@ -197,22 +206,22 @@ internal fun AboutSection(viewModel: SettingsViewModel, devMode: Boolean, showTo
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center)
         RowDivider()
-        ActionRow("Poleć aplikację", supporting = "Kod QR albo link do udostępnienia", trailingChevron = true) { showRecommend = true }
+        ActionRow("Poleć aplikację", leading = Icons.Outlined.QrCode, supporting = "Kod QR lub link", trailingChevron = true) { showRecommend = true }
         RowDivider()
         if (tour != null) {
-            ActionRow("Przewodnik po aplikacji", trailingChevron = true) { tour.start() }
+            ActionRow("Przewodnik po aplikacji", leading = Icons.Outlined.Explore, trailingChevron = true) { tour.start() }
             RowDivider()
         }
         // Raport z logami: kopiowanie, e-mail do dewelopera albo zgłoszenie na GitHubie.
-        ActionRow("Zgłoś problem", trailingChevron = true) { viewModel.openFeedback() }
+        ActionRow("Zgłoś problem", leading = Icons.Outlined.BugReport, trailingChevron = true) { viewModel.openFeedback() }
         RowDivider()
-        ActionRow("Napisz do autora", supporting = CrashReport.CONTACT_EMAIL, trailingIcon = true) {
+        ActionRow("Napisz do autora", leading = Icons.Outlined.Mail, supporting = CrashReport.CONTACT_EMAIL, trailingIcon = true) {
             if (!openContactEmail(ctx)) SafeUrls.open(ctx, REPO_URL)
         }
         RowDivider()
-        ActionRow("Kod źródłowy na GitHubie", trailingIcon = true) { SafeUrls.open(ctx, REPO_URL) }
+        ActionRow("Kod źródłowy na GitHubie", leading = Icons.Outlined.Code, trailingIcon = true) { SafeUrls.open(ctx, REPO_URL) }
         RowDivider()
-        ActionRow("Polityka prywatności", trailingIcon = true) { SafeUrls.open(ctx, PRIVACY_URL) }
+        ActionRow("Polityka prywatności", leading = Icons.Outlined.PrivacyTip, trailingIcon = true) { SafeUrls.open(ctx, PRIVACY_URL) }
         RowDivider()
         // Licencja: plakietka GPLv3 (dotknięcie otwiera tekst licencji).
         Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
@@ -265,11 +274,8 @@ internal fun DevSection(viewModel: SettingsViewModel) {
     GroupedSection(
         "Tryb dewelopera",
         icon = Icons.Outlined.Code,
-        footer = "Symulacje są widoczne tylko na tym telefonie. Zastępstwo (własne albo wzorowane na zapisanym, " +
-            "także minionym) trafia na najbliższą lekcję - do planu, zastępstw, strony głównej i widżetów - " +
-            "i wysyła powiadomienie; tak samo ogłoszenie. Znikają po „Usuń symulacje” albo przy synchronizacji. " +
-            "Komunikat o Androidzie: wyjdź z aplikacji i otwórz ją ponownie, jak po nadejściu 16 grudnia 2026. " +
-            "Symulowany czas dalej płynie; synchronizacja, przypomnienia i powiadomienia zostają w prawdziwym czasie."
+        footer = "Symulacje są lokalne. Synchronizacja usuwa testowe wpisy. " +
+            "Przypomnienia i synchronizacja działają według rzeczywistego czasu."
     ) {
         DevTimeRows(offset, onSimulate = viewModel::simulateTime, onReset = viewModel::resetSimulatedTime)
         RowDivider()
@@ -277,32 +283,32 @@ internal fun DevSection(viewModel: SettingsViewModel) {
         RowDivider()
         ActionRow("Symuluj ogłoszenie…", trailingChevron = true) { viewModel.devOpenAnnouncement() }
         RowDivider()
-        ActionRow("Usuń symulacje") { viewModel.devClearSimulations() }
+        ActionRow("Usuń symulacje", leading = Icons.Outlined.DeleteOutline, destructive = true) { viewModel.devClearSimulations() }
         RowDivider()
         if (Changelog.unreleased.isNotEmpty()) {
-            ActionRow("Podgląd „Co nowego” - niewydane") { showUnreleased = true }
+            ActionRow("Podgląd „Co nowego” - niewydane", action = Icons.Outlined.Visibility) { showUnreleased = true }
         }
-        ActionRow("Podgląd „Co nowego”") { showChangelog = true }
+        ActionRow("Podgląd „Co nowego”", action = Icons.Outlined.Visibility) { showChangelog = true }
         RowDivider()
-        ActionRow("Podgląd komunikatu o Androidzie") { showOpenAndroid = true }
+        ActionRow("Podgląd komunikatu o Androidzie", action = Icons.Outlined.Visibility) { showOpenAndroid = true }
         RowDivider()
         ActionRow(if (openAndroidSimulated) "Komunikat o Androidzie przy następnym otwarciu" else "Symuluj komunikat o Androidzie") {
             OpenAndroidNotice.simulate(devContext)
             openAndroidSimulated = true
         }
         RowDivider()
-        ActionRow("Odśwież widżety") { viewModel.devRefreshWidgets() }
+        ActionRow("Odśwież widżety", action = Icons.Outlined.Refresh) { viewModel.devRefreshWidgets() }
         RowDivider()
         val shortText by viewModel.shortTextEverywhere.collectAsStateWithLifecycle()
         SwitchRow("Krótki czas w kapsule na każdym telefonie", shortText,
             supporting = "Android 16: odliczanie jako krótki tekst (jak na realme/OPPO/OnePlus/Xiaomi) zamiast chronometru",
             onChange = viewModel::setShortTextEverywhere)
         RowDivider()
-        ActionRow("Raport błędu (bez awarii)") { viewModel.openFeedback() }
+        ActionRow("Raport błędu (bez awarii)", action = Icons.Outlined.BugReport) { viewModel.openFeedback() }
         RowDivider()
         ActionRow("Symuluj awarię aplikacji", destructive = true) { confirmCrash = true }
         RowDivider()
-        ActionRow("Wyłącz tryb dewelopera") { viewModel.setDevMode(false) }
+        ActionRow("Wyłącz tryb dewelopera", action = Icons.Outlined.PowerSettingsNew) { viewModel.setDevMode(false) }
     }
 }
 

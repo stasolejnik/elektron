@@ -6,6 +6,13 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 
 ## [Niewydane]
 
+- **Własne nazwy nauczycieli.** W Ustawieniach wybierz Plan lekcji → Przedmioty i nauczyciele. Widzisz osoby ze swoich grup, a po wpisaniu nazwiska, skrótu lub własnej nazwy przeszukasz całą szkołę.
+- Uwagi pod zastępstwem mają całą szerokość karty. Dopiski dla poszczególnych grup widać w osobnych wierszach.
+- Godzina publikacji lub aktualizacji z podpisem autora nie pojawia się już jako informacja szkoły w Zastępstwach, Ogłoszeniach ani powiadomieniach.
+- Przy zmianach zastępstw aplikacja ponownie wykorzystuje wczytany plan. Poprawione nazwiska nauczycieli widać bez ponownego pobierania lekcji.
+- Widżet dodasz przyciskiem z plusem. Jeśli telefon na to nie pozwala, zobaczysz krótką instrukcję. W ustawieniach są krótsze podpowiedzi.
+- W Przejazdach i Ogłoszeniach przyciski zachowują rozmiar podczas wczytywania kolejnych wyników.
+
 ## [1.2.0-beta2] - 2026-12-19 (50)
 
 - **Podgląd własnego dnia wolnego.** „Pokaż zwykły plan” odsłania lekcje bez włączania przypomnień. W tygodniu widać przyciemnione lekcje tak jak w święta. Ikona oka zachowuje kolor przy zmianie dnia.

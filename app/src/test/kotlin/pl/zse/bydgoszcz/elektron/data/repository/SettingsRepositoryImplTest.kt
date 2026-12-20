@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import pl.zse.bydgoszcz.elektron.domain.model.SubjectStyle
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,21 @@ class SettingsRepositoryImplTest {
         assertEquals(setOf(day.plusDays(1)), SettingsRepositoryImpl(context).daysOff.first())
         repo.setDayOff(day.plusDays(1), false)
         assertEquals(emptySet<java.time.LocalDate>(), repo.daysOff.first())
+        // Starsze ustawienia przedmiotów i grup współistnieją z niezależnym słownikiem nauczycieli.
+        val style = SubjectStyle("Matematyka", 0xFF009688)
+        repo.setSubjectStyle("mat", style)
+        repo.setGroupSelection("o3", "ang", "1/2")
+        assertEquals(emptyMap<String, String>(), repo.teacherAliases.first().names)
+        repo.setTeacherAlias("J. Kowalski", " Pan\tJan\n")
+        repo.setTeacherAlias("A. Nowak", "Pani Anna")
+        val reopened = SettingsRepositoryImpl(context)
+        assertEquals("Pan Jan", reopened.teacherAliases.first().names["J. Kowalski"])
+        repo.setTeacherAlias("J. Kowalski", "  ")
+        assertEquals(mapOf("A. Nowak" to "Pani Anna"), reopened.teacherAliases.first().names)
+        repo.setTeacherAlias("A. Nowak", null)
+        assertEquals(emptyMap<String, String>(), reopened.teacherAliases.first().names)
+        assertEquals(mapOf("mat" to style), reopened.subjectStyles.first())
+        assertEquals(mapOf("ang" to "1/2"), reopened.groupSelections("o3").first())
         repo.setThemeMode(ThemeMode.DARK)
         repo.setShowNextLesson(false)
         withTimeout(5_000) { while (repo.themeMode.first() != ThemeMode.DARK) delay(10) }

@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.substitutions
 
+import androidx.compose.runtime.getValue
+import pl.zse.bydgoszcz.elektron.presentation.common.SubstitutionContent
 import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.Share
@@ -18,15 +20,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,30 +33,25 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
 import pl.zse.bydgoszcz.elektron.domain.model.Substitution
-import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronCard
 import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
 import pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException
-import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalScreenVisible
 import pl.zse.bydgoszcz.elektron.presentation.common.SchoolNoticeCard
@@ -215,12 +209,12 @@ fun SubstitutionsScreen(
                         }
                     }
                     items(group.items, key = { it.id }) {
-                        SubstitutionRow(it, onOpenLesson, { share(listOf(it)) }, Modifier.animateItem(placementSpec = null).semantics(mergeDescendants = true) {}, marks[it.id])
+                        SubstitutionRow(it, onOpenLesson, { share(listOf(it)) }, Modifier, marks[it.id])
                     }
                     // Zajęcia łączone, dla których szkoła nie podała klasy - pod zastępstwami klasy, z wyjaśnieniem.
                     if (group.unassigned.isNotEmpty()) {
                         item(key = "unassigned_${group.date}") {
-                            Column(Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp).animateItem(placementSpec = null)) {
+                            Column(Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp)) {
                                 Text("Bez przypisanej klasy", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.semantics { heading() })
                                 Text("Szkoła nie podała klasy. Sprawdź, czy te zastępstwa Cię nie dotyczą.",
@@ -229,7 +223,7 @@ fun SubstitutionsScreen(
                         }
                         items(group.unassigned, key = { "unassigned_${it.id}" }) {
                             val possible = it.id in group.possible
-                            Column(Modifier.animateItem(placementSpec = null)) {
+                            Column {
                                 // Bez otwierania lekcji: tej lekcji nie ma w planie klasy - chyba że pasuje do lekcji ucznia.
                                 SubstitutionRow(it, onOpenLesson.takeIf { possible }, { share(listOf(it)) }, Modifier.semantics(mergeDescendants = true) {
                                     contentDescription = if (possible) "Możliwe zastępstwo na Twojej lekcji" else "Zastępstwo bez przypisanej klasy"
@@ -246,7 +240,7 @@ fun SubstitutionsScreen(
                     item(key = "other_toggle") {
                         TextButton(
                             onClick = viewModel::toggleOtherGroups,
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).animateItem(placementSpec = null)
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
                         ) {
                             Text(
                                 if (showOtherGroups) "Ukryj zastępstwa innych grup"
@@ -258,7 +252,7 @@ fun SubstitutionsScreen(
                         items(otherGroups, key = { "other_${it.id}" }) {
                             // Okno szczegółów otworzy się tylko, jeśli ta lekcja jest w Twoim planie
                             // (po filtrze grup) - inaczej sam plan na ten dzień.
-                            SubstitutionRow(it, onOpenLesson, { share(listOf(it)) }, Modifier.animateItem(placementSpec = null).alpha(0.55f).semantics(mergeDescendants = true) {
+                            SubstitutionRow(it, onOpenLesson, { share(listOf(it)) }, Modifier.alpha(0.55f).semantics(mergeDescendants = true) {
                                 contentDescription = "Zastępstwo innej grupy"
                             }, marks[it.id])
                         }
@@ -269,20 +263,6 @@ fun SubstitutionsScreen(
     }
 }
 
-
-/** Plakietka "Nowe"/"Zmienione" przy nagłówku zastępstwa - wygląd jak plakietka grupy w planie lekcji. */
-@Composable
-private fun ChangeBadge(text: String) {
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.padding(start = 8.dp)
-    ) {
-        Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-    }
-}
 
 @Composable
 private fun SubstitutionRow(
@@ -301,40 +281,6 @@ private fun SubstitutionRow(
         onClickLabel = if (onOpenLesson != null) "Otwórz szczegóły lekcji" else null,
         onLongClick = onShare, onLongClickLabel = "Udostępnij zastępstwo"
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
-                Text("${s.lessonNumber}",
-                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                // Nagłówek: nauczyciel zastępujący (bez zastępcy - informacja), pod nim sala.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(SubstitutionDisplay.headline(s), style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    mark?.let { ChangeBadge(it.label) }
-                }
-                SubstitutionDisplay.place(s)?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                val forLine = buildString {
-                    append("Za: ")
-                    LocalPersonalization.current.subjectName(s.originalSubject)?.let { append("$it · ") }
-                    append(TeacherNames.display(s.originalTeacher))
-                    s.groupNumber?.let { append(" · grupa $it") }
-                }
-                Text(forLine, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SubstitutionDisplay.notes(s)?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.tertiary)
-                }
-                if (s.fromNotes) Text(SubstitutionDisplay.FROM_NOTES_LABEL, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        SubstitutionContent(s, mark = mark)
     }
 }

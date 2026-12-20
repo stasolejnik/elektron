@@ -80,7 +80,7 @@ konta, nie zbiera danych osobowych, nie ma reklam i działa także bez internetu
 
 - Ogłoszenia szkoły czytane w aplikacji, z wyszukiwaniem, ulubionymi i listą dostępną bez internetu.
 - Jasny i ciemny motyw, kolor akcentu, tła i zastępstw, kolory z tapety, własne nazwy i kolory przedmiotów,
-  dwie ikony aplikacji oraz układ dopasowany do tabletów i ekranu w poziomie.
+  własne nazwy nauczycieli, dwie ikony aplikacji oraz układ dopasowany do tabletów i ekranu w poziomie.
 
 Pełny opis funkcji i ustawień: **[instrukcja](INSTRUKCJA.md)**.
 

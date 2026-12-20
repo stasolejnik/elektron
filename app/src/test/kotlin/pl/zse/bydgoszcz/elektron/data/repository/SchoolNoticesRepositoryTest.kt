@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,5 +79,8 @@ class SchoolNoticesRepositoryTest {
         // Zapis z 1.0.1: linia publikacji w treści - przy odczycie znika.
         db.schoolNoticeDao().upsert(SchoolNoticeEntity(dayAfter.toEpochDay(), "Apel\nPublikacja: niedziela, godz. 13:17"))
         assertEquals("Apel", repo.observeNotices(LocalDate.now()).first()[dayAfter]?.text)
+        db.schoolNoticeDao().upsert(SchoolNoticeEntity(dayAfter.toEpochDay(),
+            "Publikacja: niedziela, 13:40 (Bm)\nAktualizacja: niedziela, 20:43 (Bm)"))
+        assertFalse(repo.observeNotices(LocalDate.now()).first()[dayAfter]?.hasContent == true)
     }
 }

@@ -122,7 +122,7 @@ class LessonReminderScheduler @Inject constructor(
             settings.groupSelections(classId).first()
         )
         val lesson = LessonReminders.due(lessons, number, start, now, settings.reminderSettings.first()) ?: return null
-        val (what, body) = LessonReminders.describe(lesson, settings.subjectStyles.first())
+        val (what, body) = LessonReminders.describe(settings.teacherAliases.first().lesson(lesson), settings.subjectStyles.first())
         prefs().edit().putString(KEY_HANDLED, "$classId|$key").apply()
         Delivery(lesson.id.hashCode(), LessonReminders.title(what, start, now), body,
             LocalDateTime.of(lesson.date, lesson.timeTo))

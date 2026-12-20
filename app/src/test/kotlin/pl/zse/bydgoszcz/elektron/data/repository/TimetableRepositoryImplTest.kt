@@ -1,7 +1,13 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import pl.zse.bydgoszcz.elektron.data.local.TeacherEntity
 import pl.zse.bydgoszcz.elektron.data.local.SubstitutionEntity
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -48,6 +54,28 @@ class TimetableRepositoryImplTest {
     }
 
     @After fun tearDown() = db.close()
+
+    @Test fun teacherChangeUpdatesTheOpenPlanWithoutRewritingLessons() = runBlocking {
+        repo.syncTimetable("o3", monday)
+        val seen = withTimeout(8_000) {
+            repo.observeLessons("o3", monday, monday).onEach { lessons ->
+                if (lessons.single().groups.single().teacherFullName == null) {
+                    db.teacherDao().upsertAll(listOf(TeacherEntity("Ch", "J.Kowalski", "n1")))
+                }
+            }.take(2).toList()
+        }
+        assertEquals("J. Kowalski", seen.last().single().groups.single().teacherFullName)
+        assertEquals(seen.last(), repo.getLessonsOnce("o3", monday, monday))
+        assertEquals(seen.last(), repo.observeAllLessons(monday, monday).first())
+    }
+
+    @Test fun lessonWithoutGroupsIsStillVisible() = runTest {
+        db.lessonDao().upsertAll(listOf(LessonEntity("empty", "o3", "1A", monday.toEpochDay(),
+            1, 1, "08:00", "08:45", "Zajęcia w auli")))
+        val lesson = repo.getLessonsOnce("o3", monday, monday).single()
+        assertTrue(lesson.groups.isEmpty())
+        assertEquals("Zajęcia w auli", lesson.note)
+    }
 
     @Test
     fun templateIsStoredForFourWeeks() = runTest {

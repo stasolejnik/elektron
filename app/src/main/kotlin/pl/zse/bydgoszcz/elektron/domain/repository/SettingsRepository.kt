@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.domain.repository
 
+import pl.zse.bydgoszcz.elektron.domain.model.TeacherAliases
 import java.time.LocalDate
 import pl.zse.bydgoszcz.elektron.domain.model.AccentSetting
 import pl.zse.bydgoszcz.elektron.domain.model.WidgetLook
@@ -84,6 +85,8 @@ interface SettingsRepository {
     /** Własne nazwy i kolory przedmiotów (klucz: przedmiot bez sufiksu grupy). */
     val subjectStyles: Flow<Map<String, SubjectStyle>>
     suspend fun setSubjectStyle(subject: String, style: SubjectStyle)
+    val teacherAliases: Flow<TeacherAliases>
+    suspend fun setTeacherAlias(teacher: String, name: String?)
 
     val timetableLook: Flow<TimetableLook>
     suspend fun setTimetableLook(look: TimetableLook)

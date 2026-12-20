@@ -1,6 +1,7 @@
 package pl.zse.bydgoszcz.elektron.data.local
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -64,13 +65,31 @@ interface RoomDao {
     suspend fun deleteExcept(keep: List<String>)
 }
 
+/** Jeden odczyt i wspólna obserwacja trzech tabel. LEFT JOIN zachowuje lekcje bez nauczyciela lub grup. */
+data class TimetableRow(
+    @Embedded val lesson: LessonEntity,
+    @Embedded val group: LessonGroupEntity?,
+    val currentName: String?
+)
+
+private const val PLAN = """
+    SELECT l.*, g.*, t.fullName AS currentName FROM lessons l
+    LEFT JOIN lesson_groups g ON g.lessonId = l.id
+    LEFT JOIN teachers t ON t.code = g.teacherCode
+    WHERE l.dateEpochDay BETWEEN :fromDay AND :toDay
+"""
+private const val CLASS_PLAN = PLAN + " AND l.classId = :classId ORDER BY l.dateEpochDay, l.number, g.sortOrder"
+
 @Dao
 interface LessonDao {
-    @Query("SELECT * FROM lessons WHERE classId = :classId AND dateEpochDay BETWEEN :fromDay AND :toDay ORDER BY dateEpochDay, number")
-    fun observeForRange(classId: String, fromDay: Long, toDay: Long): Flow<List<LessonEntity>>
+    @Query(CLASS_PLAN)
+    fun observePlan(classId: String, fromDay: Long, toDay: Long): Flow<List<TimetableRow>>
 
-    @Query("SELECT * FROM lessons WHERE dateEpochDay BETWEEN :fromDay AND :toDay ORDER BY dateEpochDay, classId, number")
-    fun observeAllForRange(fromDay: Long, toDay: Long): Flow<List<LessonEntity>>
+    @Query(PLAN + " ORDER BY l.dateEpochDay, l.classId, l.number, g.sortOrder")
+    fun observeAllPlans(fromDay: Long, toDay: Long): Flow<List<TimetableRow>>
+
+    @Query(CLASS_PLAN)
+    suspend fun getPlan(classId: String, fromDay: Long, toDay: Long): List<TimetableRow>
 
     @Query("SELECT * FROM lessons WHERE classId = :classId AND dateEpochDay BETWEEN :fromDay AND :toDay ORDER BY dateEpochDay, number")
     suspend fun getForRange(classId: String, fromDay: Long, toDay: Long): List<LessonEntity>

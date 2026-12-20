@@ -167,7 +167,7 @@ internal fun SettingsHome(
                         if (wallpaper) "$theme · kolory z tapety"
                         else "$theme · ${ACCENT_LABELS[state.accent.color].orEmpty().lowercase()} · ${LOOK_LABELS[state.baseLook.look].orEmpty().lowercase()}") { onOpen(SettingsPage.LOOK) }
                     CategoryDivider()
-                    CategoryRow(Icons.Outlined.CalendarMonth, "Plan lekcji", "Nazwy i kolory przedmiotów, sala, nauczyciel") { onOpen(SettingsPage.PLAN) }
+                    CategoryRow(Icons.Outlined.CalendarMonth, "Plan lekcji", "Nazwy przedmiotów i nauczycieli, kolory") { onOpen(SettingsPage.PLAN) }
                     CategoryDivider()
                     CategoryRow(Icons.Outlined.DirectionsBus, "Przejazdy",
                         if (transit.visible || transit.showOnDashboard) transit.destination?.name ?: "Wybierz swój przystanek" else "Wyłączone") { onOpen(SettingsPage.TRANSIT) }
@@ -190,7 +190,7 @@ internal fun SettingsHome(
                             state.updateChannel.label) { onOpen(SettingsPage.UPDATES) }
                     }
                     CategoryDivider()
-                    CategoryRow(Icons.Outlined.Storage, "Dane", "Dane podręczne, usunięcie wszystkich danych") { onOpen(SettingsPage.DATA) }
+                    CategoryRow(Icons.Outlined.Storage, "Dane", "Czyszczenie pamięci i reset") { onOpen(SettingsPage.DATA) }
                     CategoryDivider()
                     CategoryRow(Icons.Outlined.Info, "O aplikacji", modifier = Modifier.tourTarget("settings:about"), summary = "Wersja ${BuildConfig.VERSION_NAME} · zgłoś problem") { onOpen(SettingsPage.ABOUT) }
                     if (devMode) {

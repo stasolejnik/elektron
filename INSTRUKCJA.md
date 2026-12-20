@@ -99,6 +99,13 @@ Przyciski nad planem:
 - **Plany nauczycieli i sal** (ikona budynku) - patrz [niżej](#plany-nauczycieli-i-sal-wolne-sale);
 - **Udostępnij** - dzień albo tydzień jako tekst albo [eksport do kalendarza](#eksport-do-kalendarza).
 
+**Własne nazwy.** W **Ustawieniach → Plan lekcji → Przedmioty i nauczyciele** wybierz
+**Nauczyciele**. Na liście są osoby z Twoich lekcji i grup. Wpisz nazwisko, skrót lub własną nazwę,
+żeby przeszukać całą szkołę, także bez polskich znaków. Wyczyść pole, żeby wrócić do swojej listy.
+Dotknij osoby, wpisz nazwę i wybierz **Zapisz**. Przycisk **Przywróć** przywraca nazwisko ze szkoły.
+Własne nazwy zobaczysz też w zastępstwach, Planach szkoły, widżetach i powiadomieniach.
+W udostępnionym planie, zastępstwach i kalendarzu zostają nazwiska ze szkoły.
+
 ## Zastępstwa
 
 **Wycofane zastępstwo.** Jeśli szkoła usunie znany już wpis Twojej klasy i grupy, dostaniesz
@@ -109,6 +116,10 @@ odczyt tego dnia i pomija lekcje, które już się skończyły.
 Zakładka pokazuje zmiany dla Twojej klasy i grup na kolejne dni oraz **informacje szkoły** dopisane pod datą,
 zawsze w całości i z obrazkami. Dotknięcie zastępstwa otwiera tę lekcję w planie. Zastępstwo znika z zakładki
 po swojej lekcji, ale zostaje w planie. Nieobsadzony etat (w systemie szkoły „Vacat”) widać jako „wakat”.
+
+Uwagi szkoły widać pod szczegółami zastępstwa. Gdy szkoła wypisze uwagi dla kilku grup,
+każda grupa ma osobny wiersz. Godziny publikacji i aktualizacji z podpisem autora
+nie tworzą osobnej informacji szkoły.
 
 Zastępstwo, które pojawiło się od Twojego poprzedniego wejścia do zakładki, ma plakietkę **„Nowe”**, a to,
 w którym szkoła coś poprawiła (sala, zastępca, uwagi), plakietkę **„Zmienione”**. Plakietki znikają przy
@@ -150,10 +161,10 @@ plan, poza nimi strona główna).
 | **Zastępstwa** | Nadchodzące zastępstwa Twojej klasy i grup. |
 | **Przejazdy** | Najbliższe kursy: rano do szkoły, po lekcjach ze szkoły. |
 
-Najprościej dodasz je w **Ustawieniach → Widżety → Dodaj na ekran główny**, a potem przesuniesz i zmienisz
-ich rozmiar. Gdy tej sekcji nie ma (niektóre ekrany główne nie pozwalają aplikacjom dodawać widżetów),
-przytrzymaj puste miejsce na ekranie głównym, wybierz **Widżety** i znajdź eLektron. W tych samych
-ustawieniach wybierzesz przezroczystość tła i to, czy pokazywać salę i nauczyciela.
+W **Ustawieniach → Widżety → Dodaj na ekran główny** dotknij nazwy widżetu lub plusa.
+Po dodaniu możesz go przesunąć i zmienić jego rozmiar. Jeśli telefon nie pozwala dodać widżetu
+z aplikacji, przytrzymaj puste miejsce na ekranie głównym i wybierz **Widżety → eLektron**.
+W ustawieniach widżetów w aplikacji wybierzesz przezroczystość tła i to, czy pokazywać salę i nauczyciela.
 
 Dotknięcie lekcji w widżecie otwiera jej szczegóły w planie. Gdy lekcje nie mieszczą się w widżecie
 **Plan dnia**, przewiń listę palcem. Widżet **Przejazdy** sam sprawdza połączenia w ciągu dnia (od 6:00
@@ -271,7 +282,7 @@ Przycisk włączysz albo wyłączysz w **Ustawieniach → Pasek nawigacji**; po 
 | **Powiadomienia** | Zastępstwa, zastępstwa bez przypisanej klasy, ogłoszenia, informacje szkoły, powiadomienia na żywo, ciche godziny, przypomnienia o lekcjach i notatkach; w wersji z GitHuba także powiadomienie o nowej wersji. |
 | **Strona główna** | Ekran startowy i karty: następna lekcja, kolejna lekcja, czas do końca lekcji, zastępstwa, ogłoszenia, informacje szkoły, Przejazdy. |
 | **Wygląd** | Motyw, kolor akcentu, kolor tła, kolory z tapety (Android 12+), kolor zastępstw (gotowy albo własny, z podglądem) i ikonę aplikacji (granatową albo cyjanową). |
-| **Plan lekcji** | Własne nazwy i kolory przedmiotów, sala i nauczyciel w planie. |
+| **Plan lekcji** | Własne nazwy przedmiotów i nauczycieli, kolory przedmiotów, sala i nauczyciel w planie. |
 | **Przejazdy** | Zakładkę i kartę, Twój przystanek, przystanek przy szkole, inne przystanki przy szkole (do 1 km), przesiadki, kursy na czas przed lekcją. |
 | **Pasek nawigacji** | Przycisk „Więcej” i widoczne zakładki. |
 | **Widżety** | Przezroczystość, salę i nauczyciela, dodawanie widżetów na ekran główny. |

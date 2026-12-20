@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -89,10 +90,16 @@ private fun Lists(vm: SchoolPlansViewModel, tab: Int, onTab: (Int) -> Unit, onOp
     when (tab) {
         0 -> {
             val teachers by vm.teachers.collectAsStateWithLifecycle()
-            SearchList(teachers, "Szukaj nauczyciela (nazwisko albo skrót)", "Brak listy nauczycieli. Odśwież plan lekcji, gdy będzie internet.",
-                matches = { p, q -> searchable(p.name).contains(q) || searchable(p.code).contains(q) }, itemKey = { it.id },
+            val aliases = LocalPersonalization.current.teachers
+            SearchList(teachers, "Szukaj nauczyciela", "Brak listy nauczycieli. Odśwież plan lekcji, gdy będzie internet.",
+                matches = { p, q ->
+                    searchable(p.name).contains(q) || searchable(p.code).contains(q) ||
+                        aliases.names[p.name]?.let { searchable(it).contains(q) } == true
+                }, itemKey = { it.id },
                 section = { it.sortKey.firstOrNull()?.uppercaseChar()?.toString() ?: "#" }) { p ->
-                PlanItemCard(lead = p.code, title = p.name, onClickLabel = "Pokaż plan nauczyciela") { onOpen(ScheduleTarget(p.id)) }
+                val alias = aliases.names[p.name]
+                PlanItemCard(lead = p.code, title = alias ?: p.name, subtitle = p.name.takeIf { alias != null },
+                    onClickLabel = "Pokaż plan nauczyciela") { onOpen(ScheduleTarget(p.id)) }
             }
         }
         1 -> {
@@ -139,7 +146,7 @@ private fun <T> SearchList(
         items.isEmpty() -> Message(empty)
         else -> {
             val q = remember(query) { searchable(query.trim()) }
-            val shown = remember(items, q) { if (q.isEmpty()) items else items.filter { matches(it, q) } }
+            val shown = remember(items, q, matches) { if (q.isEmpty()) items else items.filter { matches(it, q) } }
             if (shown.isEmpty()) Message("Nic nie pasuje do „${query.trim()}”.")
             val listState = key(q) { rememberLazyListState() }
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),

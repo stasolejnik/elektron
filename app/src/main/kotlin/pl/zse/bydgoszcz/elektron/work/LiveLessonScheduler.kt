@@ -113,7 +113,10 @@ class LiveLessonScheduler @Inject constructor(
         val hidden = settings.liveHiddenDay.first() == today.toEpochDay()
         val styles = runCatchingCancellable { settings.subjectStyles.first() }.getOrDefault(emptyMap())
         val noteMap = runCatchingCancellable { notes.notes.first() }.getOrDefault(emptyList()).associateBy { it.key }
-        val content = if (hidden) null else LiveLesson.content(lessons, now, styles, noteMap)
+        val content = if (hidden) null else {
+            val teachers = settings.teacherAliases.first()
+            LiveLesson.content(teachers.lessons(lessons), now, styles, noteMap)
+        }
         val promotable = if (content == null) { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID); null }
             else post(content, now)
         // Ukryte dziś - następna granica dopiero jutro (bez budzenia na dzisiejsze dzwonki).

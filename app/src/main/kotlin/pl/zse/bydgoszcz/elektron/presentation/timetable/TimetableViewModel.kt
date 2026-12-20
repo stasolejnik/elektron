@@ -173,11 +173,12 @@ class TimetableViewModel @Inject constructor(
             val data: Flow<List<DayColumn>?> = if (cid == null) flowOf(emptyList())
             else combine(
                 repo.observeLessons(cid, monday, monday.plusDays(4)),
-                settings.activeGroupSelections
+                settings.groupSelections(cid)
             ) { raw, sel -> LessonGroups.filter(raw, sel) }.map { lessons ->
+                val byDay = lessons.groupBy { it.date }
                 (0L..4L).map { i ->
                     val d = monday.plusDays(i)
-                    DayColumn(d, d.dayOfWeek, lessons.filter { it.date == d }.sortedBy { it.number })
+                    DayColumn(d, d.dayOfWeek, byDay[d].orEmpty().sortedBy { it.number })
                 }
             }
             data.onStart { emit(null) }
@@ -208,7 +209,7 @@ class TimetableViewModel @Inject constructor(
             if (raw.isEmpty()) return@withContext null
             val className = raw.first().className
             val to = export.endDate(range, today, className)
-            val stored = LessonGroups.filter(raw, settings.activeGroupSelections.first())
+            val stored = LessonGroups.filter(raw, settings.groupSelections(cid).first())
             CalendarLessons(from, to, className, export.project(stored, export.schoolDays(from, to, className) - daysOff.first()))
         }
 
@@ -346,7 +347,7 @@ class TimetableViewModel @Inject constructor(
         val found = withTimeoutOrNull(LESSON_WAIT_MS) {
             combine(
                 repo.observeLessons(cid, monday, monday.plusDays(4)),
-                settings.activeGroupSelections,
+                settings.groupSelections(cid),
                 _syncingWeek
             ) { raw, sel, syncing ->
                 when {

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.testutil
 
+import pl.zse.bydgoszcz.elektron.domain.model.TeacherAliases
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -58,6 +59,11 @@ class FakeSettings(
     override suspend fun setAccent(value: AccentSetting) {}
     override val widgetLook: Flow<WidgetLook> = flowOf(WidgetLook())
     override suspend fun setWidgetLook(value: WidgetLook) {}
+    override val teacherAliases = kotlinx.coroutines.flow.MutableStateFlow(TeacherAliases())
+    override suspend fun setTeacherAlias(teacher: String, name: String?) {
+        val old = teacherAliases.value.names
+        teacherAliases.value = TeacherAliases(if (name == null) old - teacher else old + (teacher to name))
+    }
     override val subjectStyles: Flow<Map<String, SubjectStyle>> = flowOf(emptyMap())
     override suspend fun setSubjectStyle(subject: String, style: SubjectStyle) {}
     override val timetableLook: Flow<TimetableLook> = flowOf(TimetableLook())

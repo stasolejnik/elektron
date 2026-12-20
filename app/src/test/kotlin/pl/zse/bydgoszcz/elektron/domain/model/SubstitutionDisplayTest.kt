@@ -21,6 +21,16 @@ class SubstitutionDisplayTest {
         assertTrue(SubstitutionDisplay.freesLesson(sub("Uczniowie zwolnieni do domu", null)))
     }
 
+    @Test fun groupInstructionsWrapOnlyOnScreenAndLeavePunctuationIntact() {
+        val note = "1 gr. j.angielski, 2gr. przychodzi później"
+        val s = sub("226", "K. Nowak", note)
+        assertEquals("Grupa 1: j. angielski\nGrupa 2: przychodzi później", SubstitutionDisplay.noteForScreen(s))
+        assertEquals(note, SubstitutionDisplay.notes(s))
+        val other = "Zabrać zeszyty, 2 gr. przychodzi później"
+        assertEquals(other, SubstitutionDisplay.noteForScreen(s.copy(notes = other)))
+        assertNull(SubstitutionDisplay.noteForScreen(s.copy(notes = "matematyka")))
+    }
+
     @Test
     fun rooms() {
         listOf("211", "pc2", "W-6", "105", "PC3").forEach { assertTrue(it, SubstitutionDisplay.isRoom(it)) }

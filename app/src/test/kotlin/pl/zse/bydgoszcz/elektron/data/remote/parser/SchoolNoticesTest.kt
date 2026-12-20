@@ -127,6 +127,18 @@ class SchoolNoticesTest {
         }
     }
 
+    @Test fun signatureAfterPublicationTimeIsMetadataOnly() {
+        val lines = "Publikacja: niedziela, 13:40 (Bm)<br>Aktualizacja: niedziela, 20:43 (Bm)"
+        fun notice(text: String) = ZastepstwaParser.notices(Jsoup.parse(
+            "<table><tr><td>Zastępstwa w dniu 21.12.2026<br>$text</td></tr></table>")).values.single()
+        assertFalse(notice(lines).hasContent)
+        val mixed = notice("Apel w auli<br>$lines")
+        assertEquals("Apel w auli", mixed.text)
+        assertEquals("Aktualizacja: niedziela, 20:43 (Bm)", mixed.updated)
+        assertFalse(ZastepstwaParser.isPublicationLine("Aktualizacja planu o 13:40 (Bm)"))
+        assertFalse(ZastepstwaParser.isPublicationLine("Publikacja: niedziela, 13:40 (apel)"))
+    }
+
     @Test fun shortPublicationLineIsNotNoticeText() {
         // Prawdziwa linia z 3.11.2026 - dawniej powiadomienie "Informacja szkoły · jutro" z samą godziną publikacji.
         assertTrue(ZastepstwaParser.isPublicationLine("Publikacja dn. 03.11.26 godz. 17:22"))

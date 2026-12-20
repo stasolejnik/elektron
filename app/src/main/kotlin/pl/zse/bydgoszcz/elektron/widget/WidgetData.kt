@@ -208,7 +208,8 @@ object WidgetDataLoader {
         val look = runCatchingCancellable { ep.settings().widgetLook.first() }.getOrDefault(WidgetLook())
         val notes = runCatchingCancellable { ep.lessonNotes().notes.first() }.getOrDefault(emptyList())
         val dayEnd = runCatchingCancellable { ep.settings().showDayEnd.first() }.getOrDefault(false)
-        return buildState(lessons, nowDt, styles, look, notes, dayEnd)
+        val teachers = ep.settings().teacherAliases.first()
+        return buildState(teachers.lessons(lessons), nowDt, styles, look, notes, dayEnd)
     }
 
     /**
@@ -313,12 +314,14 @@ object WidgetDataLoader {
         val ends = SubstitutionRelevance.lessonEnds(lessons, today)
         val notesByKey = runCatchingCancellable { ep.lessonNotes().notes.first() }.getOrDefault(emptyList()).associateBy { it.key }
         val shownLessons = LessonGroups.filter(lessons, groups).associateBy { LessonNote.key(it) }
+        val teachers = ep.settings().teacherAliases.first()
         val subs = ep.substitutions().getAllFrom(today)
             .asSequence()
             .filter { SubstitutionRelevance.matchesClass(it, short) }
             .filter { LessonGroups.substitutionRelevant(it, lessons, groups) }
             .filterNot { SubstitutionRelevance.isOver(it, nowDt, ends) }   // jak zakładka i strona główna
             .sortedWith(compareBy({ it.date }, { it.lessonNumber }))
+            .map(teachers::substitution)
             .map { s ->
                 WidgetSubstitution(
                     target = LessonTarget(s.date, s.lessonNumber),

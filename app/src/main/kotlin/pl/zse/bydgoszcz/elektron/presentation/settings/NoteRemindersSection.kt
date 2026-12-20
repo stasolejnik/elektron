@@ -29,10 +29,10 @@ internal fun NoteRemindersSection(enabled: Boolean, ready: Boolean, timing: Note
     var allowed by remember { mutableStateOf(canNotify()) }
     OnResume { allowed = canNotify(); onResume() }
     GroupedSection("Notatki do lekcji", icon = Icons.Outlined.EditNote,
-        footer = "Przytrzymaj przyszłą lekcję w planie, aby zapisać notatkę. Gdy dodasz ją zbyt późno, przypomnienie przyjdzie możliwie szybko.") {
+        footer = "Przytrzymaj przyszłą lekcję, żeby dodać notatkę.") {
         if (!ready) Text("Nie udało się jeszcze odczytać notatek.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
-        ActionRow("Moje notatki", trailingChevron = true, enabled = ready) { onOpenNotes() }
+        ActionRow("Moje notatki", leading = Icons.Outlined.EditNote, trailingChevron = true, enabled = ready) { onOpenNotes() }
         RowDivider()
         SwitchRow("Przypomnienia o notatkach", enabled, onChange = onChange)
         if (enabled) {
