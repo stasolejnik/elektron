@@ -12,9 +12,16 @@ object Changelog {
         "Własne nazwy nauczycieli. W Ustawieniach wybierz Plan lekcji → Przedmioty i nauczyciele. Widzisz osoby ze swoich grup, a po wpisaniu nazwiska, skrótu lub własnej nazwy przeszukasz całą szkołę.",
         "Uwagi pod zastępstwem mają całą szerokość karty. Dopiski dla poszczególnych grup widać w osobnych wierszach.",
         "Godzina publikacji lub aktualizacji z podpisem autora nie pojawia się już jako informacja szkoły w Zastępstwach, Ogłoszeniach ani powiadomieniach.",
+        "W Przejazdach koniec odświeżania nie przerywa już doładowywania kolejnych kursów.",
+        "Eksport do kalendarza zachowuje wybrany plan po obrocie telefonu w oknie zapisu. Brakujący tydzień korzysta z wcześniejszego planu. Kolejny eksport nie nadpisuje udostępnionego pliku.",
         "Przy zmianach zastępstw aplikacja ponownie wykorzystuje wczytany plan. Poprawione nazwiska nauczycieli widać bez ponownego pobierania lekcji.",
+        "Po błędzie odczytu ogłoszenie można otworzyć ponownie. Jeśli udało się dodać zakładkę, a pobranie treści się nie powiodło, aplikacja o tym poinformuje.",
+        "W Moich notatkach łatwiej otworzysz lekcję. Przed usunięciem zobaczysz przedmiot i datę. Jeśli notatka w międzyczasie się zmieniła, aplikacja poprosi o ponowne sprawdzenie.",
+        "Przy dużej czcionce przyciski w notatkach i eksporcie planu układają się w kolejnych wierszach.",
         "Widżet dodasz przyciskiem z plusem. Jeśli telefon na to nie pozwala, zobaczysz krótką instrukcję. W ustawieniach są krótsze podpowiedzi.",
-        "W Przejazdach i Ogłoszeniach przyciski zachowują rozmiar podczas wczytywania kolejnych wyników."
+        "Mniejsze przyciski podglądu planu, zastępstw innych grup i odświeżania planów sal. Przy dużej czcionce data ogłoszenia i informacja o dostępności offline mogą zająć osobne wiersze.",
+        "W Przejazdach i Ogłoszeniach przyciski zachowują rozmiar podczas wczytywania kolejnych wyników.",
+        "Podczas wyszukiwania przystanków prośba o dokładniejszą nazwę pojawia się tylko wtedy, gdy są jeszcze inne wyniki."
     )
 
     val entries: List<Entry> = listOf(

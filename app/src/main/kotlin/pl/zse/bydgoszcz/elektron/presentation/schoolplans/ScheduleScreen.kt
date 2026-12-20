@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import pl.zse.bydgoszcz.elektron.presentation.common.PlanModeSwitch
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonNumber
@@ -115,7 +116,7 @@ internal fun ScheduleScreen(
         SchoolPlansViewModel.ScheduleState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         is SchoolPlansViewModel.ScheduleState.Failed -> Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Nie udało się pobrać planu. ${state.message}", style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { vm.open(id, force = true) }) { Text("Spróbuj ponownie") }
+            PagingButton("Spróbuj ponownie", retry = true) { vm.open(id, force = true) }
         }
         is SchoolPlansViewModel.ScheduleState.Ready -> {
             val loaded = state.loaded

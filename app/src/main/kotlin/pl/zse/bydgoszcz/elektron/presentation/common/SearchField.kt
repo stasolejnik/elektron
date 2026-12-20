@@ -22,16 +22,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun SearchField(query: String, hint: String, onQuery: (String) -> Unit) {
+internal fun SearchField(query: String, hint: String, enabled: Boolean = true, onQuery: (String) -> Unit) {
     val focus = LocalFocusManager.current
     TextField(
-        value = query,
+        value = query, enabled = enabled,
         onValueChange = onQuery,
         placeholder = { Text(hint) },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = {
             if (query.isNotEmpty()) {
-                IconButton(onClick = { onQuery(""); focus.clearFocus() }) {
+                IconButton(enabled = enabled, onClick = { onQuery(""); focus.clearFocus() }) {
                     Icon(Icons.Filled.Close, contentDescription = "Wyczyść wyszukiwanie")
                 }
             }

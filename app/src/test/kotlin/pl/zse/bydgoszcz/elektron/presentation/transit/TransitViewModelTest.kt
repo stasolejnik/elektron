@@ -254,6 +254,8 @@ class TransitViewModelTest {
         val plans = AtomicInteger()
         val firstStarted = CountDownLatch(1)
         val releaseFirst = CountDownLatch(1)
+        val nextPageStarted = CountDownLatch(1)
+        val releaseNextPage = CountDownLatch(1)
         val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
             val request = chain.request()
             val json = when {
@@ -266,6 +268,10 @@ class TransitViewModelTest {
                         firstStarted.countDown()
                         check(releaseFirst.await(10, TimeUnit.SECONDS))
                         DEBUG += "req1 released canceled=${chain.call().isCanceled()}"
+                    }
+                    if (n == 7) {
+                        nextPageStarted.countDown()
+                        check(releaseNextPage.await(10, TimeUnit.SECONDS))
                     }
                     val buffer = Buffer(); request.body!!.writeTo(buffer)
                     val body = org.json.JSONObject(buffer.readUtf8())
@@ -305,14 +311,18 @@ class TransitViewModelTest {
             vm.journeyLoading.first { !it }
             assertEquals(3, vm.journeys.value!!.journeys.size)
             assertEquals(6, plans.get())
-            vm.stopJourneySession(consumer)
+            // Żądanie od razu po odświeżeniu nie może zniknąć w kończącym się zadaniu.
             vm.loadJourneys(more = true, minimumCount = 6)
+            withContext(Dispatchers.IO) { assertTrue(DEBUG.toString(), nextPageStarted.await(10, TimeUnit.SECONDS)) }
+            assertTrue("Kolejna strona wciąż czeka na odpowiedź", vm.moreLoading.value)
+            releaseNextPage.countDown()
             vm.moreLoading.first { !it }
-            assertEquals(6, vm.journeys.value!!.journeys.size)
+            assertEquals(DEBUG.toString(), 6, vm.journeys.value!!.journeys.size)
+            vm.stopJourneySession(consumer)
             assertEquals(9, plans.get())
             assertEquals(6, vm.journeys.value!!.journeys.map { it.key }.distinct().size)
         } finally {
-            releaseFirst.countDown()
+            releaseFirst.countDown(); releaseNextPage.countDown()
             owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
             Dispatchers.resetMain(); directory.deleteRecursively()

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.setup
 
+import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -93,7 +93,7 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
                     }
                 }
                 else -> {
-                    item { TextButton(onClick = viewModel::refresh) { Text("Odśwież listę") } }
+                    item { PagingButton("Odśwież listę", retry = true, onClick = viewModel::refresh) }
                     items(classes, key = { it.id }) { c ->
                         ElektronCard(onClick = { viewModel.selectClass(c.id) }) {
                             Text(c.fullName, Modifier.padding(horizontal = 18.dp, vertical = 16.dp),

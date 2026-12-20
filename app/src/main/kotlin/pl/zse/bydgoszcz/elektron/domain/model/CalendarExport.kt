@@ -78,14 +78,19 @@ object CalendarExport {
      */
     fun project(stored: List<Lesson>, days: List<LocalDate>): List<Lesson> {
         if (stored.isEmpty()) return emptyList()
-        val byDate = stored.groupBy { it.date }
-        val storedWeeks = stored.map { it.date.with(DayOfWeek.MONDAY) }.toSet()
-        val lastWeek = storedWeeks.max()
-        val template = stored.filter { it.date.with(DayOfWeek.MONDAY) == lastWeek }.groupBy { it.date.dayOfWeek }
+        // Nowego planu nie cofamy do wcześniejszych tygodni, nawet gdy w bazie jest luka.
+        val weeks = stored.groupBy { it.date.with(DayOfWeek.MONDAY) }
+            .mapValues { (_, rows) -> rows.groupBy { it.date.dayOfWeek } }
+            .toMap(java.util.TreeMap())
         return days.flatMap { day ->
-            val source = if (day.with(DayOfWeek.MONDAY) in storedWeeks) byDate[day].orEmpty()
-                else template[day.dayOfWeek].orEmpty().map { it.copy(id = "${it.classId}|${day.toEpochDay()}|${it.number}", date = day) }
-            source.map { it.regular().copy(substitution = null, substitutions = emptyList(), note = null) }.sortedBy { it.number }
+            val template = weeks.floorEntry(day.with(DayOfWeek.MONDAY))?.value ?: return@flatMap emptyList()
+            template[day.dayOfWeek].orEmpty().map { entry ->
+                val base = if (entry.date == day) entry else entry.copy(
+                    id = "${entry.classId}|${day.toEpochDay()}|${entry.number}", date = day
+                )
+                base.regular().copy(substitution = null, substitutions = emptyList(), possibleSubstitutions = emptyList(),
+                    personalDayOff = false, note = null)
+            }.sortedBy { it.number }
         }
     }
 

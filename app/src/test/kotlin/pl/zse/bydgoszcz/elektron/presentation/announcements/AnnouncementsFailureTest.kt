@@ -45,6 +45,9 @@ class AnnouncementsFailureTest {
 
     @Test fun unsuccessfulNetworkRefreshDisplaysErrorInsteadOfSilentlyKeepingOldList() = failureCase(4)
 
+    @Test fun failedDownloadAfterBookmarkDoesNotCrashOrReportFailedBookmark() = failureCase(5)
+    @Test fun articleObserverCanRecoverAfterReadError() = failureCase(6)
+
     private fun failureCase(kind: Int) = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val db = inMemoryDb()
@@ -58,6 +61,11 @@ class AnnouncementsFailureTest {
             val repo = object : AnnouncementsRepository by fixture.announcementsRepo {
                 override fun observeAll(): Flow<List<Announcement>> = flowOf(emptyList())
                 override val archiveGeneration = flowOf(0L)
+                override suspend fun toggleFavorite(id: String) = Unit
+                override fun observeById(id: String): Flow<Announcement?> = flow {
+                    if (kind == 6 && failed) throw IOException("Brak odczytu")
+                    emit(Announcement(id, "Ogłoszenie", "", Instant.EPOCH, null, null, null, AnnouncementSource.RSS_NEWS, true))
+                }
                 override suspend fun count(): Int { if (failed) throw IOException("Baza niedostępna"); return 0 }
                 override suspend fun loadOlder() = Result.success(AnnouncementsRepository.OlderResult(0, true))
                 override suspend fun resetArchive(clear: suspend () -> Unit) { if (kind != 4) throw IOException("Błąd zapisu"); clear() }
@@ -71,6 +79,19 @@ class AnnouncementsFailureTest {
             val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
             vm.state.first { it.ready }
             when (kind) {
+                5 -> {
+                    vm.toggleFavorite("id")
+                    assertTrue(vm.message.first { it != null }!!.contains("Dodano do ulubionych"))
+                }
+                6 -> {
+                    val read = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.article.collect {} }
+                    vm.openArticle("id")
+                    assertTrue(vm.message.first { it != null }!!.contains("odczytać ogłoszenia"))
+                    failed = false
+                    vm.openArticle("id")
+                    assertEquals("id", vm.article.first { it != null }!!.id)
+                    read.cancel()
+                }
                 0 -> {
                     vm.loadMore()
                     val state = vm.state.first { it.loadMoreError && !it.isLoadingMore }

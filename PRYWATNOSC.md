@@ -130,7 +130,9 @@ i zastępstwa) albo plik kalendarza z lekcjami do aplikacji, którą sam wybierz
 Udostępnianie zastępstw działa tak samo. Twoje notatki nie są dodawane do udostępnianych treści.
 
 Plik kalendarza (.ics) powstaje na telefonie. Aplikacja niczego przy tym nie wysyła - plik trafia tam, gdzie go
-otworzysz, udostępnisz albo zapiszesz.
+otworzysz, udostępnisz albo zapiszesz. Każdy eksport ma osobny plik w pamięci podręcznej aplikacji.
+Po zapisie lub anulowaniu aplikacja usuwa plik roboczy. Przy kolejnym eksporcie usuwa też pliki
+starsze niż doba. Android może wcześniej zwolnić pamięć podręczną.
 
 ## Notatki do lekcji
 

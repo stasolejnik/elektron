@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.substitutions
 
+import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import androidx.compose.runtime.getValue
 import pl.zse.bydgoszcz.elektron.presentation.common.SubstitutionContent
 import android.content.Intent
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.alpha
-import androidx.compose.material3.TextButton
 import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
 import pl.zse.bydgoszcz.elektron.presentation.common.revealWhen
 import androidx.compose.ui.text.style.TextAlign
@@ -238,13 +238,11 @@ fun SubstitutionsScreen(
                 // Zastępstwa innych grup klasy: domyślnie ukryte, na żądanie przygaszone.
                 if (otherGroups.isNotEmpty()) {
                     item(key = "other_toggle") {
-                        TextButton(
-                            onClick = viewModel::toggleOtherGroups,
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-                        ) {
-                            Text(
+                        Box(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            PagingButton(
                                 if (showOtherGroups) "Ukryj zastępstwa innych grup"
-                                else "Pokaż zastępstwa innych grup (${otherGroups.size})"
+                                else "Pokaż zastępstwa innych grup (${otherGroups.size})",
+                                earlier = showOtherGroups, onClick = viewModel::toggleOtherGroups
                             )
                         }
                     }

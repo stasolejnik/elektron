@@ -65,21 +65,25 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val stale by viewModel.stale.collectAsStateWithLifecycle()
-    val matches by viewModel.matchingStops.collectAsStateWithLifecycle()
-    val origins by viewModel.originStops.collectAsStateWithLifecycle()
+    val mapStops by (if (origin) viewModel.originStops else viewModel.matchingStops).collectAsStateWithLifecycle()
     val writeError by viewModel.settingsError.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val mapStops = if (origin) origins else matches
-    val recent = remember(settings.preferences, mapStops, query, origin) {
-        val history = if (origin) settings.preferences.recentOrigins else settings.preferences.recentDestinations
-        val available = mapStops.associateBy { it.key }
+    val history = if (origin) settings.preferences.recentOrigins else settings.preferences.recentDestinations
+    val available = remember(mapStops, history) {
+        if (history.isEmpty()) emptyMap()
+        else {
+            val keys = history.mapTo(HashSet()) { it.key }
+            mapStops.asSequence().filter { it.key in keys }.take(keys.size).associateBy { it.key }
+        }
+    }
+    val recent = remember(history, available, query) {
         val words = SearchText.normalize(query).split(' ').filter { it.isNotBlank() }
         history.map { available[it.key] ?: it }.filter { stop ->
             val name = SearchText.normalize(stop.name)
             words.all { it in name }
         }.take(5)
     }
-    val results = mapStops.filterNot { candidate -> recent.any { it.key == candidate.key } }.take(80)
+    val page = remember(mapStops, recent) { stopPage(mapStops, recent) }
     // "Szkoła" na liście, gdy wyszukiwanie jest puste albo pasuje do tej nazwy.
     val schoolMatches = remember(query) {
         val words = SearchText.normalize(query).split(' ').filter { it.isNotBlank() }
@@ -113,12 +117,8 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
                     Tab(selected = !mapMode, onClick = { mapMode = false }, text = { Text("Lista") })
                     Tab(selected = mapMode, onClick = { focus.clearFocus(); keyboard?.hide(); mapMode = true }, text = { Text("Mapa") })
                 }
-                OutlinedTextField(value = query, onValueChange = { viewModel.query.value = it.take(200) },
-                    label = { Text("Szukaj przystanku") }, placeholder = { Text("Wpisz nazwę, np. Rondo Jagiellonów") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !saving,
-                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { viewModel.query.value = "" }, enabled = !saving) {
-                        Icon(Icons.Filled.Close, "Wyczyść wyszukiwanie")
-                    } })
+                Spacer(Modifier.height(10.dp))
+                SearchField(query, "Szukaj przystanku", enabled = !saving) { viewModel.query.value = it.take(200) }
                 if (loading || saving) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
                 if (stale) Text("Korzystasz z zapisanego katalogu. Nie udało się go odświeżyć.",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
@@ -126,13 +126,13 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 }
                 if (error != null || stale) {
-                    TextButton(onClick = { viewModel.loadStops(force = true) }, enabled = !loading && !saving) { Text("Spróbuj ponownie") }
+                    PagingButton("Spróbuj ponownie", loading = loading, retry = true, enabled = !saving) { viewModel.loadStops(force = true) }
                 }
                 writeError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
                 if (!loading && mapStops.isEmpty() && recent.isEmpty() && !(origin && schoolMatches) && error == null) Text("Nie znaleziono przystanku. Spróbuj krótszej nazwy.", Modifier.padding(vertical = 16.dp))
                 if (mapMode) {
                     Text(if (origin) "Dotknij znacznika, aby wybrać przystanek przy szkole. Mapa działa bez GPS."
-                        else "Wybierz przystanek, z którego dojeżdżasz do szkoły i do którego wracasz (np. przy domu). Dotknij znacznika; przesuń mapę, aby zobaczyć dalsze. Mapa działa bez GPS.",
+                        else "Dotknij przystanku, z którego dojeżdżasz do szkoły. Mapa działa bez GPS.",
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
                     Box(Modifier.weight(1f)) {
                         TransitMap(mapStops, if (origin) settings.preferences.preferredOrigin else settings.preferences.destination, saving, choose)
@@ -150,7 +150,7 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
                             }
                         }
                     }
-                    if (origin || recent.isNotEmpty()) item(key = "all-header") {
+                    if ((origin && schoolMatches) || ((origin || recent.isNotEmpty()) && page.stops.isNotEmpty())) item(key = "all-header") {
                         Text(if (origin) "Najbliżej szkoły" else "Wszystkie przystanki", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                     }
                     // "Szkoła" (wszystkie przystanki najbliżej szkoły) jak zwykły przystanek - pierwszy na liście (dawniej osobny przycisk).
@@ -163,14 +163,22 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
                             }
                         }
                     }
-                    items(results, key = { it.key }) { stop ->
+                    items(page.stops, key = { it.key }) { stop ->
                         ElektronCard(onClick = if (saving) null else ({ choose(stop) }), onClickLabel = "Wybierz przystanek") {
                             Text(stop.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
                         }
                     }
-                    if (results.size == 80) item { Text("Wpisz dokładniejszą nazwę, aby zawęzić listę.", style = MaterialTheme.typography.bodySmall) }
+                    if (page.more) item { Text("Wpisz dokładniejszą nazwę, aby zawęzić listę.", style = MaterialTheme.typography.bodySmall) }
                 }
             }
         }
     }
+}
+
+internal data class StopPage(val stops: List<TransitDestination>, val more: Boolean)
+
+internal fun stopPage(stops: List<TransitDestination>, recent: List<TransitDestination>): StopPage {
+    val recentKeys = recent.mapTo(HashSet()) { it.key }
+    val page = stops.asSequence().filterNot { it.key in recentKeys }.take(81).toList()
+    return StopPage(page.take(80), page.size > 80)
 }

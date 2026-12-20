@@ -184,7 +184,10 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
         }
     }
     private fun cancelJourneyRequest(loadingNext: Boolean = false) {
-        journeyJob?.cancel(); journeyJob = null; journeyKey = null
+        val previous = journeyJob
+        journeyJob = null
+        journeyKey = null
+        previous?.cancel()
         // W trakcie odczytu zapisu (pierwsze otwarcie) nadal "ładowanie" - bez mignięcia pustej karty.
         journeyLoading.value = restoringCache || loadingNext; moreLoading.value = false
     }
@@ -384,7 +387,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
                         val result = if (toSchool) journeyRepository.findToSchool(destination, fromMs!!, cursor, prefs.allowTransfers, origin, prefs.nearbyStops)
                             else journeyRepository.find(destination, origin, cursor, prefs.allowTransfers, cursors, onPartial, prefs.nearbyStops)
                         val current = settings.value.preferences
-                        if (!matches(result, current)) return@runCatchingCancellable
+                        if (journeyJob !== thisJob || !matches(result, current)) return@runCatchingCancellable
                         val previous = journeys.value?.takeIf { matches(it, current) } ?: old
                         val published = if (merge && previous != null) result.copy(
                             journeys = withContext(Dispatchers.Default) {
@@ -405,7 +408,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
                                     boardingStops = (result.boardingStops + previous.boardingStops.filter { stop ->
                                         late.any { it.rides.first().fromId in stop.stopIds } }).distinctBy { it.key })
                             } else result
-                        if (!matches(published, settings.value.preferences)) return@runCatchingCancellable
+                        if (journeyJob !== thisJob || !matches(published, settings.value.preferences)) return@runCatchingCancellable
                         // Atomowo i z dojściami już uzupełnionymi w międzyczasie (praca dojść działa równolegle):
                         // dawniej zapis listy zbudowanej przed ich uzupełnieniem kasował je i dojścia liczyły się od nowa.
                         val shown = journeys.updateAndGet { latest -> withWalksFrom(published, latest) }
@@ -424,14 +427,19 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
                 }.onFailure {
                     // Nieaktualne numery stanowisk przystanku początkowego kończą się błędem, nie pustym wynikiem.
                     checkSavedStops()
-                    if (requestKey(settings.value.preferences) == key) {
+                    if (journeyJob === thisJob && requestKey(settings.value.preferences) == key) {
                         automaticRetryKey = key
                         automaticRetryAt = SystemClock.elapsedRealtime() + 60_000L
                         journeyError.value = "Nie udało się sprawdzić połączeń. Spróbuj ponownie."
                     }
                 }
             } finally {
-                if (journeyJob === coroutineContext[Job]) { journeyLoading.value = false; moreLoading.value = false }
+                if (journeyJob === thisJob) {
+                    // Obserwator końca odświeżania może natychmiast poprosić o następną stronę.
+                    // Zwolnij zadanie przed emisją i nie wyłączaj wskaźnika nowego pobrania.
+                    journeyJob = null
+                    if (more) moreLoading.value = false else journeyLoading.value = false
+                }
             }
         }
         journeyJob?.start()

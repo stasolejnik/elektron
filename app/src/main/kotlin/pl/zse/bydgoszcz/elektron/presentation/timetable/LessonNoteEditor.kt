@@ -1,6 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
-import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +28,7 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
     val error by viewModel.error.collectAsStateWithLifecycle()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    val now by rememberNow()
     val dirty = text != note?.text.orEmpty()
     val dismiss = { if (!saving) { if (dirty) confirmDiscard = true else onDismiss() } }
     val available by viewModel.editorAvailable.collectAsStateWithLifecycle()
@@ -51,12 +52,15 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
                 val copyText = rememberCopyText()
                 TextButton(onClick = { copyText(text) }) { Text("Kopiuj szkic") }
             }
-            if (!LessonNote.canEdit(lesson, AppClock.now())) Text("Lekcja już się rozpoczęła. Zapis zmieni tekst notatki, ale nie wyśle przypomnienia o tej lekcji.", style = MaterialTheme.typography.bodySmall)
-            Text("Przypomnienia o notatkach włączysz w Ustawieniach → Powiadomienia.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (note != null) TextButton(onClick = { confirmDelete = true }, enabled = !saving) { Text("Usuń") }
-                Spacer(Modifier.weight(1f))
+            val hint = when {
+                !LessonNote.canEdit(lesson, now) -> "Lekcja już się zaczęła. Przypomnienie nie zostanie wysłane."
+                !state.enabled -> "Przypomnienia włączysz w Ustawieniach → Powiadomienia."
+                else -> null
+            }
+            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End)) {
+                if (note != null) TextButton(onClick = { confirmDelete = true }, enabled = !saving,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Usuń") }
                 TextButton(onClick = dismiss, enabled = !saving) { Text("Anuluj") }
                 Button(onClick = { viewModel.save(lesson, text, onDismiss) }, enabled = !saving && available && text.isNotBlank() && dirty) {
                     Text(if (saving) "Zapisuję…" else "Zapisz")
@@ -110,7 +114,7 @@ internal fun RestoredNoteDraft(viewModel: LessonNotesViewModel) {
             Text("Zachowany szkic notatki", style = MaterialTheme.typography.headlineSmall)
             Text("Nie udało się odnaleźć lekcji. Skopiuj treść, zanim odrzucisz szkic.")
             SelectionContainer { Text(text) }
-            Row {
+            FlowRow {
                 TextButton(onClick = { copyText(text) }) { Text("Kopiuj szkic") }
                 TextButton(onClick = { discard = true }) { Text("Odrzuć szkic") }
             }

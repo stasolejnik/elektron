@@ -7,7 +7,6 @@ import pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncRequest
 import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
-import pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -193,24 +192,25 @@ class TimetableViewModel @Inject constructor(
     /** Lekcje do eksportu w kalendarzu: zakres, nazwa klasy i lekcje już rozłożone na dni (bez zastępstw). */
     data class CalendarLessons(val from: LocalDate, val to: LocalDate, val className: String?, val lessons: List<Lesson>)
 
-    /**
-     * Plan wybranej klasy z grupami użytkownika na zakres [range] (od dziś). Tygodnie zapisane w bazie - z bazy,
-     * dalsze - z ostatniego zapisanego tygodnia; bez dni wolnych. null - brak wybranej klasy albo zapisanego planu.
-     */
-    suspend fun calendarLessons(range: CalendarExport.Range): CalendarLessons? =
+    /** Jedno odczytanie planu, grup i dni wolnych dla wszystkich zakresów eksportu. */
+    suspend fun calendarLessons(): Map<CalendarExport.Range, CalendarLessons> =
         withContext(Dispatchers.Default) {
-            val export = CalendarExport
-            val cid = settings.selectedClassId.first() ?: return@withContext null
+            val cid = settings.selectedClassId.first() ?: return@withContext emptyMap()
             val today = AppClock.today()
-            val from = export.startDate(today)
+            val from = CalendarExport.startDate(today)
             val monday = from.with(JavaDayOfWeek.MONDAY)
-            val raw = repo.getLessonsOnce(cid, monday, export.endDate(range, today, null))
-                .ifEmpty { repo.getLessonsOnce(cid, monday.minusWeeks(KEEP_TEMPLATE_WEEKS), monday.minusDays(1)) }
-            if (raw.isEmpty()) return@withContext null
-            val className = raw.first().className
-            val to = export.endDate(range, today, className)
+            val ranges = CalendarExport.Range.entries
+            val last = ranges.maxOf { CalendarExport.endDate(it, today, null) }
+            val raw = repo.getLessonsOnce(cid, monday.minusWeeks(KEEP_TEMPLATE_WEEKS), last)
+            if (raw.isEmpty()) return@withContext emptyMap()
+            val className = (raw.firstOrNull { it.date >= monday } ?: raw.last()).className
             val stored = LessonGroups.filter(raw, settings.groupSelections(cid).first())
-            CalendarLessons(from, to, className, export.project(stored, export.schoolDays(from, to, className) - daysOff.first()))
+            val ends = ranges.associateWith { CalendarExport.endDate(it, today, className) }
+            val days = CalendarExport.schoolDays(from, ends.values.max(), className) - daysOff.first()
+            val projected = CalendarExport.project(stored, days)
+            ends.mapValues { (_, to) ->
+                CalendarLessons(from, to, className, projected.takeWhile { it.date <= to })
+            }
         }
 
     fun setMode(m: ViewMode) {

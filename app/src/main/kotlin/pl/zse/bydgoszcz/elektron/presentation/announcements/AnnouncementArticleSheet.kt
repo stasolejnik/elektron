@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.announcements
 
+import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,8 +50,8 @@ internal fun AnnouncementArticleSheet(
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    val parsed = remember(article.id) { mutableStateOf<List<ArticleBlocks.Block>?>(null) }
-    LaunchedEffect(article.id, article.fullHtml) {
+    val parsed = remember(article.id, article.fullHtml, article.url) { mutableStateOf<List<ArticleBlocks.Block>?>(null) }
+    LaunchedEffect(article.id, article.fullHtml, article.url) {
         val html = article.fullHtml
         if (!html.isNullOrBlank()) parsed.value = withContext(Dispatchers.Default) {
             runCatching { ArticleBlocks.parse(html, article.url) }.getOrDefault(emptyList())
@@ -108,7 +109,7 @@ internal fun AnnouncementArticleSheet(
                         error?.let {
                             Text("Nie udało się pobrać pełnej treści. $it", style = MaterialTheme.typography.bodyMedium,
                                 color = colors.onSurfaceVariant)
-                            TextButton(onClick = onRetry, enabled = !loading) { Text("Spróbuj ponownie") }
+                            PagingButton("Spróbuj ponownie", retry = true, loading = loading, onClick = onRetry)
                         }
                     }
                 }
@@ -121,7 +122,7 @@ internal fun AnnouncementArticleSheet(
 }
 
 @Composable
-private fun ArticleHeader(article: Announcement, offline: Boolean, onFavorite: () -> Unit) {
+internal fun ArticleHeader(article: Announcement, offline: Boolean, onFavorite: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val date = remember(article.publishedAt) {
         article.publishedAt.atZone(ZoneId.systemDefault())
@@ -138,11 +139,10 @@ private fun ArticleHeader(article: Announcement, offline: Boolean, onFavorite: (
             }
         }
         Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(date, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                modifier = Modifier.weight(1f, fill = false))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(date, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             if (offline) {
-                Spacer(Modifier.width(10.dp))
                 Surface(shape = RoundedCornerShape(50), color = colors.secondaryContainer) {
                     Row(Modifier.padding(start = 6.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -161,8 +161,9 @@ private fun ArticleHeader(article: Announcement, offline: Boolean, onFavorite: (
 
 @Composable
 private fun CoverImage(url: String) {
+    val context = LocalContext.current
     AsyncImage(
-        model = ImageRequest.Builder(LocalContext.current).data(url).crossfade(200).build(),
+        model = remember(context, url) { ImageRequest.Builder(context).data(url).crossfade(200).build() },
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).aspectRatio(16f / 9f)
@@ -172,10 +173,12 @@ private fun CoverImage(url: String) {
 
 /** Bez "Odśwież": treść zapisana starszą wersją pobiera się sama, a ręczne odświeżanie było zbędne. */
 @Composable
-private fun ArticleFooter(onOpen: () -> Unit) {
+internal fun ArticleFooter(onOpen: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        FilledTonalButton(onClick = onOpen, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        FilledTonalButton(onClick = onOpen, shape = MaterialTheme.shapes.medium,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp)) {
             Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Otwórz na stronie szkoły", fontWeight = FontWeight.SemiBold)

@@ -50,6 +50,16 @@ class CalendarExportTest {
         assertEquals("o3|${monday.plusWeeks(2).toEpochDay()}|1", projected.last().id)
     }
 
+    @Test fun missingWeeksDoNotBorrowLessonsFromTheFuture() {
+        val old = lesson(monday, 1, "08:00", "08:45", group("mat")).copy(personalDayOff = true)
+        val new = lesson(monday.plusWeeks(2), 2, "09:00", "09:45", group("wf"))
+        val result = CalendarExport.project(listOf(new, old), (-1L..3L).map { monday.plusWeeks(it) })
+        assertEquals(listOf(1, 1, 2, 2), result.map { it.number })
+        assertEquals(monday, result.first().date)
+        assertFalse(result.any { it.personalDayOff })
+        assertTrue(CalendarExport.project(listOf(new), listOf(monday)).isEmpty())
+    }
+
     @Test fun schoolDaysSkipWeekendsHolidaysAndBreaks() {
         SchoolCalendar.enabled = true
         val days = CalendarExport.schoolDays(LocalDate.of(2026, 12, 21), LocalDate.of(2027, 1, 8), "1D")

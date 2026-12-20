@@ -180,7 +180,8 @@ notatkę, np. „kartkówka z funkcji”. Notatka jest widoczna w planie, w wid�
 
 Przypomnienie (dzień wcześniej o wybranej godzinie albo kilka minut przed lekcją) włączysz w **Ustawieniach →
 Powiadomienia → Notatki do lekcji**. Wszystkie notatki znajdziesz w **Moich notatkach** (ikona obok przełącznika
-Dzień / Tydzień); stamtąd otworzysz lekcję w planie albo usuniesz notatkę.
+Dzień / Tydzień). Wybierz **Otwórz w planie** albo dotknij kosza, żeby usunąć notatkę.
+Przed usunięciem sprawdź przedmiot i datę w oknie potwierdzenia.
 
 Jeśli podczas edycji pojawi się komunikat, że notatka się zmieniła, wybierz **Kopiuj szkic**.
 Zamknij edytor i ponownie otwórz notatkę. Możesz wtedy wkleić swoje poprawki do aktualnej treści.
@@ -215,7 +216,9 @@ z Twoimi grupami i własnymi nazwami przedmiotów, bez zastępstw i notatek.
 - **Pomijane dni:** weekendy, święta, przerwy świąteczne, ferie, wakacje i dni ukryte przez Ciebie w planie.
   Zmiana w aplikacji nie usuwa wydarzeń już zaimportowanych do kalendarza.
 
-Plik otworzysz w aplikacji kalendarza, udostępnisz albo zapiszesz. Na komputerze zaimportujesz go np.
+Gdy brakuje tygodnia, aplikacja powtarza plan z ostatniego wcześniejszego tygodnia, który ma zapisany.
+Przyciskiem **Zapisz plik** zapiszesz wybrany plan, także po obrocie telefonu w oknie zapisu.
+Plik możesz również otworzyć w kalendarzu lub udostępnić. Na komputerze zaimportujesz go np.
 w Kalendarzu Google (Ustawienia → Importuj i eksportuj). Najwygodniej wczytać go do osobnego kalendarza,
 a po zmianie planu w szkole zastąpić nowym eksportem.
 

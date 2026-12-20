@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.domain.model.CalendarExport
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +74,7 @@ class TimetableViewModelTest {
     private class FakeTimetable : TimetableRepository {
         val lessons = MutableStateFlow<List<Lesson>>(emptyList())
         var hasLessonsError = false
+        var planReads = 0
         var checks = 0
         override suspend fun syncSidebar(): Result<Unit> = Result.success(Unit)
         override suspend fun syncTimetable(classId: String, anchorDate: LocalDate): Result<Unit> = Result.success(Unit)
@@ -82,8 +84,10 @@ class TimetableViewModelTest {
         override fun observeLessons(classId: String, from: LocalDate, to: LocalDate): Flow<List<Lesson>> =
             lessons.map { all -> all.filter { it.date in from..to } }
         override fun observeAllLessons(from: LocalDate, to: LocalDate): Flow<List<Lesson>> = observeLessons("", from, to)
-        override suspend fun getLessonsOnce(classId: String, from: LocalDate, to: LocalDate): List<Lesson> =
-            lessons.value.filter { it.date in from..to }
+        override suspend fun getLessonsOnce(classId: String, from: LocalDate, to: LocalDate): List<Lesson> {
+            planReads++
+            return lessons.value.filter { it.date in from..to }
+        }
         override suspend fun enrichWithTeacherNames(lessons: List<Lesson>): List<Lesson> = lessons
         override suspend fun hasLessons(classId: String, from: LocalDate, to: LocalDate): Boolean {
             checks++
@@ -142,6 +146,17 @@ class TimetableViewModelTest {
         store.clear()
         Dispatchers.resetMain()
         db.close()
+    }
+
+    @Test fun allCalendarRangesUseOnePlanRead() = runTest(dispatcher) {
+        repo.lessons.value = listOf(lesson(1, "pol"))
+        val vm = viewModel()
+        advanceUntilIdle() // Dzień startowy odczytuje dzisiejszy plan niezależnie od eksportu.
+        val before = repo.planReads
+        val ranges = vm.calendarLessons()
+        assertEquals(1, repo.planReads - before)
+        assertEquals(CalendarExport.Range.entries.toSet(), ranges.keys)
+        for ((_, plan) in ranges) assertTrue(plan.lessons.all { it.date in plan.from..plan.to })
     }
 
     @Test

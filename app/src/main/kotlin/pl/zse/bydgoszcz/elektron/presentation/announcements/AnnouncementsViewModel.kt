@@ -91,12 +91,20 @@ class AnnouncementsViewModel @Inject constructor(
     private data class Page(val favorites: Boolean, val count: Int = PAGE_SIZE)
     private val page = MutableStateFlow(Page(false))
     private val query = MutableStateFlow("")
+    val message = MutableStateFlow<String?>(null)
     private val selectedId = MutableStateFlow<String?>(null)
-    val article = selectedId.flatMapLatest { id -> if (id == null) flowOf(null) else repo.observeById(id).onStart { emit(null) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val article = selectedId.flatMapLatest { id ->
+        if (id == null) flowOf(null) else repo.observeById(id)
+            .onStart { emit(null) }
+            .catch {
+                if (selectedId.compareAndSet(id, null)) {
+                    message.value = "Nie udało się odczytać ogłoszenia. Otwórz je ponownie."
+                }
+                emit(null)
+            }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val articleLoading = MutableStateFlow(false)
     val articleError = MutableStateFlow<String?>(null)
-    val message = MutableStateFlow<String?>(null)
     private var articleJob: Job? = null
     private var articleRequest = 0L
 
@@ -133,17 +141,17 @@ class AnnouncementsViewModel @Inject constructor(
     fun toggleFavorite(id: String) {
         if (clearingFavorites.value) return
         viewModelScope.launch {
-            runCatchingCancellable {
+            val favorite = runCatchingCancellable {
                 repo.toggleFavorite(id)
                 repo.observeById(id).first()?.isFavorite == true
-            }.onSuccess { favorite ->
-                    if (favorite) {
-                        repo.loadFullArticle(id).onFailure {
-                            if (repo.observeById(id).first()?.isFavorite == true) message.value = "Dodano do ulubionych, ale nie pobrano treści do czytania offline. Otwórz ogłoszenie, aby spróbować ponownie."
-                        }
-                    }
+            }.onFailure { message.value = "Nie udało się zmienić ulubionych. ${SyncErrors.userMessage(it)}" }
+                .getOrNull() ?: return@launch
+            if (favorite) {
+                val saved = runCatchingCancellable { repo.loadFullArticle(id).getOrThrow() }.isSuccess
+                if (!saved && runCatchingCancellable { repo.observeById(id).first()?.isFavorite == true }.getOrDefault(true)) {
+                    message.value = "Dodano do ulubionych, ale nie pobrano treści offline. Otwórz ogłoszenie, żeby spróbować ponownie."
                 }
-                .onFailure { message.value = "Nie udało się zmienić ulubionych. ${SyncErrors.userMessage(it)}" }
+            }
         }
     }
 

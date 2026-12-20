@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import androidx.compose.runtime.mutableStateOf
 import pl.zse.bydgoszcz.elektron.presentation.common.tourTarget
 import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
@@ -25,7 +26,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -132,7 +132,7 @@ internal fun WeekPage(
 
 /** Dzień bez zajęć mimo planu: powód, a zwykły plan tygodnia ze strony szkoły dopiero po dotknięciu. */
 @Composable
-private fun DayOffCard(reason: String, showPlan: Boolean, onTogglePlan: (() -> Unit)?) {
+internal fun DayOffCard(reason: String, showPlan: Boolean, onTogglePlan: (() -> Unit)?) {
     Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
         Column(
             Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp, start = 16.dp, end = 16.dp),
@@ -144,8 +144,9 @@ private fun DayOffCard(reason: String, showPlan: Boolean, onTogglePlan: (() -> U
                 modifier = Modifier.padding(top = 8.dp).semantics { heading() })
             Text(reason, style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            if (onTogglePlan != null) TextButton(onClick = onTogglePlan, modifier = Modifier.padding(top = 8.dp)) {
-                Text(if (showPlan) "Ukryj zwykły plan" else "Pokaż zwykły plan")
+            if (onTogglePlan != null) Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+                PagingButton(if (showPlan) "Ukryj zwykły plan" else "Pokaż zwykły plan",
+                    earlier = showPlan, onClick = onTogglePlan)
             }
         }
     }

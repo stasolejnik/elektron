@@ -5,8 +5,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -33,30 +37,73 @@ internal fun LessonNotesLibrary(notes: List<LessonNote>, viewModel: LessonNotesV
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 600.dp), contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text("Moje notatki", style = MaterialTheme.typography.headlineSmall) }
-            error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+            if (deleting == null) error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             if (notes.isEmpty()) item { Text("Brak notatek w wybranej klasie. Przytrzymaj przyszłą lekcję w planie, aby dodać pierwszą.") }
             items(sortedNotes, key = { it.key }) { note ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("${note.date.format(DateTexts.FULL)} · ${note.number}. lekcja", style = MaterialTheme.typography.titleMedium)
-                        Text(LessonNote.subjectLabel(note.subject, LocalPersonalization.current.styles), style = MaterialTheme.typography.bodySmall)
-                        SelectionContainer { Text(note.text) }
-                        Row {
-                            TextButton(onClick = {
-                                onDismiss()
-                                context.startActivity(Intent(context, ElektronActivity::class.java).apply {
-                                    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                    putExtra(LessonLinks.EXTRA_LESSON, LessonLinks.deepLink(LessonTarget(note.date, note.number)))
-                                })
-                            }) { Text("Otwórz w planie") }
-                            TextButton(onClick = { deleting = note }) { Text("Usuń") }
-                        }
-                    }
+                LessonNoteCard(note, enabled = !saving, onDelete = {
+                    viewModel.clearError()
+                    deleting = note
+                }) {
+                    onDismiss()
+                    context.startActivity(Intent(context, ElektronActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        putExtra(LessonLinks.EXTRA_LESSON, LessonLinks.deepLink(LessonTarget(note.date, note.number)))
+                    })
                 }
             }
         }
     }
-    deleting?.let { note -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Usunąć notatkę?") },
-        confirmButton = { TextButton(onClick = { viewModel.delete(note) { deleting = null } }, enabled = !saving) { Text("Usuń") } },
-        dismissButton = { TextButton(onClick = { deleting = null }) { Text("Anuluj") } }) }
+    deleting?.let { note ->
+        val changed = notes.none { it.key == note.key && it.revision == note.revision }
+        val close = { if (!saving) { viewModel.clearError(); deleting = null } }
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text("Usunąć notatkę?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${LessonNote.subjectLabel(note.subject, LocalPersonalization.current.styles)} · ${note.date.format(DateTexts.FULL)}")
+                    val problem = error ?: if (changed && !saving) "Notatka się zmieniła. Sprawdź ją ponownie." else null
+                    problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.delete(note) { deleting = null } }, enabled = !saving && !changed,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                    Text("Usuń")
+                }
+            },
+            dismissButton = { TextButton(onClick = close, enabled = !saving) { Text("Anuluj") } }
+        )
+    }
+}
+
+@Composable
+internal fun LessonNoteCard(note: LessonNote, enabled: Boolean, onDelete: () -> Unit, onOpen: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val subject = LessonNote.subjectLabel(note.subject, LocalPersonalization.current.styles)
+    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(subject, style = MaterialTheme.typography.titleMedium)
+                Text("${note.date.format(DateTexts.FULL)} · ${note.number}. lekcja",
+                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            }
+            SelectionContainer { Text(note.text, style = MaterialTheme.typography.bodyLarge) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.weight(1f)) {
+                    FilledTonalButton(onClick = onOpen, enabled = enabled, shape = MaterialTheme.shapes.medium,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)) {
+                        Icon(Icons.Outlined.CalendarMonth, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("Otwórz w planie")
+                    }
+                }
+                IconButton(onClick = onDelete, enabled = enabled) {
+                    Icon(Icons.Outlined.DeleteOutline, "Usuń notatkę · $subject", modifier = Modifier.size(21.dp), tint = colors.error)
+                }
+            }
+        }
+    }
 }
