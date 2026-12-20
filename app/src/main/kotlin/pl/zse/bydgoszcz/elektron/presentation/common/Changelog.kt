@@ -8,23 +8,21 @@ object Changelog {
 
     // Kolejność jak w CHANGELOG.md, od najważniejszych dla ucznia. Przy wydaniu
     // przenieś tę listę do entries z właściwym kodem i nazwą wersji.
-    val unreleased: List<String> = listOf(
-        "Własne nazwy nauczycieli. W Ustawieniach wybierz Plan lekcji → Przedmioty i nauczyciele. Widzisz osoby ze swoich grup, a po wpisaniu nazwiska, skrótu lub własnej nazwy przeszukasz całą szkołę.",
-        "Uwagi pod zastępstwem mają całą szerokość karty. Dopiski dla poszczególnych grup widać w osobnych wierszach.",
-        "Godzina publikacji lub aktualizacji z podpisem autora nie pojawia się już jako informacja szkoły w Zastępstwach, Ogłoszeniach ani powiadomieniach.",
-        "W Przejazdach koniec odświeżania nie przerywa już doładowywania kolejnych kursów.",
-        "Eksport do kalendarza zachowuje wybrany plan po obrocie telefonu w oknie zapisu. Brakujący tydzień korzysta z wcześniejszego planu. Kolejny eksport nie nadpisuje udostępnionego pliku.",
-        "Przy zmianach zastępstw aplikacja ponownie wykorzystuje wczytany plan. Poprawione nazwiska nauczycieli widać bez ponownego pobierania lekcji.",
-        "Po błędzie odczytu ogłoszenie można otworzyć ponownie. Jeśli udało się dodać zakładkę, a pobranie treści się nie powiodło, aplikacja o tym poinformuje.",
-        "W Moich notatkach łatwiej otworzysz lekcję. Przed usunięciem zobaczysz przedmiot i datę. Jeśli notatka w międzyczasie się zmieniła, aplikacja poprosi o ponowne sprawdzenie.",
-        "Przy dużej czcionce przyciski w notatkach i eksporcie planu układają się w kolejnych wierszach.",
-        "Widżet dodasz przyciskiem z plusem. Jeśli telefon na to nie pozwala, zobaczysz krótką instrukcję. W ustawieniach są krótsze podpowiedzi.",
-        "Mniejsze przyciski podglądu planu, zastępstw innych grup i odświeżania planów sal. Przy dużej czcionce data ogłoszenia i informacja o dostępności offline mogą zająć osobne wiersze.",
-        "W Przejazdach i Ogłoszeniach przyciski zachowują rozmiar podczas wczytywania kolejnych wyników.",
-        "Podczas wyszukiwania przystanków prośba o dokładniejszą nazwę pojawia się tylko wtedy, gdy są jeszcze inne wyniki."
-    )
+    val unreleased: List<String> = emptyList()
 
     val entries: List<Entry> = listOf(
+        Entry(51, "1.2.0-beta3", listOf(
+            "Własne nazwy nauczycieli. W Ustawieniach wybierz Plan lekcji → Przedmioty i nauczyciele. Na liście są osoby z Twoich grup, a wyszukiwanie obejmuje całą szkołę.",
+            "Uwagi pod zastępstwem mają całą szerokość karty. Dopiski dla poszczególnych grup widać w osobnych wierszach.",
+            "Godziny publikacji i aktualizacji z podpisem autora nie pojawiają się już jako informacje szkoły.",
+            "W Przejazdach możesz doładować kolejne kursy od razu po odświeżeniu listy.",
+            "Eksport do kalendarza pamięta wybrany plan po obrocie telefonu w oknie zapisu. Brakujący tydzień korzysta z wcześniejszego planu.",
+            "Poprawione nazwiska nauczycieli widać bez ponownego pobierania lekcji.",
+            "Po błędzie odczytu możesz ponownie otworzyć ogłoszenie. Aplikacja informuje, gdy zakładka się zapisała, ale treść jest niedostępna offline.",
+            "W Moich notatkach łatwiej otworzysz lekcję. Przed usunięciem notatki zobaczysz przedmiot i datę.",
+            "Przy dużej czcionce przyciski w notatkach i eksporcie planu układają się w kolejnych wierszach.",
+            "Widżet dodasz przyciskiem z plusem. W ustawieniach są krótsze podpowiedzi i mniejsze przyciski pomocnicze."
+        )),
         Entry(50, "1.2.0-beta2", listOf(
             "Własny dzień wolny. „Pokaż zwykły plan” odsłania lekcje bez włączania przypomnień. W tygodniu lekcje są przyciemnione jak w święta.",
             "Plany szkoły pamiętają wyszukiwanie i miejsce na liście. W planach sal i nauczycieli przełączysz dzień i tydzień tak jak w planie klasy.",

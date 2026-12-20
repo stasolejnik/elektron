@@ -6,6 +6,8 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 
 ## [Niewydane]
 
+## [1.2.0-beta3] - 2026-12-21 (51)
+
 - **Własne nazwy nauczycieli.** W Ustawieniach wybierz Plan lekcji → Przedmioty i nauczyciele. Widzisz osoby ze swoich grup, a po wpisaniu nazwiska, skrótu lub własnej nazwy przeszukasz całą szkołę.
 - Uwagi pod zastępstwem mają całą szerokość karty. Dopiski dla poszczególnych grup widać w osobnych wierszach.
 - Godzina publikacji lub aktualizacji z podpisem autora nie pojawia się już jako informacja szkoły w Zastępstwach, Ogłoszeniach ani powiadomieniach.
@@ -724,7 +726,8 @@ Pierwsza wersja beta: zestaw funkcji zamrożony do wydania 1.0, dalsze wersje 0.
 
 Starsze wersje (0.1.0 - 0.3.1-alpha) nie są opisane w tym pliku.
 
-[Niewydane]: https://github.com/stasolejnik/elektron/compare/v1.2.0-beta2...HEAD
+[Niewydane]: https://github.com/stasolejnik/elektron/compare/v1.2.0-beta3...HEAD
+[1.2.0-beta3]: https://github.com/stasolejnik/elektron/releases/tag/v1.2.0-beta3
 [1.2.0-beta2]: https://github.com/stasolejnik/elektron/releases/tag/v1.2.0-beta2
 [1.2.0-beta1]: https://github.com/stasolejnik/elektron/releases/tag/v1.2.0-beta1
 [1.1.0]: https://github.com/stasolejnik/elektron/releases/tag/v1.1.0
