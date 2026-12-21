@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import pl.zse.bydgoszcz.elektron.data.repository.LessonNotesRepository
 import pl.zse.bydgoszcz.elektron.domain.model.ReminderSettings
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -114,7 +115,8 @@ class SyncWorkerTest {
         notificationsRepo = t.notificationsRepo
         val factory = object : WorkerFactory() {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
-                SyncWorker(appContext, workerParameters, t.coordinator, t.notificationsRepo, UpdateNotifier(appContext, settings, NoUpdates))
+                SyncWorker(appContext, workerParameters, t.coordinator, t.notificationsRepo,
+                    UpdateNotifier(appContext, settings, NoUpdates), LessonNotesRepository(appContext))
         }
         val worker = TestListenableWorkerBuilder<SyncWorker>(context).setWorkerFactory(factory)
             .setInputData(workDataOf("background" to background)).build()

@@ -8,7 +8,10 @@ object Changelog {
 
     // Kolejność jak w CHANGELOG.md, od najważniejszych dla ucznia. Przy wydaniu
     // przenieś tę listę do entries z właściwym kodem i nazwą wersji.
-    val unreleased: List<String> = emptyList()
+    val unreleased: List<String> = listOf(
+        "Dotknięcie lekcji w widżecie otwiera plan na jej dzień. W Ustawieniach → Widżety → Po dotknięciu lekcji możesz wybrać szczegóły.",
+        "W Ustawieniach → Powiadomienia → Notatki do lekcji wybierzesz, z ilu poprzednich dni zachować notatki (0, 1, 3, 7, 14 lub 30). Domyślnie wszystkie zostają."
+    )
 
     val entries: List<Entry> = listOf(
         Entry(51, "1.2.0-beta3", listOf(

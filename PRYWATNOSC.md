@@ -161,6 +161,9 @@ pominąć; raport awarii jest potem usuwany.
 
 ## Usuwanie danych
 
+- **Ustawienia → Powiadomienia → Notatki do lekcji → Usuwaj starsze niż** ma domyślną wartość „Nigdy”.
+  Po potwierdzeniu aplikacja usuwa lokalnie ze wszystkich klas notatki starsze niż wybrany próg
+  (0, 1, 3, 7, 14 lub 30 dni). Liczy się data lekcji według czasu w Polsce. Usunięcia nie można cofnąć.
 - **Ustawienia → Dane → Wyczyść dane podręczne** usuwa podręczną kopię danych szkoły. Ustawienia, notatki
   i ulubione zostają.
 - **Ustawienia → Dane → Usuń wszystkie dane** usuwa wszystkie dane aplikacji (aplikacja wraca do stanu jak po

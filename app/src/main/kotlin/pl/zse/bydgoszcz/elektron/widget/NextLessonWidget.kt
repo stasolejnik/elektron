@@ -160,7 +160,7 @@ class NextLessonWidget : GlanceAppWidget() {
             // Glance przyjmuje najwyżej 10 elementów w kolumnie, a nadmiar obcina (przy notatce, zastępstwie i kolejnej
             // lekcji znikały dolne wiersze) - lekcja, czas i kolejna lekcja w osobnych kolumnach.
             Column(GlanceModifier.fillMaxWidth()) {
-                // Numer i tytuł otwierają szczegóły lekcji (reszta widżetu - plan).
+                // Numer i tytuł otwierają plan na dzień lekcji, opcjonalnie ze szczegółami.
                 val openLesson = GlanceModifier.clickable(openLessonAction(LocalContext.current,
                     LessonTarget(state.date, lesson.number)))
                 if (!compact) Text("${lesson.number}", modifier = openLesson,

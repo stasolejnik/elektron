@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import pl.zse.bydgoszcz.elektron.data.repository.LessonNotesRepository
 import android.content.Context
 import android.util.Log
 import androidx.hilt.work.HiltWorker
@@ -25,11 +26,14 @@ class SyncWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val coordinator: SyncCoordinator,
     private val notificationsRepo: NotificationsRepository,
-    private val updateNotifier: UpdateNotifier
+    private val updateNotifier: UpdateNotifier,
+    private val notes: LessonNotesRepository
 ) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
         try {
+            runCatchingCancellable { notes.prunePastNotes() }
+                .onFailure { Log.w(TAG, "Nie udało się usunąć minionych notatek", it) }
             val request = if (inputData.getString("source") == SyncOutcome.SUBSTITUTIONS)
                 SyncRequest.of(SyncOutcome.SUBSTITUTIONS)
             else SyncRequest.full(background = inputData.getBoolean("background", false))

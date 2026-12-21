@@ -26,9 +26,21 @@ class LessonIntentTest {
     private val today = LocalDate.now()
     private val target = LessonTarget(today.plusDays(1), 3)
 
+    @Test fun widgetAndNotificationForSameLessonHaveDifferentActions() {
+        val widget = widgetLessonIntent(context, target)
+        val notification = lessonIntent(context, target)
+        assertFalse(widget.filterEquals(notification))
+        assertEquals(LessonLinks.WIDGET_ACTION, widget.action)
+        assertEquals(LessonLinks.deepLink(target), LessonLinks.navigationLink(target, notification.action))
+        val link = LessonLinks.navigationLink(target, widget.action)
+        assertEquals(true, LessonLinks.isWidgetLink(link))
+        assertEquals(target, LessonLinks.parseDeepLink(link, today))
+        assertEquals(null, LessonLinks.parseDeepLink(link + "/2", today))
+    }
+
     @Test
     fun carriesBothChannels() {
-        val intent = lessonIntent(context, target)
+        val intent = widgetLessonIntent(context, target)
         assertEquals(ElektronActivity::class.java.name, intent.component?.className)
         assertEquals(target, LessonLinks.parseDeepLink(intent.getStringExtra(LessonLinks.EXTRA_LESSON), today))
         assertEquals(LessonLinks.uri(target), intent.dataString)

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.domain.model.WidgetLook
 import pl.zse.bydgoszcz.elektron.domain.model.CalendarExport
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -186,6 +187,47 @@ class TimetableViewModelTest {
         advanceUntilIdle()
         assertEquals(day, vm.currentAnchor)
         assertEquals(day, vm.openingJump.value?.day)
+    }
+
+    @Test fun widgetUsesCurrentPreferenceWithoutChangingOtherLessonLinks() = runTest(dispatcher) {
+        val preference = MutableStateFlow(WidgetLook())
+        val configured = object : SettingsRepository by settings {
+            override val widgetLook = preference
+        }
+        val coordinator = TestCoordinator(context, db, settings, Offline, Offline, Offline, Offline).coordinator
+        val vm = TimetableViewModel(configured, repo, coordinator).also { store.put("widget", it) }
+        repo.lessons.value = listOf(lesson(3, "pol"))
+        advanceUntilIdle()
+        vm.openLesson(target, fromWidget = true)
+        vm.applyOpeningDay()
+        advanceUntilIdle()
+        assertEquals(day, vm.currentAnchor)
+        assertTrue(vm.openingJump.value!!.dismissDetails)
+        assertNull(vm.lessonDetails.value)
+        vm.openLesson(target)
+        advanceUntilIdle()
+        assertEquals("l3", vm.lessonDetails.value?.id)
+        vm.consumeLessonDetails()
+        preference.value = WidgetLook(openLessonDetails = true)
+        vm.openLesson(target, fromWidget = true)
+        advanceUntilIdle()
+        assertEquals("l3", vm.lessonDetails.value?.id)
+        preference.value = WidgetLook()
+        vm.openLesson(target, fromWidget = true)
+        advanceUntilIdle()
+        assertNull(vm.lessonDetails.value)
+    }
+
+    @Test fun openingThePlanCancelsPendingLessonDetails() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.openLesson(target)
+        runCurrent()
+        vm.openLesson(target.copy(date = day.plusDays(1)), fromWidget = true)
+        repo.lessons.value = listOf(lesson(3, "pol"))
+        advanceUntilIdle()
+        assertEquals(day.plusDays(1), vm.openingJump.value?.day)
+        assertNull(vm.lessonDetails.value)
     }
 
     @Test

@@ -1,11 +1,18 @@
 package pl.zse.bydgoszcz.elektron
 
+import pl.zse.bydgoszcz.elektron.data.repository.LessonNotesRepository
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 
 import pl.zse.bydgoszcz.elektron.presentation.common.Personalization
 import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
 import kotlinx.coroutines.launch
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import java.time.Duration
+import java.time.ZonedDateTime
 import pl.zse.bydgoszcz.elektron.domain.repository.UpdateRepository
 import javax.inject.Inject
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
@@ -67,6 +74,7 @@ class ElektronActivity : ComponentActivity() {
     @Inject lateinit var coordinator: SyncCoordinator
 
     private val appViewModel: ElektronAppViewModel by viewModels()
+    @Inject lateinit var lessonNotes: LessonNotesRepository
     private val pendingDeepLink = MutableStateFlow<String?>(null)
     /** Komunikat o weryfikacji deweloperów Androida czeka na pokazanie (sprawdzane przy każdym otwarciu). */
     private val openAndroidDue = MutableStateFlow(false)
@@ -86,6 +94,22 @@ class ElektronActivity : ComponentActivity() {
             pendingDeepLink.value = resolveDeepLink(intent)
         }
 
+        // Powrót do aplikacji i północ podczas korzystania z niej, również bez internetu.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                runCatchingCancellable {
+                    lessonNotes.retention.collectLatest { retention ->
+                        if (retention.days == null) return@collectLatest
+                        while (true) {
+                            val now = ZonedDateTime.now(AppClock.schoolZone)
+                            val midnight = now.toLocalDate().plusDays(1).atStartOfDay(AppClock.schoolZone)
+                            lessonNotes.prunePastNotes()
+                            delay(Duration.between(now, midnight).toMillis().coerceAtLeast(1))
+                        }
+                    }
+                }.onFailure { Log.w(TAG, "Nie udało się odświeżyć notatek", it) }
+            }
+        }
         setContent {
             val state by appViewModel.state.collectAsStateWithLifecycle()
             val permissionPrefs = remember { getSharedPreferences("notification_permission", MODE_PRIVATE) }
@@ -235,13 +259,13 @@ class ElektronActivity : ComponentActivity() {
             }
             return fromNotif
         }
-        // Wiersz widżetu Zastępstwa: szczegóły lekcji z extras albo z data URI (błędne dane -
+        // Lekcja z widżetu lub powiadomienia: cel z extras albo z data URI (błędne dane -
         // zwykłe otwarcie aplikacji).
         val lessonExtra = intent.getStringExtra(LessonLinks.EXTRA_LESSON)
         if (lessonExtra != null || data?.startsWith("elektron://") == true) {
             val r = LessonLinks.resolveIntent(lessonExtra, data, AppClock.today())
             Log.i(TAG, "Lekcja: źródło=${r.source}, ${r.reason}")
-            r.target?.let { return LessonLinks.deepLink(it) }
+            r.target?.let { return LessonLinks.navigationLink(it, intent.action) }
         }
         return when (intent.getStringExtra("elektron_shortcut")) {
             "substitutions" -> "substitutions"

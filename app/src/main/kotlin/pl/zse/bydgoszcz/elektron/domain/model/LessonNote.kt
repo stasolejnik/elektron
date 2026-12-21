@@ -29,6 +29,15 @@ data class LessonNote(
     }
 }
 
+/** Ile minionych dni zachowujemy oprócz dzisiejszego. Nieznana wartość wyłącza usuwanie. */
+enum class NoteRetention(val days: Int?) {
+    FOREVER(null), TODAY(0), ONE_DAY(1), THREE_DAYS(3), WEEK(7), TWO_WEEKS(14), THIRTY_DAYS(30);
+
+    companion object {
+        fun fromDays(days: Int?) = entries.firstOrNull { it.days == days } ?: FOREVER
+    }
+}
+
 data class NoteReminderSettings(
     val previousDay: Boolean = true,
     val time: LocalTime = LocalTime.of(18, 0),

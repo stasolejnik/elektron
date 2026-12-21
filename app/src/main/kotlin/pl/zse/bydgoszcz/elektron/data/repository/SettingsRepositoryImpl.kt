@@ -104,6 +104,7 @@ class SettingsRepositoryImpl internal constructor(
         val LOOK_TINT = floatPreferencesKey("base_look_tint")
         val WIDGET_OPACITY = intPreferencesKey("widget_opacity")
         val WIDGET_TEACHER = booleanPreferencesKey("widget_show_teacher")
+        val WIDGET_DETAILS = booleanPreferencesKey("widget_open_lesson_details")
         val WIDGET_ROOM = booleanPreferencesKey("widget_show_room")
         val TEACHER_ALIASES = stringPreferencesKey("teacher_aliases")
         val SUBJECT_STYLES = stringPreferencesKey("subject_styles")
@@ -280,7 +281,8 @@ class SettingsRepositoryImpl internal constructor(
         WidgetLook(
             opacity = (it[Keys.WIDGET_OPACITY] ?: 100).coerceIn(0, 100),
             showTeacher = it[Keys.WIDGET_TEACHER] ?: true,
-            showRoom = it[Keys.WIDGET_ROOM] ?: true
+            showRoom = it[Keys.WIDGET_ROOM] ?: true,
+            openLessonDetails = it[Keys.WIDGET_DETAILS] ?: false
         )
     }.distinctUntilChanged()
     override suspend fun setWidgetLook(value: WidgetLook) {
@@ -288,6 +290,7 @@ class SettingsRepositoryImpl internal constructor(
             it[Keys.WIDGET_OPACITY] = value.opacity
             it[Keys.WIDGET_TEACHER] = value.showTeacher
             it[Keys.WIDGET_ROOM] = value.showRoom
+            it[Keys.WIDGET_DETAILS] = value.openLessonDetails
         }
     }
 

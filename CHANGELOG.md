@@ -6,6 +6,9 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 
 ## [Niewydane]
 
+- **Dotknięcie lekcji w widżecie** otwiera plan na dzień tej lekcji bez okna szczegółów. W Ustawieniach → Widżety → Po dotknięciu lekcji możesz przywrócić otwieranie szczegółów.
+- **Automatyczne usuwanie notatek.** W Ustawieniach → Powiadomienia → Notatki do lekcji wybierzesz, z ilu poprzednich dni zachować notatki (0, 1, 3, 7, 14 lub 30). Domyślnie wszystkie zostają.
+
 ## [1.2.0-beta3] - 2026-12-21 (51)
 
 - **Ukrywanie pojedynczej lekcji.** W szczegółach wybierz „Ukryj lekcję”. Start, widżety, dojazdy, przypomnienia i eksport do kalendarza pominą tylko ten termin. Dotknij ukrytego wiersza lub przyciemnionego kafelka, żeby przywrócić lekcję.

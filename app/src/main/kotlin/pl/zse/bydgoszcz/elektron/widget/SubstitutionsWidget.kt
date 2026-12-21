@@ -43,7 +43,7 @@ import pl.zse.bydgoszcz.elektron.R
 
 /**
  * Widżet "Zastępstwa": nadchodzące zastępstwa klasy i grup użytkownika.
- * Dotknięcie wiersza otwiera tę lekcję w planie (szczegóły), reszty widżetu - stronę główną.
+ * Dotknięcie wiersza otwiera plan, reszty widżetu - Zastępstwa.
  * Odświeżany po każdym syncu i pushu.
  */
 class SubstitutionsWidget : GlanceAppWidget() {
@@ -137,13 +137,13 @@ class SubstitutionsWidget : GlanceAppWidget() {
 
     @Composable
     private fun SubRow(sub: WidgetSubstitution, noteLines: Int) {
-        // Dotknięcie: plan na ten dzień i szczegóły lekcji. Opis dla czytnika ekranu zawiera
+        // Dotknięcie: plan na ten dzień, opcjonalnie ze szczegółami. Opis dla czytnika ekranu zawiera
         // treść wiersza (opis kontenera zastępuje odczyt tekstów w środku).
         val description = buildString {
             append("Lekcja ${sub.lessonNumber}, ${sub.title}, ${sub.dayLabel}, ${sub.detail}")
             sub.note?.let { append(", $it") }
             sub.userNote?.let { append(", Notatka: $it") }
-            append(". Otwórz szczegóły lekcji")
+            append(". Otwórz w planie")
         }
         Column(
             GlanceModifier.fillMaxWidth().padding(bottom = 4.dp)

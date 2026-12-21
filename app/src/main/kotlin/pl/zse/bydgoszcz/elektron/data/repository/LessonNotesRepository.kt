@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import pl.zse.bydgoszcz.elektron.domain.model.NoteRetention
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
@@ -27,6 +29,7 @@ private val Context.lessonNotesStore by preferencesDataStore(name = "lesson_note
 class LessonNotesRepository internal constructor(private val store: DataStore<Preferences>) {
     @Inject constructor(@ApplicationContext context: Context) : this(context.lessonNotesStore)
     private val entries = stringPreferencesKey("notes")
+    private val retentionDays = intPreferencesKey("note_retention_days")
     private val reminders = booleanPreferencesKey("reminders_enabled")
     private val previousDay = booleanPreferencesKey("reminder_previous_day")
     private val reminderTime = intPreferencesKey("reminder_time_minutes")
@@ -40,6 +43,43 @@ class LessonNotesRepository internal constructor(private val store: DataStore<Pr
         store.edit { it[previousDay] = value.previousDay; it[reminderTime] = value.time.hour * 60 + value.time.minute; it[minutesBefore] = value.minutesBefore }; Unit
     }
     val notes: Flow<List<LessonNote>> = store.data.map { it[entries] }.distinctUntilChanged().map(::decode).flowOn(Dispatchers.Default)
+    val retention: Flow<NoteRetention> = store.data.map { NoteRetention.fromDays(it[retentionDays]) }.distinctUntilChanged()
+
+    // Zapis wyboru i pierwsze usuwanie w jednej transakcji.
+    suspend fun setRetention(value: NoteRetention) = withContext(Dispatchers.IO) {
+        store.edit { prefs ->
+            val days = value.days
+            if (days == null) prefs.remove(retentionDays)
+            else {
+                prefs[retentionDays] = days
+                removePast(prefs, days)
+            }
+        }
+        Unit
+    }
+
+    suspend fun prunePastNotes() = withContext(Dispatchers.IO) {
+        if (retention.first() == NoteRetention.FOREVER) return@withContext
+        store.edit { prefs ->
+            // Użytkownik mógł już wydłużyć okres lub wyłączyć usuwanie.
+            NoteRetention.fromDays(prefs[retentionDays]).days?.let { removePast(prefs, it) }
+        }
+        Unit
+    }
+
+    private fun removePast(prefs: MutablePreferences, days: Int) {
+        // Zegar deweloperski nie może usuwać danych. Zachowujemy również dzień graniczny.
+        val cutoff = LocalDate.now(AppClock.schoolZone).minusDays(days.toLong())
+        val rows = prefs[entries]?.let(::parseRows) ?: return
+        val kept = JSONArray()
+        for (i in 0 until rows.length()) {
+            val note = read(rows, i)
+            // Usuwamy wszystkie wersje minionej notatki. Pozostałe wpisy zachowują też nieznane pola.
+            if (note == null || note.date >= cutoff) kept.put(rows.opt(i) ?: JSONObject.NULL)
+        }
+        if (kept.length() < rows.length()) prefs[entries] = kept.toString()
+    }
+
     val remindersEnabled: Flow<Boolean> = store.data.map { it[reminders] ?: false }.distinctUntilChanged()
     suspend fun setReminders(enabled: Boolean) = withContext(Dispatchers.IO) { store.edit { it[reminders] = enabled }; Unit }
     class NoteChangedException : IllegalStateException("Zmieniono notatkę")

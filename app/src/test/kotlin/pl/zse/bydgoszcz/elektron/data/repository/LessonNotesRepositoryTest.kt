@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import pl.zse.bydgoszcz.elektron.domain.model.NoteRetention
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.*
@@ -26,6 +28,102 @@ import kotlinx.coroutines.flow.flowOf
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LessonNotesRepositoryTest {
+    @Test fun cleanupIsOptInAndUsesRealSchoolDatesAcrossClasses() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = File(context.cacheDir, "cleanup-${System.nanoTime()}.preferences_pb")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val store = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
+        val repo = LessonNotesRepository(store)
+        val real = LocalDate.now(AppClock.schoolZone)
+        val today = LessonNote("o3", real, 1, "mat", "Dziś", 0)
+        val yesterday = today.copy(date = real.minusDays(1))
+        val tomorrow = today.copy(date = real.plusDays(1))
+        val offset = AppClock.offsetMs.value
+        try {
+            AppClock.restore(java.time.Duration.ofDays(30).toMillis())
+            listOf(yesterday, yesterday.copy(classId = "o4"), today, tomorrow).forEach { repo.save(it) }
+            assertEquals(NoteRetention.FOREVER, repo.retention.first())
+            repo.prunePastNotes()
+            assertEquals(4, repo.notes.first().size)
+            val kept = repo.notes.first().filter { it.date >= real }
+            repo.setRetention(NoteRetention.TODAY)
+            assertEquals(NoteRetention.TODAY, LessonNotesRepository(store).retention.first())
+            assertEquals(kept, repo.notes.first())
+            // Następny przebieg, także gdy przypomnienia są wyłączone.
+            repo.save(yesterday)
+            repo.prunePastNotes()
+            repo.prunePastNotes()
+            assertEquals(kept, repo.notes.first())
+            repo.setRetention(NoteRetention.FOREVER)
+            repo.save(yesterday)
+            repo.prunePastNotes()
+            assertEquals(3, repo.notes.first().size)
+        } finally {
+            AppClock.restore(offset)
+            scope.coroutineContext[Job]!!.cancelAndJoin()
+            file.delete()
+        }
+        Unit
+    }
+
+    @Test fun retentionKeepsBoundaryDayForEveryPresetAndIgnoresUnknownValues() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = File(context.cacheDir, "retention-${System.nanoTime()}.preferences_pb")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val store = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
+        val repo = LessonNotesRepository(store)
+        val today = LocalDate.now(AppClock.schoolZone)
+        fun note(age: Int) = LessonNote("o3", today.minusDays(age.toLong()), 1, "mat", "Test", 0)
+        try {
+            repo.save(note(90))
+            store.edit { it[androidx.datastore.preferences.core.intPreferencesKey("note_retention_days")] = -1 }
+            repo.prunePastNotes()
+            assertEquals(NoteRetention.FOREVER, repo.retention.first())
+            assertEquals(1, repo.notes.first().size)
+            for (days in listOf(30, 14, 7, 3, 1, 0)) {
+                val preset = NoteRetention.fromDays(days)
+                assertEquals(days, preset.days)
+                repo.save(note(days))
+                repo.save(note(days + 1))
+                repo.setRetention(preset)
+                assertEquals(preset, LessonNotesRepository(store).retention.first())
+                assertEquals(note(days).date, repo.notes.first().single().date)
+                repo.save(note(days + 2))
+                repo.prunePastNotes()
+                assertEquals(note(days).date, repo.notes.first().single().date)
+            }
+        } finally {
+            scope.coroutineContext[Job]!!.cancelAndJoin()
+            file.delete()
+        }
+        Unit
+    }
+
+    @Test fun autoDeleteKeepsUnreadableRowsAndRejectsUnreadableFileAtomically() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = File(context.cacheDir, "cleanup-bad-${System.nanoTime()}.preferences_pb")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val store = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
+        val repo = LessonNotesRepository(store)
+        val key = stringPreferencesKey("notes")
+        try {
+            store.edit { it[key] = "uszkodzone" }
+            assertTrue(runCatching { repo.setRetention(NoteRetention.TODAY) }.exceptionOrNull() is IOException)
+            assertEquals(NoteRetention.FOREVER, repo.retention.first())
+            assertEquals("uszkodzone", store.data.first()[key])
+            store.edit { it[key] = """[{"date":"2001-01-01","unknown":42},
+                {"class":"o1","date":"2001-01-01","number":1,"subject":"mat","text":"ok","revision":1}]""" }
+            repo.setRetention(NoteRetention.TODAY)
+            val rows = org.json.JSONArray(store.data.first()[key]!!)
+            assertEquals(1, rows.length())
+            assertEquals(42, rows.getJSONObject(0).getInt("unknown"))
+        } finally {
+            scope.coroutineContext[Job]!!.cancelAndJoin()
+            file.delete()
+        }
+        Unit
+    }
+
     @Test fun writeFailureIsReportedWithoutDiscardingStoredData() = runBlocking {
         val store = object : DataStore<Preferences> {
             override val data = flowOf(emptyPreferences())

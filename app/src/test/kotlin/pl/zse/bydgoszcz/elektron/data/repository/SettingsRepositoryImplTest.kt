@@ -43,6 +43,13 @@ class SettingsRepositoryImplTest {
         val seen = Collections.synchronizedList(mutableListOf<String?>())
         val job = launch(Dispatchers.Default) { repo.selectedClassId.collect { seen += it } }
         withTimeout(5_000) { while (seen.isEmpty()) delay(10) }
+        val widget = repo.widgetLook.first()
+        assertEquals(false, widget.openLessonDetails)
+        val withDetails = widget.copy(opacity = 70, openLessonDetails = true)
+        repo.setWidgetLook(withDetails)
+        assertEquals(withDetails, SettingsRepositoryImpl(context).widgetLook.first())
+        repo.setWidgetLook(widget)
+        assertEquals(false, repo.widgetLook.first().openLessonDetails)
         val day = java.time.LocalDate.now()
         val first = "o3|${day.toEpochDay()}|1"
         val second = "o3|${day.toEpochDay()}|2"

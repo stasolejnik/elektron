@@ -200,7 +200,7 @@ fun ElektronNavHost(
         if (index >= 0) scope.launch { animateTo(index) }
     }
 
-    // Dotknięcie zastępstwa (zakładka Zastępstwa, widżet): plan na ten dzień + szczegóły lekcji.
+    // Zastępstwa w aplikacji zawsze prowadzą do szczegółów lekcji.
     val openLesson: (LessonTarget) -> Unit = { target ->
         timetableViewModel.openLesson(target)
         goTo(ElektronRoutes.TIMETABLE)
@@ -214,7 +214,8 @@ fun ElektronNavHost(
                 showSubjects = false
                 schoolPlans = null
                 val lesson = LessonLinks.parseDeepLink(link, AppClock.today())
-                if (lesson != null) openLesson(lesson) else goTo(route)
+                if (lesson != null) timetableViewModel.openLesson(lesson, fromWidget = LessonLinks.isWidgetLink(link))
+                goTo(route)
             }
             onDeepLinkConsumed()
         }

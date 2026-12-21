@@ -152,7 +152,9 @@ fun SettingsScreen(
                         RemindersSection(state.reminder, reminderStatus, viewModel::refreshReminderStatus) { viewModel.setReminder(it) }
                     }
                     item(key = "notes") {
-                        NoteRemindersSection(notesState.enabled, notesState.ready && !notesState.error, notesState.timing, notesViewModel::setReminderTiming, notesViewModel::refreshReminders, notesViewModel::setReminders) { showNotes = true }
+                        NoteRemindersSection(notesState.enabled, notesState.ready && !notesState.error, notesState.timing,
+                            notesViewModel::setReminderTiming, notesViewModel::refreshReminders, notesViewModel::setReminders,
+                            notesState.retention, notesViewModel::setRetention) { showNotes = true }
                     }
                 }
                 SettingsPage.HOME -> item(key = "home") {

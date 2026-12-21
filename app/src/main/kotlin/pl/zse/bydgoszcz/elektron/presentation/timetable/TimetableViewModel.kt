@@ -277,7 +277,7 @@ class TimetableViewModel @Inject constructor(
      * zanim się pokaże - bez mignięcia poprzedniego dnia i przeskoku.
      * [id] rośnie z każdym żądaniem; ekran obsługuje każde najwyżej raz.
      */
-    data class OpeningJump(val day: LocalDate, val id: Int)
+    data class OpeningJump(val day: LocalDate, val id: Int, val dismissDetails: Boolean = false)
 
     private val _openingJump = MutableStateFlow<OpeningJump?>(null)
     val openingJump: StateFlow<OpeningJump?> = _openingJump
@@ -328,8 +328,9 @@ class TimetableViewModel @Inject constructor(
     fun openDay(date: LocalDate) {
         pinnedUntilNanos = System.nanoTime() + PIN_MS * 1_000_000
         openLessonJob?.cancel()
+        _lessonDetails.value = null
         anchor.value = date
-        _openingJump.value = OpeningJump(date, ++jumpSeq)
+        _openingJump.value = OpeningJump(date, ++jumpSeq, dismissDetails = true)
     }
 
     /**
@@ -337,13 +338,16 @@ class TimetableViewModel @Inject constructor(
      * gdy jest w planie po filtrze grup. Plan jeszcze się wczytuje - czekamy najwyżej
      * [LESSON_WAIT_MS]; lekcji nie ma - zostaje sam plan na ten dzień, bez okna.
      */
-    fun openLesson(target: LessonTarget) {
+    fun openLesson(target: LessonTarget, fromWidget: Boolean = false) {
         pinnedUntilNanos = System.nanoTime() + PIN_MS * 1_000_000
         anchor.value = target.date
-        _openingJump.value = OpeningJump(target.date, ++jumpSeq)
         _lessonDetails.value = null
         openLessonJob?.cancel()
         openLessonJob = viewModelScope.launch {
+            // Odczyt przy dotknięciu działa też dla wierszy zapisanych wcześniej przez launcher.
+            val details = !fromWidget || runCatchingCancellable { settings.widgetLook.first().openLessonDetails }.getOrDefault(false)
+            _openingJump.value = OpeningJump(target.date, ++jumpSeq, dismissDetails = !details)
+            if (!details) return@launch
             val lesson = runCatchingCancellable { awaitLesson(target) }.getOrNull()
             if (lesson != null) _lessonDetails.value = lesson
         }

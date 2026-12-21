@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.domain.model.NoteRetention
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,8 +33,11 @@ class LessonNotesViewModel @Inject constructor(
 ) : ViewModel() {
     data class State(val notes: List<LessonNote> = emptyList(), val enabled: Boolean = false,
         val timing: NoteReminderSettings = NoteReminderSettings(),
-        val ready: Boolean = false, val error: Boolean = false)
-    val state = combine(repository.notes, repository.remindersEnabled, repository.reminderTiming) { notes, enabled, timing -> State(notes, enabled, timing, ready = true) }
+        val ready: Boolean = false, val error: Boolean = false, val retention: NoteRetention = NoteRetention.FOREVER)
+    val state = combine(repository.notes, repository.remindersEnabled, repository.reminderTiming, repository.retention) {
+            notes, enabled, timing, retention ->
+        State(notes, enabled, timing, ready = true, retention = retention)
+    }
         .catch { emit(State(ready = true, error = true)) }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())
     val error = MutableStateFlow<String?>(null)
@@ -131,6 +135,10 @@ class LessonNotesViewModel @Inject constructor(
                     }
             } finally { saving.value = false }
         }
+    }
+    fun setRetention(value: NoteRetention) = viewModelScope.launch {
+        runCatchingCancellable { repository.setRetention(value) }
+            .onFailure { settingsError.value = "Nie udało się zmienić automatycznego usuwania notatek." }
     }
     fun setReminders(enabled: Boolean) = viewModelScope.launch {
         runCatchingCancellable { repository.setReminders(enabled) }

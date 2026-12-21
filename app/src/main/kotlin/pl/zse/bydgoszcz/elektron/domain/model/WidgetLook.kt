@@ -5,5 +5,6 @@ data class WidgetLook(
     /** Krycie tła w procentach: 100 = pełne tło, 0 = całkiem przezroczyste. */
     val opacity: Int = 100,
     val showTeacher: Boolean = true,
-    val showRoom: Boolean = true
+    val showRoom: Boolean = true,
+    val openLessonDetails: Boolean = false
 )

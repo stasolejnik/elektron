@@ -408,7 +408,18 @@ internal fun RemindersSection(current: ReminderSettings, status: LessonReminderS
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WidgetsSection(current: WidgetLook, onChange: (WidgetLook) -> Unit) {
+    var choosingTap by rememberSaveable { mutableStateOf(false) }
+    if (choosingTap) ChoiceDialog("Po dotknięciu lekcji",
+        listOf(false to "Plan lekcji", true to "Szczegóły lekcji"), current.openLessonDetails,
+        onSelect = { details ->
+            choosingTap = false
+            if (details != current.openLessonDetails) onChange(current.copy(openLessonDetails = details))
+        }, onDismiss = { choosingTap = false })
     GroupedSection("Widżety", icon = Icons.Outlined.Widgets, footer = "W trybie Auto powyżej 40% tekst dopasuje się do tapety.") {
+        ValueRow("Po dotknięciu lekcji", if (current.openLessonDetails) "Szczegóły lekcji" else "Plan lekcji") {
+            choosingTap = true
+        }
+        RowDivider()
         // Suwak pokazuje przezroczystość (0% = pełne tło, 100% = bez tła); zapisujemy krycie.
         // Widżety odświeżają się po puszczeniu suwaka, nie przy każdym ruchu palca.
         var transparency by remember(current.opacity) { mutableFloatStateOf((100 - current.opacity).toFloat()) }

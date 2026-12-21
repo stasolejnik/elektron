@@ -211,9 +211,9 @@ class DayPlanWidget : GlanceAppWidget() {
         }
         val rowModifier = GlanceModifier.fillMaxWidth().background(rowBg).cornerRadius(10.dp)
             .padding(horizontal = 8.dp, vertical = 5.dp)
-        // Dotknięcie lekcji: Plan na ten dzień i szczegóły tej lekcji.
+        // Dotknięcie otwiera plan na ten dzień, opcjonalnie ze szczegółami.
         val description = listOfNotNull("$dayLabel, lekcja ${lesson.number}", lesson.title, lesson.timeRange,
-            lesson.room?.let { "sala $it" }, lesson.note, lesson.userNote?.let { "Notatka: $it" }).joinToString(", ") + ". Otwórz szczegóły lekcji"
+            lesson.room?.let { "sala $it" }, lesson.note, lesson.userNote?.let { "Notatka: $it" }).joinToString(", ") + ". Otwórz w planie"
         val action = target?.let { openLessonAction(LocalContext.current, it) } ?: openAppAction()
         Column(
             GlanceModifier.fillMaxWidth().padding(bottom = 2.dp).clickable(action)

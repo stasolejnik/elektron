@@ -176,7 +176,7 @@ internal object DayPlanClassic {
         setRemoteAdapter(R.id.day_plan_list, adapter)
         // Szablon dotknięcia wiersza: aktywność aplikacji; wiersz dopisuje lekcję (dane i extra) albo sekcję.
         setPendingIntentTemplate(R.id.day_plan_list, PendingIntent.getActivity(context, TEMPLATE_REQUEST + id,
-            Intent(context, ElektronActivity::class.java),
+            Intent(context, ElektronActivity::class.java).setAction(LessonLinks.WIDGET_ACTION),
             PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)))
     }
 
@@ -217,7 +217,7 @@ internal object DayPlanClassic {
             c(palette.textPrimary), c(background),
             listOfNotNull("${state.dayLabel}, lekcja ${lesson.number}", lesson.title, lesson.timeRange,
                 lesson.room?.let { "sala $it" }, lesson.note, lesson.userNote?.let { "Notatka: $it" }).joinToString(", ") +
-                ". Otwórz szczegóły lekcji",
+                ". Otwórz w planie",
             target?.let { LessonLinks.uri(it) }, target?.let { LessonLinks.deepLink(it) })
     }
 

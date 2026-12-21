@@ -237,6 +237,10 @@ fun TimetableScreen(
     LaunchedEffect(jump?.id, pagerState) {
         val j = jump ?: return@LaunchedEffect
         if (j.id <= viewModel.handledJumpId) return@LaunchedEffect
+        if (j.dismissDetails) {
+            detailsBeforePlans = null
+            showDetails(null)
+        }
         val target = when (mode) {
             TimetableViewModel.ViewMode.DAY -> TimetableViewModel.pageForDay(base, j.day)
             TimetableViewModel.ViewMode.WEEK -> TimetableViewModel.pageForWeek(base, j.day)

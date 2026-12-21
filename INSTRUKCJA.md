@@ -174,7 +174,11 @@ Po dodaniu możesz go przesunąć i zmienić jego rozmiar. Jeśli telefon nie po
 z aplikacji, przytrzymaj puste miejsce na ekranie głównym i wybierz **Widżety → eLektron**.
 W ustawieniach widżetów w aplikacji wybierzesz przezroczystość tła i to, czy pokazywać salę i nauczyciela.
 
-Dotknięcie lekcji w widżecie otwiera jej szczegóły w planie. Gdy lekcje nie mieszczą się w widżecie
+Dotknięcie lekcji w widżecie **Plan dnia**, **Następna lekcja** lub **Zastępstwa** domyślnie otwiera
+plan na dzień tej lekcji. Jeśli chcesz też zobaczyć jej szczegóły, wybierz **Ustawienia → Widżety →
+Po dotknięciu lekcji → Szczegóły lekcji**. To ustawienie nie zmienia działania powiadomień.
+
+Gdy lekcje nie mieszczą się w widżecie
 **Plan dnia**, przewiń listę palcem. Widżet **Przejazdy** sam sprawdza połączenia w ciągu dnia (od 6:00
 do 21:00), a ikona odświeżania sprawdza je od razu; im wyższy widżet, tym więcej kursów.
 
@@ -190,6 +194,18 @@ Przypomnienie (dzień wcześniej o wybranej godzinie albo kilka minut przed lekc
 Powiadomienia → Notatki do lekcji**. Wszystkie notatki znajdziesz w **Moich notatkach** (ikona obok przełącznika
 Dzień / Tydzień). Wybierz **Otwórz w planie** albo dotknij kosza, żeby usunąć notatkę.
 Przed usunięciem sprawdź przedmiot i datę w oknie potwierdzenia.
+
+W **Ustawieniach → Powiadomienia → Notatki do lekcji → Usuwaj starsze niż** wybierz, z ilu
+poprzednich dni zachować notatki. Opcja działa niezależnie od przypomnień.
+
+- **Nigdy** (domyślnie) wyłącza automatyczne usuwanie.
+- **0 dni** zostawia tylko notatki na dziś i przyszłe dni.
+- **1 dzień, 3, 7, 14 lub 30 dni** zachowuje też notatki z tylu minionych dni. Przy **7 dniach**
+  notatka do lekcji sprzed tygodnia zostaje, a ta sprzed ośmiu dni znika.
+
+Po potwierdzeniu aplikacja od razu usuwa starsze notatki ze wszystkich klas. Liczy się data lekcji
+według czasu w Polsce. Po północy aplikacja sprawdza notatki podczas działania, przy otwarciu lub
+przy synchronizacji w tle. Zmiana ustawienia nie przywraca usuniętych notatek.
 
 Jeśli podczas edycji pojawi się komunikat, że notatka się zmieniła, wybierz **Kopiuj szkic**.
 Zamknij edytor i ponownie otwórz notatkę. Możesz wtedy wkleić swoje poprawki do aktualnej treści.

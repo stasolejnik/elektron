@@ -6,7 +6,7 @@ import java.time.LocalDate
 data class LessonTarget(val date: LocalDate, val lessonNumber: Int)
 
 /**
- * Link "otwórz szczegóły tej lekcji" (zakładka Zastępstwa, widżet Zastępstwa):
+ * Link do lekcji w planie z powiadomienia lub widżetu:
  * deep link "lesson/<epochDay>/<numer>". Widżet podaje cel dwoma kanałami: w extra [EXTRA_LESSON]
  * i w data URI intencji ("elektron://lesson/<epochDay>/<numer>", [uri]) - [resolveIntent].
  * Dane z intencji są niezaufane (ElektronActivity jest eksportowana): numer 0..12, data najwyżej
@@ -15,11 +15,19 @@ data class LessonTarget(val date: LocalDate, val lessonNumber: Int)
 object LessonLinks {
     /** Extra intencji z widżetu (rozpoznawane przez ElektronActivity). */
     const val EXTRA_LESSON = "elektron_lesson"
+    const val WIDGET_ACTION = "pl.zse.bydgoszcz.elektron.WIDGET_LESSON"
     private const val PREFIX = "lesson/"
+    private const val WIDGET_PREFIX = "widget/lesson/"
     private const val URI_PREFIX = "elektron://lesson/"
     private const val MAX_DAYS_FROM_TODAY = 366L
 
     fun deepLink(target: LessonTarget): String = "$PREFIX${target.date.toEpochDay()}/${target.lessonNumber}"
+
+    /** Dopiero po sprawdzeniu celu oznaczamy źródło dla nawigacji wewnątrz aplikacji. */
+    fun navigationLink(target: LessonTarget, action: String?): String =
+        if (action == WIDGET_ACTION) "$WIDGET_PREFIX${target.date.toEpochDay()}/${target.lessonNumber}" else deepLink(target)
+
+    fun isWidgetLink(link: String): Boolean = link.startsWith(WIDGET_PREFIX)
 
     /** Data URI intencji widżetu (inne dla każdej lekcji). */
     fun uri(target: LessonTarget): String = "$URI_PREFIX${target.date.toEpochDay()}/${target.lessonNumber}"
@@ -48,11 +56,12 @@ object LessonLinks {
 
     /** Deep link -> cel; null dla innych linków i błędnych danych. */
     fun parseDeepLink(link: String?, today: LocalDate): LessonTarget? {
-        if (link == null || !link.startsWith(PREFIX)) return null
-        return fromParts(link.removePrefix(PREFIX).split('/'), today)
+        if (link == null || !isLessonDeepLink(link)) return null
+        val prefix = if (isWidgetLink(link)) WIDGET_PREFIX else PREFIX
+        return fromParts(link.removePrefix(prefix).split('/'), today)
     }
 
-    fun isLessonDeepLink(link: String?): Boolean = link?.startsWith(PREFIX) == true
+    fun isLessonDeepLink(link: String?): Boolean = link != null && (link.startsWith(PREFIX) || isWidgetLink(link))
 
     private fun fromParts(parts: List<String>, today: LocalDate): LessonTarget? {
         if (parts.size != 2) return null

@@ -67,7 +67,7 @@ fun WidgetMessage(text: String) {
 }
 
 /**
- * Wiersz widżetu Zastępstwa: plan na dzień zastępstwa i szczegóły tej lekcji.
+ * Wspólny cel lekcji dla powiadomień i widżetów. Tylko widżet ustawia WIDGET_ACTION.
  * Cel dwoma kanałami w samej intencji: extra [LessonLinks.EXTRA_LESSON] i data URI
  * ([LessonLinks.uri]) - ElektronActivity przyjmuje oba (LessonLinks.resolveIntent). Data URI jest
  * inne dla każdej lekcji, więc PendingIntenty wierszy (porównywane bez extras) się nie sklejają.
@@ -79,8 +79,11 @@ fun lessonIntent(context: Context, target: LessonTarget): Intent =
         .setData(Uri.parse(LessonLinks.uri(target)))
         .putExtra(LessonLinks.EXTRA_LESSON, LessonLinks.deepLink(target))
 
+internal fun widgetLessonIntent(context: Context, target: LessonTarget): Intent =
+    lessonIntent(context, target).setAction(LessonLinks.WIDGET_ACTION)
+
 fun openLessonAction(context: Context, target: LessonTarget): Action =
-    actionStartActivity(lessonIntent(context, target))
+    actionStartActivity(widgetLessonIntent(context, target))
 
 /** Otwarcie sekcji aplikacji (np. "substitutions") - ten sam klucz co skróty. */
 fun openSectionAction(section: String): Action =

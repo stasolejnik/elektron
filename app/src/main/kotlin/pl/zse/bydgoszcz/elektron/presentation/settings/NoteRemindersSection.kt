@@ -1,8 +1,11 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import pl.zse.bydgoszcz.elektron.domain.model.NoteRetention
 import android.app.NotificationManager
 import android.os.Build
 import pl.zse.bydgoszcz.elektron.domain.model.NoteReminderSettings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -12,13 +15,28 @@ import pl.zse.bydgoszcz.elektron.presentation.common.*
 import pl.zse.bydgoszcz.elektron.work.LocalNotificationSink
 import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.Modifier
 
+private val NoteRetention.label: String
+    get() = when (days) {
+        null -> "Nigdy"
+        1 -> "1 dzień"
+        else -> "$days dni"
+    }
+
 @Composable
-internal fun NoteRemindersSection(enabled: Boolean, ready: Boolean, timing: NoteReminderSettings, onTimingChange: (NoteReminderSettings) -> Unit, onResume: () -> Unit, onChange: (Boolean) -> Unit, onOpenNotes: () -> Unit) {
+internal fun NoteRemindersSection(
+    enabled: Boolean, ready: Boolean, timing: NoteReminderSettings,
+    onTimingChange: (NoteReminderSettings) -> Unit, onResume: () -> Unit, onChange: (Boolean) -> Unit,
+    retention: NoteRetention, onRetention: (NoteRetention) -> Unit, onOpenNotes: () -> Unit
+) {
+    var choosingRetention by rememberSaveable { mutableStateOf(false) }
+    var pendingRetention by rememberSaveable { mutableStateOf<NoteRetention?>(null) }
     var choosingMode by rememberSaveable { mutableStateOf(false) }
     var choosingTime by rememberSaveable { mutableStateOf(false) }
     var choosingMinutes by rememberSaveable { mutableStateOf(false) }
@@ -34,7 +52,9 @@ internal fun NoteRemindersSection(enabled: Boolean, ready: Boolean, timing: Note
             color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
         ActionRow("Moje notatki", leading = Icons.Outlined.EditNote, trailingChevron = true, enabled = ready) { onOpenNotes() }
         RowDivider()
-        SwitchRow("Przypomnienia o notatkach", enabled, onChange = onChange)
+        ValueRow("Usuwaj starsze niż", retention.label, enabled = ready) { choosingRetention = true }
+        RowDivider()
+        SwitchRow("Przypomnienia o notatkach", enabled, enabled = ready, onChange = onChange)
         if (enabled) {
             RowDivider()
             ValueRow("Kiedy", if (timing.previousDay) "Dzień wcześniej" else "Przed lekcją") { choosingMode = true }
@@ -46,6 +66,31 @@ internal fun NoteRemindersSection(enabled: Boolean, ready: Boolean, timing: Note
             RowDivider()
             ActionRow("Włącz powiadomienia", trailingChevron = true) { openNotificationSettings(context) }
         }
+    }
+    if (choosingRetention && ready) ChoiceDialog(
+        "Usuwaj notatki starsze niż", NoteRetention.entries.map { it to it.label }, retention,
+        onSelect = { selected ->
+            choosingRetention = false
+            if (selected != retention) {
+                if (selected == NoteRetention.FOREVER) onRetention(selected)
+                else pendingRetention = selected
+            }
+        },
+        onDismiss = { choosingRetention = false }
+    )
+    pendingRetention?.takeIf { ready }?.let { selected ->
+        val scope = if (selected == NoteRetention.TODAY) "z poprzednich dni" else "starsze niż ${selected.label}"
+        AlertDialog(
+            onDismissRequest = { pendingRetention = null },
+            title = { Text("Włączyć usuwanie?") },
+            text = { Text("Notatki $scope znikną od razu ze wszystkich klas. Liczy się data lekcji. Tej operacji nie można cofnąć.",
+                modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = {
+                pendingRetention = null
+                onRetention(selected)
+            }) { Text("Włącz i usuń") } },
+            dismissButton = { TextButton(onClick = { pendingRetention = null }) { Text("Anuluj") } }
+        )
     }
     if (choosingMode) ChoiceDialog("Kiedy przypominać", listOf(true to "Dzień wcześniej", false to "Przed lekcją"), timing.previousDay,
         onSelect = { onTimingChange(timing.copy(previousDay = it)); choosingMode = false }, onDismiss = { choosingMode = false })
