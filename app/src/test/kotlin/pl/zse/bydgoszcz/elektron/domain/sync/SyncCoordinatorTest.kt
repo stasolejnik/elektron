@@ -659,10 +659,12 @@ class SyncCoordinatorTest {
             withTimeout(10_000) { vm.state.first { it.favoriteCount == 0 } }
             assertEquals(12, db.announcementDao().count())
             assertEquals("<p>Treść</p>", db.announcementDao().getById("fav1")!!.fullHtml)
-            assertNotNull(vm.message.value)
+            // Room może wyemitować nową listę przed powrotem z clearFavorites().
+            val message = withTimeout(10_000) { vm.message.first { it != null } }
+            assertTrue(message!!.contains("Usunięto wszystkie zakładki (11)"))
             vm.consumeMessage("stary komunikat")
-            assertNotNull(vm.message.value)
-            vm.consumeMessage(vm.message.value!!)
+            assertEquals(message, vm.message.value)
+            vm.consumeMessage(message)
             assertNull(vm.message.value)
         } finally { store.clearAndAwait(vm); Dispatchers.resetMain() }
     }
@@ -792,8 +794,12 @@ class SyncCoordinatorTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun failedGroupSaveKeepsDraftAndDoesNotCloseEditor() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
+        var attempted: Map<String, String?>? = null
         val failedSettings = object : SettingsRepository by settings {
-            override suspend fun saveGroupChoices(classId: String, changes: Map<String, String?>) { throw IOException("ENOSPC") }
+            override suspend fun saveGroupChoices(classId: String, changes: Map<String, String?>) {
+                attempted = changes.toMap()
+                throw IOException("ENOSPC")
+            }
         }
         val vm = GroupsViewModel(failedSettings, t.timetableRepo,
             t.notificationsRepo, coordinator, WidgetUpdater(context), SavedStateHandle())
@@ -803,10 +809,14 @@ class SyncCoordinatorTest {
             vm.state.first { it.ready }
             vm.setChoice("ang", "1/2"); vm.setChoice("wf", "2/2")
             vm.finish { closed = true }
-            vm.saveError.first { it != null }
-            val state = vm.state.first { it.hasChanges }
+            withTimeout(10_000) { vm.saveError.first { it != null } }
+            val expected = mapOf("ang" to "1/2", "wf" to "2/2")
+            assertEquals(expected, attempted)
+            // Pierwszy wybór już ustawia hasChanges. Czekamy na emisję po obu wyborach.
+            val state = withTimeout(10_000) { vm.state.first { it.selections.size == 2 } }
+            assertTrue(state.hasChanges)
             assertFalse(closed)
-            assertEquals(mapOf("ang" to "1/2", "wf" to "2/2"), state.selections)
+            assertEquals(expected, state.selections)
         } finally { owner.clearAndAwait(vm); Dispatchers.resetMain() }
     }
 
