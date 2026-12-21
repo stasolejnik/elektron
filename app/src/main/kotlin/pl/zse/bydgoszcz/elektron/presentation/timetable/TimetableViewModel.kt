@@ -121,6 +121,14 @@ class TimetableViewModel @Inject constructor(
         }
     }
 
+    fun setLessonHidden(id: String, hidden: Boolean) {
+        viewModelScope.launch {
+            runCatchingCancellable { settings.setLessonHidden(id, hidden) }
+                .onSuccess { coordinator.refreshLocalPlan() }
+                .onFailure { _refreshMessage.value = "Nie udało się zmienić widoczności lekcji. ${SyncErrors.userMessage(it)}" }
+        }
+    }
+
     fun consumeRefreshMessage() {
         _refreshMessage.value = null
     }

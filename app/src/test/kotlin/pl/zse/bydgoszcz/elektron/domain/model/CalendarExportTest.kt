@@ -29,6 +29,15 @@ class CalendarExportTest {
 
     private val monday = LocalDate.of(2026, 11, 30)
 
+    @Test fun hiddenSlotIsSkippedOnlyOnItsOwnDate() {
+        val first = lesson(monday, 1, "08:00", "08:45", group("mat")).copy(hidden = true)
+        val second = lesson(monday, 2, "08:55", "09:40", group("wf"))
+        val next = monday.plusWeeks(1)
+        val result = CalendarExport.project(listOf(first, second), listOf(monday, next))
+        assertEquals(listOf(monday to 2, next to 1, next to 2), result.map { it.date to it.number })
+        assertFalse(result.any { it.hidden })
+    }
+
     @Test fun storedWeeksComeFromTheDatabaseAndLaterOnesRepeatTheLastStoredWeek() {
         val sub = Substitution("x", monday, 2, "1D", null, "s. 218", null, null, "Anna Nowak", null)
         val stored = listOf(

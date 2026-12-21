@@ -14,6 +14,15 @@ class TransitCommuteTest {
     private fun freed(l: Lesson) = l.copy(substitution = Substitution("s", l.date, l.number, "1D", null,
         "Uczniowie zwolnieni do domu", null, null, "AB"))
 
+    @Test fun hiddenFirstLessonMovesBothTheTripTargetAndTheDirectionSwitch() {
+        val first = lesson(1, "08:00", "08:45").copy(hidden = true)
+        val second = lesson(2, "09:00", "09:45")
+        val third = lesson(3, "10:00", "10:45")
+        val plan = listOf(first, second, third)
+        assertEquals(second, TransitCommute.target(plan, at("07:00"))?.lesson)
+        assertEquals(TransitCommute.switchTime(listOf(second, third), day), TransitCommute.switchTime(plan, day))
+    }
+
     @Test fun switchesToGoingHomeHalfwayThroughTheSchoolDay() {
         val lessons = listOf(lesson(1, "08:00", "08:45"), lesson(7, "13:45", "14:30"))
         assertEquals(LocalTime.of(11, 15), TransitCommute.switchTime(lessons, day))

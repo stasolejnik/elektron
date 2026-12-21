@@ -24,7 +24,7 @@ import pl.zse.bydgoszcz.elektron.presentation.schoolplans.SchoolPlansViewModel
 @Composable
 internal fun LessonDetailsSheet(
     lesson: Lesson, userNote: LessonNote? = null, onEditNote: (() -> Unit)? = null,
-    onOpenSchedule: ((String) -> Unit)? = null, onDismiss: () -> Unit
+    onOpenSchedule: ((String) -> Unit)? = null, onToggleVisibility: () -> Unit, onDismiss: () -> Unit
 ) {
     val personal = LocalPersonalization.current
     val sub = lesson.substitution
@@ -110,6 +110,12 @@ internal fun LessonDetailsSheet(
                 Spacer(Modifier.width(8.dp))
                 Text("Dodaj notatkę")
             }
+        }
+        TextButton(onClick = onToggleVisibility, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Icon(if (lesson.hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if (lesson.hidden) "Przywróć lekcję" else "Ukryj lekcję")
         }
     }
 }

@@ -55,6 +55,31 @@ class TimetableRepositoryImplTest {
 
     @After fun tearDown() = db.close()
 
+    @Test fun hiddenLessonSurvivesSyncOnlyForTheSelectedClassDateAndNumber() = runBlocking {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val settings = SettingsRepositoryImpl(context)
+        val plan = TimetableRepositoryImpl(FakeSource(), db.schoolClassDao(), db.teacherDao(), db.roomDao(),
+            db.lessonDao(), db.lessonGroupDao(), db.substitutionDao(), db, settings)
+        val next = monday.plusWeeks(1)
+        plan.syncTimetable("o3", monday).getOrThrow()
+        plan.syncTimetable("o4", monday).getOrThrow()
+        val week = plan.observeLessons("o3", monday, next)
+        val id = week.first().first().id
+        val seen = withTimeout(8_000) {
+            week.onEach { if (!it.first().hidden) settings.setLessonHidden(id, true) }.take(2).toList()
+        }
+        assertEquals(listOf(true, false), seen.last().map { it.hidden })
+        assertFalse(plan.getLessonsOnce("o4", monday, monday).single().hidden)
+        plan.syncTimetable("o3", monday).getOrThrow()
+        settings.setDayOff(monday, true)
+        val both = plan.getLessonsOnce("o3", monday, monday).single()
+        assertTrue(both.hidden && both.personalDayOff)
+        settings.setDayOff(monday, false)
+        assertTrue(week.first().first().hidden)
+        settings.setLessonHidden(id, false)
+        assertEquals(seen.first(), plan.getLessonsOnce("o3", monday, next))
+    }
+
     @Test fun teacherChangeUpdatesTheOpenPlanWithoutRewritingLessons() = runBlocking {
         repo.syncTimetable("o3", monday)
         val seen = withTimeout(8_000) {

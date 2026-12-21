@@ -12,6 +12,7 @@ object Changelog {
 
     val entries: List<Entry> = listOf(
         Entry(51, "1.2.0-beta3", listOf(
+            "W szczegółach możesz ukryć jedną lekcję bez wyłączania całego dnia. Dotknij ukrytego wiersza lub przyciemnionego kafelka, żeby ją przywrócić.",
             "Własne nazwy nauczycieli. W Ustawieniach wybierz Plan lekcji → Przedmioty i nauczyciele. Na liście są osoby z Twoich grup, a wyszukiwanie obejmuje całą szkołę.",
             "Uwagi pod zastępstwem mają całą szerokość karty. Dopiski dla poszczególnych grup widać w osobnych wierszach.",
             "Godziny publikacji i aktualizacji z podpisem autora nie pojawiają się już jako informacje szkoły.",

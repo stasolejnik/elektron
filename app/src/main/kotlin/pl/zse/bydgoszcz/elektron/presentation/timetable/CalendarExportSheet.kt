@@ -241,7 +241,7 @@ internal fun CalendarOptions(
             }
         }
     }
-    Text("Pomijamy dni wolne i ukryte." + if (range == CalendarExport.Range.WEEK) "" else
+    Text("Pomijamy dni wolne i ukryte lekcje." + if (range == CalendarExport.Range.WEEK) "" else
         " Dalsze tygodnie powtarzają ostatni znany plan. Po zmianie planu zaimportuj plik ponownie.",
         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }

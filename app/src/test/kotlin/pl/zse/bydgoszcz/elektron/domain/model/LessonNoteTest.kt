@@ -10,6 +10,14 @@ class LessonNoteTest {
         n, LocalTime.of(8, 0), LocalTime.of(8, 45), listOf(LessonGroup("mat", null, null, null, "211", null, null, null)), null, null)
     private fun note(created: LocalDateTime = day.minusDays(2).atTime(12, 0)) = LessonNote("o3", day, 1, "mat", "Powtórzyć", created.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
 
+    @Test fun hidingAndRestoringKeepsTheNoteButPausesItsReminder() {
+        val now = day.minusDays(1).atStartOfDay()
+        val hidden = lesson().copy(hidden = true)
+        assertEquals(note().key, LessonNote.key(hidden))
+        assertNull(NoteReminders.next(listOf(note()), listOf(hidden), now))
+        assertEquals(note(), NoteReminders.next(listOf(note()), listOf(hidden.copy(hidden = false)), now)?.note)
+    }
+
     @Test fun identityBelongsToClassDateAndLessonNumberInsteadOfWeeklySubject() {
         assertEquals(note().key, LessonNote.key(lesson()))
         assertNotEquals(note().key, LessonNote.key(lesson().copy(date = day.plusWeeks(1))))

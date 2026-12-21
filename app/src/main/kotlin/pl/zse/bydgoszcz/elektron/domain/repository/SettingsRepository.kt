@@ -41,6 +41,10 @@ interface SettingsRepository {
     val daysOff: Flow<Set<LocalDate>> get() = flowOf(emptySet())
     suspend fun setDayOff(date: LocalDate, off: Boolean) {}
 
+    /** Lesson.id zawiera klasę, datę i numer lekcji. */
+    val hiddenLessonIds: Flow<Set<String>> get() = flowOf(emptySet())
+    suspend fun setLessonHidden(id: String, hidden: Boolean) {}
+
     val notificationsSubstitutions: Flow<Boolean>
     suspend fun setNotificationsSubstitutions(enabled: Boolean)
     /** Powiadomienia o zastępstwach bez przypisanej klasy (zajęcia łączone) - domyślnie wyłączone. */

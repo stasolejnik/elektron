@@ -237,7 +237,7 @@ private fun DayGridColumn(
                 lengthMin = length,
                 ongoing = !off && nowMinute != null && LessonClock.isOngoing(lesson, nowTime),
                 modifier = Modifier.offset(y = from * PER_MINUTE).height(length * PER_MINUTE).fillMaxWidth()
-                    .then(if (off) Modifier.graphicsLayer { alpha = 0.4f } else Modifier)
+                    .then(if (off || lesson.hidden) Modifier.graphicsLayer { alpha = 0.4f } else Modifier)
                     .then(if (ownPlan && !off && lesson == day.lessons.first()) Modifier.tourTarget("plan:lesson") else Modifier),
                 hasNote = notes.containsKey(LessonNote.key(lesson)),
                 onLongClick = if (ownPlan && (LessonNote.canEdit(lesson, AppClock.now()) || notes.containsKey(LessonNote.key(lesson)))) ({ onNote(lesson) }) else null,
@@ -287,6 +287,7 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
     val description = buildString {
         append("${lesson.number}. lekcja, ${lesson.timeFrom}–${lesson.timeTo}, ")
         append(names.joinToString(" / ").ifBlank { name })
+        if (lesson.hidden) append(", ukryta")
         if (hasNote) append(", zapisana notatka")
         if (sub != null) append(", zastępstwo: ${SubstitutionDisplay.headline(sub)}")
     }

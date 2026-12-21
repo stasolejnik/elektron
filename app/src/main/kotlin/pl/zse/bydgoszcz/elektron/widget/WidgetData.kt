@@ -240,7 +240,7 @@ object WidgetDataLoader {
         val day = if (todayRemaining) today else byDay.entries.firstOrNull { (d, l) -> d > today && l.any(takesPlace) }?.key
             ?: return WidgetState.NoLessons(className)
 
-        val dayLessons = byDay.getValue(day).sortedBy { it.number }
+        val dayLessons = byDay.getValue(day).filterNot { it.hidden }.sortedBy { it.number }
         val notesByKey = notes.associateBy { it.key }
         val isToday = day == today
         val focusIndex = dayLessons.indexOfFirst { takesPlace(it) && (!isToday || it.timeTo > now) }.coerceAtLeast(0)

@@ -1,5 +1,5 @@
-Nadaj własne nazwy nauczycielom z Twoich grup lub wyszukaj inne osoby w całej szkole.
-Uwagi dla poszczególnych grup widać pod zastępstwem w osobnych wierszach.
-Godziny publikacji i aktualizacji nie tworzą zbędnych informacji szkoły.
-Poprawki doładowywania kursów, eksportu do kalendarza, odświeżania planu i obsługi ogłoszeń offline.
-Czytelniejsze notatki, krótsze podpowiedzi w ustawieniach i wygodniejsze dodawanie widżetów.
+Ukryj pojedynczą lekcję w jej szczegółach. Dotknij ukrytej pozycji, żeby ją przywrócić.
+Nadaj własne nazwy nauczycielom lub wyszukaj ich w całej szkole.
+Uwagi dla grup widać w osobnych wierszach. Godziny publikacji nie tworzą zbędnych informacji szkoły.
+Poprawki doładowywania kursów, eksportu do kalendarza, odświeżania planu i ogłoszeń offline.
+Czytelniejsze notatki i wygodniejsze dodawanie widżetów.

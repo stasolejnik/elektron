@@ -154,6 +154,10 @@ fun TimetableScreen(
             .collectAsStateWithLifecycle(initialValue = null)
         val lesson = detailWeek?.flatMap { it.lessons }?.firstOrNull { it.id == targetId }
         if (lesson != null) LessonDetailsSheet(lesson,
+            onToggleVisibility = {
+                viewModel.setLessonHidden(lesson.id, !lesson.hidden)
+                showDetails(null)
+            },
             onOpenSchedule = { id -> detailsBeforePlans = detailsRef; detailsRef = null; schoolPlans.openPlan(id) },
             userNote = notesState.notes.firstOrNull { it.key == LessonNote.key(lesson) },
             onEditNote = if (notesState.ready && !notesState.error &&

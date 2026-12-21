@@ -130,7 +130,7 @@ object SubstitutionDisplay {
      * widżetów i Przejazdów.
      */
     fun takesPlace(lesson: Lesson): Boolean =
-        !lesson.personalDayOff && !SchoolCalendar.isDayOff(lesson.date) && !SchoolCalendar.classFinished(lesson.className, lesson.date) &&
+        !lesson.hidden && !lesson.personalDayOff && !SchoolCalendar.isDayOff(lesson.date) && !SchoolCalendar.classFinished(lesson.className, lesson.date) &&
             lesson.shortened?.suspended != true &&
             (lesson.substitution?.let { !freesLesson(it) } ?: true)
 }

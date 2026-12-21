@@ -67,6 +67,14 @@ Plan ma widok **Dzień** i **Tydzień**. Dni przewijasz strzałkami albo przeci�
 dotknięcie daty wraca do dzisiejszego dnia. Trwająca lekcja jest wyróżniona obramowaniem, paskiem postępu
 i czasem do dzwonka.
 
+**Ukrywanie jednej lekcji.** Dotknij lekcji w planie dnia lub tygodnia i wybierz **Ukryj lekcję**.
+Dotyczy to tylko tego numeru lekcji w wybranym dniu i klasie. Aby ją przywrócić, dotknij wiersza
+z przekreślonym okiem lub przyciemnionego kafelka w tygodniu i wybierz **Przywróć lekcję**.
+
+Start, widżety, Przejazdy i przypomnienia pomijają ukrytą lekcję. Notatka zostaje, ale nie dostaniesz
+o niej przypomnienia. Nadal zobaczysz zastępstwa, a w tekście do udostępnienia pozostaje zwykły plan.
+Przywrócenie całego dnia nie zmienia widoczności osobno ukrytych lekcji.
+
 **Własny dzień wolny.** Gdy masz np. wycieczkę, w widoku **Dzień** przejdź do właściwej daty i dotknij
 **oka** obok strzałek. W widoku dnia zobaczysz „Dzień wolny”. W tygodniu lekcje pozostaną widoczne,
 ale będą przyciemnione tak jak w święta. Przycisk **Pokaż zwykły plan** pozwala podejrzeć lekcje
@@ -213,7 +221,7 @@ z Twoimi grupami i własnymi nazwami przedmiotów, bez zastępstw i notatek.
 
 - **Zakres:** do końca tygodnia, 4 tygodnie albo do końca roku szkolnego.
 - **Przypomnienie:** opcjonalnie 5, 10 albo 15 minut przed każdą lekcją.
-- **Pomijane dni:** weekendy, święta, przerwy świąteczne, ferie, wakacje i dni ukryte przez Ciebie w planie.
+- **Pomijamy** weekendy, święta, przerwy świąteczne, ferie, wakacje oraz ukryte dni i lekcje.
   Zmiana w aplikacji nie usuwa wydarzeń już zaimportowanych do kalendarza.
 
 Gdy brakuje tygodnia, aplikacja powtarza plan z ostatniego wcześniejszego tygodnia, który ma zapisany.

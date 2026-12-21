@@ -80,6 +80,7 @@ class SettingsRepositoryImpl internal constructor(
         // Nowy klucz (0.5.0): stary "dynamic_color" miał domyślnie true z czasów, gdy opcja
         // była nieaktywna — podpięcie go zmieniłoby wszystkim wygląd bez pytania.
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_v2")
+        val HIDDEN_LESSONS = stringSetPreferencesKey("hidden_lessons")
         val DAYS_OFF = stringSetPreferencesKey("personal_days_off")
         val NOTIF_SUBSTITUTIONS = booleanPreferencesKey("notif_substitutions")
         val NOTIF_UNASSIGNED = booleanPreferencesKey("notif_unassigned")
@@ -172,6 +173,14 @@ class SettingsRepositoryImpl internal constructor(
     override suspend fun setDayOff(date: LocalDate, off: Boolean) = safeEdit { p ->
         val days = p[Keys.DAYS_OFF].orEmpty()
         p[Keys.DAYS_OFF] = if (off) days + date.toString() else days - date.toString()
+    }
+
+    override val hiddenLessonIds: Flow<Set<String>> =
+        prefs.map { it[Keys.HIDDEN_LESSONS].orEmpty() }.distinctUntilChanged()
+
+    override suspend fun setLessonHidden(id: String, hidden: Boolean) = safeEdit { p ->
+        val ids = p[Keys.HIDDEN_LESSONS].orEmpty()
+        p[Keys.HIDDEN_LESSONS] = if (hidden) ids + id else ids - id
     }
 
     override val notificationsSubstitutions: Flow<Boolean> =

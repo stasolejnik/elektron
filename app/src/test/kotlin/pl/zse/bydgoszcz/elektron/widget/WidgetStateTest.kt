@@ -36,6 +36,14 @@ class WidgetStateTest {
 
     private fun at(date: LocalDate, time: String) = WidgetDataLoader.buildState(week, LocalDateTime.of(date, LocalTime.parse(time)))
 
+    @Test fun hiddenSlotDisappearsFromDayAndFocusMovesToNextLesson() {
+        val adjusted = week.map { it.copy(hidden = it.number == 4) }
+        val state = WidgetDataLoader.buildState(adjusted, friday.atTime(11, 0)) as WidgetState.Ready
+        assertEquals(listOf(3, 5), state.lessons.map { it.number })
+        assertEquals(5, state.focus.number)
+        assertFalse(state.focusIsNow)
+    }
+
     @Test
     fun duringLesson() {
         val st = at(friday, "11:00") as WidgetState.Ready

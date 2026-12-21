@@ -30,7 +30,9 @@ data class Lesson(
     val possibleSubstitutions: List<Substitution> = emptyList(),
     /** Zmiana z informacji szkoły (skrócone lekcje, zawieszone zajęcia) - [ShortenedLessons]; null - zwykły dzień. */
     val shortened: Shortened? = null,
-    val personalDayOff: Boolean = false
+    val personalDayOff: Boolean = false,
+    /** Ukryty tylko ten termin w planie ucznia. Niezależnie od ukrycia całego dnia. */
+    val hidden: Boolean = false
 ) {
     /**
      * [regularFrom]/[regularTo] - godziny z planu (lekcja ma już godziny dnia skróconego), [timesChanged] - godziny

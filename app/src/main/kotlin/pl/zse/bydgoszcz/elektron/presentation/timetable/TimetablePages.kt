@@ -27,6 +27,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,6 +96,10 @@ internal fun DayPage(
             // lekcji 4. widniało np. "Za 52 min".
             val status = if (isToday) LessonClock.status(lessons, clock) else null
             items(lessons, key = { it.id }) { lesson ->
+                if (lesson.hidden) {
+                    HiddenLessonRow(lesson.number) { onLessonClick(lesson) }
+                    return@items
+                }
                 val badge = when (status) {
                     is LessonClock.During -> if (status.lesson.id == lesson.id) "Trwa teraz" else null
                     is LessonClock.Break -> if (status.next.id == lesson.id) "Za ${status.minutesUntil} min" else null
@@ -103,6 +112,20 @@ internal fun DayPage(
                     onLongClick = if (LessonNote.canEdit(lesson, clock) || notes.containsKey(LessonNote.key(lesson))) ({ onNote(lesson) }) else null,
                     onClick = { onLessonClick(lesson) })
             }
+        }
+    }
+}
+
+@Composable
+private fun HiddenLessonRow(number: Int, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.large,
+        color = colors.surfaceContainerLow, contentColor = colors.onSurfaceVariant) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(20.dp))
+            Text("$number. lekcja ukryta", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Icon(Icons.Outlined.ChevronRight, "Szczegóły lekcji", Modifier.size(20.dp))
         }
     }
 }

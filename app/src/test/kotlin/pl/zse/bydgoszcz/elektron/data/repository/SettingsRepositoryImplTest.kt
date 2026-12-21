@@ -44,6 +44,14 @@ class SettingsRepositoryImplTest {
         val job = launch(Dispatchers.Default) { repo.selectedClassId.collect { seen += it } }
         withTimeout(5_000) { while (seen.isEmpty()) delay(10) }
         val day = java.time.LocalDate.now()
+        val first = "o3|${day.toEpochDay()}|1"
+        val second = "o3|${day.toEpochDay()}|2"
+        repo.setLessonHidden(first, true)
+        repo.setLessonHidden(second, true)
+        repo.setLessonHidden(first, false)
+        assertEquals(setOf(second), SettingsRepositoryImpl(context).hiddenLessonIds.first())
+        repo.setLessonHidden(second, false)
+        assertEquals(emptySet<String>(), repo.hiddenLessonIds.first())
         repo.setDayOff(day, true)
         repo.setDayOff(day.plusDays(1), true)
         repo.setDayOff(day, false)

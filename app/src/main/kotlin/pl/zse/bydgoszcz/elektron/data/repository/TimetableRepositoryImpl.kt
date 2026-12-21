@@ -65,6 +65,7 @@ class TimetableRepositoryImpl @Inject constructor(
     settings: SettingsRepository? = null
 ) : TimetableRepository {
     private val daysOff = settings?.daysOff ?: flowOf(emptySet<LocalDate>())
+    private val hiddenLessonIds = settings?.hiddenLessonIds ?: flowOf(emptySet<String>())
 
     @Volatile private var lastSidebar: List<SchoolClass>? = null
     override fun lastSidebarClasses(): List<SchoolClass>? = lastSidebar
@@ -235,9 +236,9 @@ class TimetableRepositoryImpl @Inject constructor(
         combine(
             rows.distinctUntilChanged().map(::groupRows),
             substitutionDao.observeForRange(from, to).distinctUntilChanged(),
-            observeNoticeTexts(from, to), daysOff
-        ) { plan, subs, notices, off ->
-            assembleLessons(plan, subs, notices, off)
+            observeNoticeTexts(from, to), daysOff, hiddenLessonIds
+        ) { plan, subs, notices, off, hidden ->
+            assembleLessons(plan, subs, notices, off, hidden)
         }.flowOn(Dispatchers.Default)
 
     /** Treści informacji szkoły w zakresie (skrócone lekcje, zawieszone zajęcia - [ShortenedLessons]). */
@@ -265,7 +266,8 @@ class TimetableRepositoryImpl @Inject constructor(
         plan: Map<LessonEntity, List<LessonGroupEntity>>,
         subEntities: List<SubstitutionEntity>,
         notices: Map<LocalDate, String>,
-        off: Set<LocalDate>
+        off: Set<LocalDate>,
+        hidden: Set<String>
     ): List<Lesson> {
         if (plan.isEmpty()) return emptyList()
         val subs = subEntities.map(SubstitutionMapper::toDomain)
@@ -274,7 +276,9 @@ class TimetableRepositoryImpl @Inject constructor(
         val raw = plan.mapNotNull { (le, groups) ->
             val candidates = bySlot[le.dateEpochDay to le.number].orEmpty()
             TimetableMapper.toDomain(le, groups, candidates)?.let {
-                if (it.date in off) it.copy(personalDayOff = true) else it
+                val dayOff = it.date in off
+                val hideLesson = it.id in hidden
+                if (dayOff || hideLesson) it.copy(personalDayOff = dayOff, hidden = hideLesson) else it
             }
         }
         // Nauczyciele z nazwiskami przed dopasowaniem możliwych zastępstw (nauczyciel z zastępstwa to imię i nazwisko).
@@ -288,7 +292,7 @@ class TimetableRepositoryImpl @Inject constructor(
             assembleLessons(
                 groupRows(lessonDao.getPlan(classId, fromDay, toDay)),
                 substitutionDao.getForRange(fromDay, toDay),
-                observeNoticeTexts(fromDay, toDay).first(), daysOff.first()
+                observeNoticeTexts(fromDay, toDay).first(), daysOff.first(), hiddenLessonIds.first()
             )
         }
 

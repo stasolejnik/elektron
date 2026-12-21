@@ -19,7 +19,7 @@ z jakimi serwerami się łączy i co im przekazuje.
 
 | Dane | Po co | W kopii zapasowej Androida |
 |---|---|---|
-| **Ustawienia:** klasa, grupy zajęciowe, daty ukryte w planie (bez przyczyny), wygląd, nazwy i kolory przedmiotów, własne nazwy nauczycieli, powiadomienia, układ paska, ekran startowy, Przejazdy (przystanki, widoczność karty) | działanie aplikacji | tak, jeśli masz ją włączoną |
+| **Ustawienia:** klasa, grupy zajęciowe, ukryte dni i pojedyncze lekcje (klasa, data i numer lekcji, bez przyczyny), wygląd, nazwy i kolory przedmiotów, własne nazwy nauczycieli, powiadomienia, układ paska, ekran startowy, Przejazdy (przystanki, widoczność karty) | działanie aplikacji | tak, jeśli masz ją włączoną |
 | **Historia przystanków:** pięć ostatnich Twoich przystanków i pięć ostatnich przystanków przy szkole | szybszy wybór | tak, razem z ustawieniami |
 | **Ostatnie obsłużone przypomnienie o lekcji** | Identyfikator klasy, numer lekcji i czas rozpoczęcia chronią przed ponownym pokazaniem tego samego przypomnienia. | nie |
 | **Notatki do lekcji** i ustawienia ich przypomnień | Twoje notatki. Przy otwartym edytorze Android zachowuje szkic i numer edytowanej wersji, żeby starszy szkic nie nadpisał zmian. | tak |

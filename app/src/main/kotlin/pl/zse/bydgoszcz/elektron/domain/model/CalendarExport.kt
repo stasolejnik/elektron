@@ -84,12 +84,14 @@ object CalendarExport {
             .toMap(java.util.TreeMap())
         return days.flatMap { day ->
             val template = weeks.floorEntry(day.with(DayOfWeek.MONDAY))?.value ?: return@flatMap emptyList()
-            template[day.dayOfWeek].orEmpty().map { entry ->
+            template[day.dayOfWeek].orEmpty().mapNotNull { entry ->
+                // Ukrycie dotyczy jednej daty, nie kolejnych tygodni z tego samego szablonu.
+                if (entry.date == day && entry.hidden) return@mapNotNull null
                 val base = if (entry.date == day) entry else entry.copy(
                     id = "${entry.classId}|${day.toEpochDay()}|${entry.number}", date = day
                 )
                 base.regular().copy(substitution = null, substitutions = emptyList(), possibleSubstitutions = emptyList(),
-                    personalDayOff = false, note = null)
+                    personalDayOff = false, hidden = false, note = null)
             }.sortedBy { it.number }
         }
     }

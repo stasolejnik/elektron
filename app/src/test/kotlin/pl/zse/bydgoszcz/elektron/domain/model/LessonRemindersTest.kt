@@ -22,6 +22,16 @@ class LessonRemindersTest {
     )
     private fun at(date: LocalDate, t: String) = LocalDateTime.of(date, LocalTime.parse(t))
 
+    @Test fun hiddenFirstLessonDoesNotTriggerAnAlarmOrStartTheDay() {
+        val remaining = lessons.drop(1)
+        val hidden = listOf(lessons.first().copy(hidden = true)) + remaining
+        val settings = ReminderSettings(ReminderMode.FIRST, 10)
+        assertNull(LessonReminders.due(hidden, 1, at(mon, "08:00"), at(mon, "07:50"), settings))
+        assertEquals(2, LessonReminders.next(hidden, at(mon, "06:00"), settings)!!.lesson.number)
+        assertEquals(LiveLesson.window(remaining, mon), LiveLesson.window(hidden, mon))
+        assertEquals(LessonClock.status(remaining, at(mon, "08:25")), LessonClock.status(hidden, at(mon, "08:25")))
+    }
+
     @Test fun offGivesNothing() {
         assertNull(LessonReminders.next(lessons, at(mon, "06:00"), ReminderSettings(ReminderMode.OFF)))
     }

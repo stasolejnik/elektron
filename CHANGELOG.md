@@ -8,6 +8,7 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 
 ## [1.2.0-beta3] - 2026-12-21 (51)
 
+- **Ukrywanie pojedynczej lekcji.** W szczegółach wybierz „Ukryj lekcję”. Start, widżety, dojazdy, przypomnienia i eksport do kalendarza pominą tylko ten termin. Dotknij ukrytego wiersza lub przyciemnionego kafelka, żeby przywrócić lekcję.
 - **Własne nazwy nauczycieli.** W Ustawieniach wybierz Plan lekcji → Przedmioty i nauczyciele. Widzisz osoby ze swoich grup, a po wpisaniu nazwiska, skrótu lub własnej nazwy przeszukasz całą szkołę.
 - Uwagi pod zastępstwem mają całą szerokość karty. Dopiski dla poszczególnych grup widać w osobnych wierszach.
 - Godzina publikacji lub aktualizacji z podpisem autora nie pojawia się już jako informacja szkoły w Zastępstwach, Ogłoszeniach ani powiadomieniach.
