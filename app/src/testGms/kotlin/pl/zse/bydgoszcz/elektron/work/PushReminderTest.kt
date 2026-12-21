@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import java.time.LocalTime
 import android.app.AlarmManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -63,7 +64,7 @@ class PushReminderTest {
             }
             val notifications = NotificationsRepositoryImpl(db.notificationDao(), db.syncStateDao())
             val sink = object : NotificationSink {
-                override suspend fun postSubstitution(sub: Substitution, originalSubject: String?) {}
+                override suspend fun postSubstitution(sub: Substitution, originalSubject: String?, end: LocalTime?) {}
                 override suspend fun postAnnouncement(ann: Announcement) {}
                 override suspend fun postGeneric(title: String, body: String, deepLink: String?) {}
             }

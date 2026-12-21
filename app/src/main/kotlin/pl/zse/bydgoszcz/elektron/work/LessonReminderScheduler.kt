@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import android.app.AlarmManager
@@ -75,7 +76,7 @@ class LessonReminderScheduler @Inject constructor(
         val reminder = if (reminderSettings.mode == ReminderMode.OFF || classId == null) null else {
             val today = now.toLocalDate()
             val lessons = LessonGroups.filter(
-                timetableRepo.getLessonsOnce(classId, today, today.plusDays(7)),
+                timetableRepo.getLessonsOnce(classId, today, today.plusDays(SchoolCalendar.LOOKAHEAD_DAYS)),
                 settings.groupSelections(classId).first()
             )
             LessonReminders.next(lessons, now, reminderSettings, handled = handledKey(classId))

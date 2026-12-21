@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -75,5 +76,22 @@ class TimetablePagingTest {
         assertFalse(TimetableViewModel.isPastWeek(LocalDate.of(2026, 10, 12), wednesday))  // przyszły
         // Niedziela należy jeszcze do bieżącego tygodnia.
         assertFalse(TimetableViewModel.isPastWeek(LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 11)))
+    }
+
+    @Test fun holidaysAffectOpeningButNotManualPaging() {
+        val before = LocalDate.of(2026, 12, 22)
+        val enabled = SchoolCalendar.enabled
+        try {
+            SchoolCalendar.enabled = true
+            val afterSchool = LocalTime.of(16, 0)
+            val end = LocalTime.of(14, 25)
+            assertEquals(LocalDate.of(2027, 1, 4), preferredDay(before, afterSchool, end))
+            assertEquals(before.plusDays(1), dayForPage(before, START_PAGE + 1))
+            assertEquals(LocalDate.of(2026, 11, 12), preferredDay(LocalDate.of(2026, 11, 10), afterSchool, end))
+            val february = LocalDate.of(2027, 2, 12)
+            val march = preferredDay(february, afterSchool, end)
+            assertEquals(LocalDate.of(2027, 3, 1), march)
+            assertTrue(march <= february.plusDays(SchoolCalendar.LOOKAHEAD_DAYS))
+        } finally { SchoolCalendar.enabled = enabled }
     }
 }

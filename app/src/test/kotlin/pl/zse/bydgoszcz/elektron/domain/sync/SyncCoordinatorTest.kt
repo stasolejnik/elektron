@@ -165,12 +165,12 @@ class SyncCoordinatorTest {
 
     private class RecordingSink : NotificationSink {
         val withdrawals: MutableList<String> = Collections.synchronizedList(mutableListOf())
-        override suspend fun postWithdrawal(sub: Substitution) { withdrawals += sub.id }
+        override suspend fun postWithdrawal(sub: Substitution, end: LocalTime?) { withdrawals += sub.id }
         val substitutions: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val generic: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val notices: MutableList<String> = Collections.synchronizedList(mutableListOf())
         override suspend fun postSchoolNotice(date: LocalDate, notice: SchoolNotice) { notices += "$date:${notice.text}" }
-        override suspend fun postSubstitution(sub: Substitution, originalSubject: String?) { substitutions += sub.id }
+        override suspend fun postSubstitution(sub: Substitution, originalSubject: String?, end: LocalTime?) { substitutions += sub.id }
         override suspend fun postAnnouncement(ann: Announcement) {}
         override suspend fun postGeneric(title: String, body: String, deepLink: String?) { generic += "$title -> $deepLink" }
     }

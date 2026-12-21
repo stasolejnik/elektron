@@ -51,13 +51,13 @@ import java.time.LocalDate
  * Widżet "Następna lekcja": trwająca albo najbliższa lekcja (z uwzględnieniem wybranych grup
  * i zastępstw). W wersji szerokiej dodatkowo lekcja po niej.
  */
-class NextLessonWidget : GlanceAppWidget() {
+class NextLessonWidget internal constructor(private val tickState: WidgetSnapshot<WidgetState>? = null) : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val load: suspend () -> Pair<WidgetState, WidgetPalette> = {
-            val state = WidgetDataLoader.load(context)
+            val state = tickState?.current() ?: WidgetDataLoader.load(context)
             WidgetDiagnostics.rendered(context, "Następna lekcja", widgetDiagSummary(state, AppClock.now()))
             widgetTickAt(state, AppClock.now())?.let {
                 WidgetDataLoader.entryPoint(context).widgetUpdater().scheduleTick(it)
@@ -126,7 +126,7 @@ class NextLessonWidget : GlanceAppWidget() {
             state.isToday -> "NASTĘPNA"
             else -> state.dayLabel.uppercase()
         }
-        val scale = LocalContext.current.resources.configuration.fontScale
+        val scale = widgetFontScale(LocalContext.current)
         val height = LocalSize.current.height.value
         val now = AppClock.time()
         val following = state.following?.takeIf { showFollowing }
@@ -227,7 +227,7 @@ class NextLessonWidget : GlanceAppWidget() {
 
     @Composable
     private fun Following(lesson: WidgetLesson, date: LocalDate) {
-        val scale = LocalContext.current.resources.configuration.fontScale.coerceAtLeast(1f)
+        val scale = widgetFontScale(LocalContext.current).coerceAtLeast(1f)
         val height = LocalSize.current.height.value
         val titleLines = if (height >= 180f * scale) 2 else 1
         val reserved = 28f + scale * (18f + titleLines * 20f + 16f +
@@ -239,7 +239,8 @@ class NextLessonWidget : GlanceAppWidget() {
             val color = if (lesson.isSubstitution) WidgetColors.substitution else WidgetColors.textPrimary
             Text("${lesson.number}. ${lesson.title}", modifier = GlanceModifier.clickable(openLessonAction(LocalContext.current,
                 LessonTarget(date, lesson.number))), style = TextStyle(color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = titleLines)
-            Text(lesson.timeRange, style = TextStyle(color = WidgetColors.textSecondary, fontSize = 12.sp), maxLines = 1)
+            Text(listOfNotNull(lesson.timeRange, lesson.changeDetail).joinToString(" · "),
+                style = TextStyle(color = WidgetColors.textSecondary, fontSize = 12.sp), maxLines = 1)
             lesson.room?.let {
                 Text(Rooms.label(it), style = TextStyle(color = WidgetColors.textSecondary, fontSize = 12.sp), maxLines = 1)
             }

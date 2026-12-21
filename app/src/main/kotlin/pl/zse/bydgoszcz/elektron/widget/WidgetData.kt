@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.widget
 
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
 import pl.zse.bydgoszcz.elektron.domain.model.Rooms
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
@@ -84,6 +85,10 @@ data class WidgetLesson(
     val originalSubject: String? = null
 ) {
     val timeRange: String get() = "$timeFrom–$timeTo"
+    val changeDetail: String? get() = detail?.takeIf { isSubstitution }
+
+    fun dayPlanMeta(remaining: String?): String =
+        listOfNotNull(remaining ?: timeRange, room?.let { Rooms.label(it) }, changeDetail).joinToString(" · ")
 }
 
 /** Zastępstwo przygotowane do widżetu. */
@@ -111,7 +116,7 @@ sealed interface WidgetState {
     data object NoClass : WidgetState
     data object Failed : WidgetState
 
-    /** Brak lekcji w najbliższym tygodniu (np. wakacje albo plan jeszcze nie pobrany). */
+    /** Brak lekcji w najbliższych trzech tygodniach (np. wakacje albo plan jeszcze nie pobrany). */
     data class NoLessons(val className: String?) : WidgetState
 
     data class Ready(
@@ -204,7 +209,7 @@ object WidgetDataLoader {
         val groups = ep.settings().groupSelections(classId).first()
         val nowDt = AppClock.now()
         val today = nowDt.toLocalDate()
-        val lessons = LessonGroups.filter(ep.timetable().getLessonsOnce(classId, today, today.plusDays(7)), groups)
+        val lessons = LessonGroups.filter(ep.timetable().getLessonsOnce(classId, today, today.plusDays(SchoolCalendar.LOOKAHEAD_DAYS)), groups)
         val styles = runCatchingCancellable { ep.settings().subjectStyles.first() }.getOrDefault(emptyMap())
         val look = runCatchingCancellable { ep.settings().widgetLook.first() }.getOrDefault(WidgetLook())
         val notes = runCatchingCancellable { ep.lessonNotes().notes.first() }.getOrDefault(emptyList())
@@ -305,7 +310,7 @@ object WidgetDataLoader {
         val ep = entryPoint(context)
         val classId = ep.settings().selectedClassId.first() ?: return SubsWidgetState.NoClass
         val short = ep.timetable().observeClasses().first().firstOrNull { it.id == classId }?.shortName
-            ?: return SubsWidgetState.NoClass
+            ?: return SubsWidgetState.Failed
         val groups = ep.settings().groupSelections(classId).first()
         // Jeden odczyt zegara: data i godzina osobno o północy dawały chwilę z wczoraj.
         val nowDt = AppClock.now()
@@ -329,7 +334,8 @@ object WidgetDataLoader {
                     dayLabel = dayLabel(s.date, today),
                     lessonNumber = s.lessonNumber,
                     title = SubstitutionDisplay.headline(s),
-                    detail = SubstitutionDisplay.place(s) ?: "za ${pl.zse.bydgoszcz.elektron.domain.model.TeacherNames.display(s.originalTeacher)}",
+                    detail = SubstitutionDisplay.place(s) ?: TeacherNames.display(s.originalTeacher)
+                        .takeIf { it.isNotBlank() }?.let { "Za: $it" }.orEmpty(),
                     note = SubstitutionDisplay.notes(s),
                     userNote = shownLessons[LessonNote.key(classId, s.date, s.lessonNumber)]?.let { userNote(it, notesByKey) }
                 )

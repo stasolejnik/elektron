@@ -88,7 +88,7 @@ internal fun UpdatesSection(state: SettingsViewModel.State, viewModel: SettingsV
             SettingsViewModel.UpdateStatus.Idle -> Unit
             SettingsViewModel.UpdateStatus.Checking -> UpdateNote("Sprawdzam…")
             SettingsViewModel.UpdateStatus.UpToDate -> UpdateNote("Masz najnowszą wersję (${BuildConfig.VERSION_NAME}).")
-            SettingsViewModel.UpdateStatus.Failed -> UpdateNote("Nie udało się sprawdzić - brak połączenia z GitHubem.")
+            is SettingsViewModel.UpdateStatus.Failed -> UpdateNote(st.message)
             is SettingsViewModel.UpdateStatus.Available -> {
                 UpdateNote("Dostępna wersja ${st.update.versionName}.")
                 Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {

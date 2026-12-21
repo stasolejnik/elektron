@@ -140,7 +140,7 @@ class NoteReminderScheduler @Inject constructor(
                         try {
                             currentCoroutineContext().ensureActive()
                             val title = LessonReminders.describe(lesson, settings.subjectStyles.first()).first
-                            delivered = notifications.postNote(note, title, note.subject != LessonNote.subject(lesson))
+                            delivered = notifications.postNote(note, title, note.subject != LessonNote.subject(lesson), lesson.timeTo)
                             if (!delivered) throw IOException("Nie udało się wyświetlić przypomnienia notatki")
                         } finally {
                             if (!delivered) withContext(NonCancellable) { notes.releaseReminder(note.key, note.revision) }

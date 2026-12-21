@@ -56,7 +56,7 @@ class SyncOnOpenCoordinatorTest {
             override suspend fun fetchArticleDate(url: String): Instant? = null
         }
         val sink = object : NotificationSink {
-            override suspend fun postSubstitution(sub: Substitution, originalSubject: String?) {}
+            override suspend fun postSubstitution(sub: Substitution, originalSubject: String?, end: LocalTime?) {}
             override suspend fun postAnnouncement(ann: Announcement) {}
             override suspend fun postGeneric(title: String, body: String, deepLink: String?) {}
         }

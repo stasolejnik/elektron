@@ -45,7 +45,7 @@ class TransitWidgetRefresher @Inject constructor(
 
     /** W tle; po nowym wyniku widżet przerysowuje się sam (zapis wyniku - patrz [TransitJourneyRepository.saved]). */
     fun refreshInBackground(force: Boolean = false) {
-        scope.launch { refresh(force) }
+        scope.launch { if (!refresh(force) && force) updater.updateTransit() }
     }
 
     /**
@@ -90,7 +90,7 @@ class TransitWidgetRefresher @Inject constructor(
         val direction = TransitWidgetData.direction(lessons, now)
         val toSchool = direction == TransitDirection.TO_SCHOOL
         val zone = AppClock.schoolZone
-        val target = TransitCommute.target(lessons, now)
+        val target = TransitCommute.target(lessons, now)?.takeIf { it.start.toLocalDate() == now.toLocalDate() }
         val fromMs = if (toSchool) TransitCommute.searchFrom(target?.start, now).atZone(zone).toInstant().toEpochMilli() / 60_000L * 60_000L else null
         val cached = journeys.loadLast(nowMs)
         // Świeży wynik, w którym zostało dość kursów, do których da się zdążyć - bez zapytania. Ze szkoły kursy
@@ -158,6 +158,6 @@ class TransitWidgetRefreshAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val ep = WidgetDataLoader.entryPoint(context)
         // Nowy wynik przerysowuje widżet sam (zapis -> ElektronApplication); bez niego - stan od nowa (np. "Sprawdzono").
-        if (!ep.transitWidgetRefresher().refresh(force = true)) ep.widgetUpdater().updateTransit()
+        ep.transitWidgetRefresher().refreshInBackground(force = true)
     }
 }

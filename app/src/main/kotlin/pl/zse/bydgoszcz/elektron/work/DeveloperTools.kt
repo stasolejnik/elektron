@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 
 import android.os.Handler
@@ -59,7 +60,7 @@ class DeveloperTools @Inject constructor(
         val now = AppClock.now()
         val today = now.toLocalDate()
         val lessons = LessonGroups.filter(
-            timetableRepo.getLessonsOnce(classId, today, today.plusDays(7)),
+            timetableRepo.getLessonsOnce(classId, today, today.plusDays(SchoolCalendar.LOOKAHEAD_DAYS)),
             settings.groupSelections(classId).first()
         )
         val target = lessons.filter { LocalDateTime.of(it.date, it.timeTo) > now }

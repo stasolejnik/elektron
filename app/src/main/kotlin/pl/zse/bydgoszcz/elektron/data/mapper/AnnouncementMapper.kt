@@ -6,7 +6,7 @@ import pl.zse.bydgoszcz.elektron.data.remote.dto.RssItemDto
 import pl.zse.bydgoszcz.elektron.data.remote.parser.HtmlSanitizer
 import pl.zse.bydgoszcz.elektron.domain.model.Announcement
 import pl.zse.bydgoszcz.elektron.domain.model.AnnouncementSource
-import java.net.URI
+import pl.zse.bydgoszcz.elektron.data.remote.sources.zse.SchoolEndpoints
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -67,14 +67,8 @@ object AnnouncementMapper {
             url.startsWith("/") -> "https://zse.bydgoszcz.pl$url"
             else -> url
         }
-        val uri = runCatching { URI(absolute) }.getOrNull() ?: return null
-        val host = uri.host?.lowercase() ?: return null
-        if (uri.scheme?.lowercase() !in setOf("http", "https")) return null
-        if (SCHOOL_HOSTS.none { host == it || host.endsWith(".$it") }) return null
-        return absolute.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
+        return SchoolEndpoints.schoolImage(absolute)
     }
-
-    private val SCHOOL_HOSTS = listOf("zse.bydgoszcz.pl", "zse.edu.bydgoszcz.pl")
 
     internal fun parsePubDate(raw: String): Instant? {
         if (raw.isBlank()) return null

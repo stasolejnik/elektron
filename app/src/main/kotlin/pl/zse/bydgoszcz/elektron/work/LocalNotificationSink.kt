@@ -95,26 +95,32 @@ class LocalNotificationSink @Inject constructor(
         )
     }
 
-    override suspend fun postSubstitution(sub: Substitution, originalSubject: String?) {
+    override suspend fun postSubstitution(sub: Substitution, originalSubject: String?, end: LocalTime?) {
         if (!canNotify()) return
         // Treść jak w aplikacji (SubstitutionNotice). Nazwa przedmiotu po personalizacji.
         val styles = runCatchingCancellable { settings.subjectStyles.first() }.getOrDefault(emptyMap())
         val subject = SubjectStyles.displayName(originalSubject, styles)
-        val content = SubstitutionNotice.content(settings.teacherAliases.first().substitution(sub), subject, LocalDate.now(AppClock.schoolZone))
-        postLessonChange(sub, content)
+        val content = SubstitutionNotice.content(settings.teacherAliases.first().substitution(sub), subject)
+        postLessonChange(sub, content, end)
     }
 
-    override suspend fun postWithdrawal(sub: Substitution) {
+    override suspend fun postWithdrawal(sub: Substitution, end: LocalTime?) {
         if (!canNotify()) return
-        val day = SubstitutionNotice.dayLabel(sub.date, LocalDate.now(AppClock.schoolZone))
+        val day = SubstitutionNotice.dayLabel(sub.date)
         val group = sub.groupNumber?.let { " (grupa $it)" }.orEmpty()
         val text = "Wpis zniknął ze strony szkoły. Sprawdź aktualny plan lekcji."
         postLessonChange(sub, SubstitutionNotice.Content(
             "$day, ${sub.lessonNumber}. lekcja$group: wycofano zastępstwo", text, text
-        ))
+        ), end)
     }
 
-    private suspend fun postLessonChange(sub: Substitution, content: SubstitutionNotice.Content) {
+    /** Przy braku dzwonka informacja wygasa o północy czasu szkolnego. */
+    private fun timeout(date: LocalDate, end: LocalTime? = null): Long {
+        val until = end?.let { date.atTime(it) } ?: date.plusDays(1).atStartOfDay()
+        return (until.atZone(AppClock.schoolZone).toInstant().toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(1L)
+    }
+
+    private suspend fun postLessonChange(sub: Substitution, content: SubstitutionNotice.Content, end: LocalTime?) {
         // Jeden wpis w panelu na lekcję: poprawione zastępstwo (nowe ID) zastępuje poprzednią wersję.
         val tag = SubstitutionNotice.tag(sub)
         val pi = PendingIntent.getActivity(
@@ -130,6 +136,7 @@ class LocalNotificationSink @Inject constructor(
         )
         val n = NotificationCompat.Builder(context, CHANNEL_SUBSTITUTIONS)
             .setSmallIcon(R.drawable.ic_stat_elektron)
+            .setTimeoutAfter(timeout(sub.date, end))
             .setContentTitle(content.title)
             .setContentText(content.text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(content.expanded))
@@ -197,14 +204,13 @@ class LocalNotificationSink @Inject constructor(
 
     override suspend fun postSchoolNotice(date: LocalDate, notice: SchoolNotice) {
         if (!canNotify()) return
-        val today = AppClock.today()
-        // Dzień jak w powiadomieniach o zastępstwach: "dziś", "jutro", "poniedziałek 12.10".
-        val day = SubstitutionNotice.dayLabel(date, today).replaceFirstChar { it.lowercase() }
+        val day = SubstitutionNotice.dayLabel(date).replaceFirstChar { it.lowercase() }
         val text = notice.displayText.take(1000)
         val pi = PendingIntent.getActivity(context, NOTICE_ID_BASE + (date.toEpochDay() % 1000).toInt(), deepLinkIntent("substitutions"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(context, CHANNEL_NOTICES)
             .setSmallIcon(R.drawable.ic_stat_elektron)
+            .setTimeoutAfter(timeout(date))
             .setContentTitle("Informacja szkoły · $day")
             .setContentText(text.lineSequence().firstOrNull { it.isNotBlank() } ?: text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -219,7 +225,7 @@ class LocalNotificationSink @Inject constructor(
     fun canPostNotes(): Boolean = canNotify() && NotificationManagerCompat.from(context).areNotificationsEnabled() &&
         context.getSystemService(NotificationManager::class.java)?.getNotificationChannel(CHANNEL_NOTES)?.importance != NotificationManager.IMPORTANCE_NONE
 
-    suspend fun postNote(note: LessonNote, subject: String, changed: Boolean = false): Boolean {
+    suspend fun postNote(note: LessonNote, subject: String, changed: Boolean = false, end: LocalTime? = null): Boolean {
         if (!canPostNotes()) return false
         val target = LessonTarget(note.date, note.number)
         val intent = deepLinkIntent("timetable").apply {
@@ -230,11 +236,11 @@ class LocalNotificationSink @Inject constructor(
         }
         val pi = PendingIntent.getActivity(context, note.key.hashCode(), intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val day = SubstitutionNotice.dayLabel(note.date,
-            AppClock.today())
+        val day = SubstitutionNotice.dayLabel(note.date)
         val body = "$day, ${note.number}. lekcja\n" +
             (if (changed) "Plan się zmienił. Notatka zapisana dla: ${pl.zse.bydgoszcz.elektron.domain.model.LessonNote.subjectLabel(note.subject)}.\n" else "") + note.text
         val n = NotificationCompat.Builder(context, CHANNEL_NOTES).setSmallIcon(R.drawable.ic_stat_elektron)
+            .setTimeoutAfter(timeout(note.date, end))
             .setContentTitle("Notatka: $subject").setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setContentIntent(pi)
             .setCategory(NotificationCompat.CATEGORY_REMINDER).setAutoCancel(true).setSilent(isQuietNow())
@@ -246,10 +252,12 @@ class LocalNotificationSink @Inject constructor(
     }
 
     /** Przypomnienie przed lekcją (LessonReminderReceiver). Znika samo po końcu lekcji. */
-    suspend fun postReminder(id: Int, title: String, body: String, timeoutMs: Long) {
+    suspend fun postReminder(id: Int, title: String, body: String, target: LessonTarget, timeoutMs: Long) {
         if (!canNotify()) return
         val pi = PendingIntent.getActivity(
-            context, id xor 0x3C3C, deepLinkIntent("timetable"),
+            context, id xor 0x3C3C, lessonIntent(context, target).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val n = NotificationCompat.Builder(context, CHANNEL_REMINDERS)

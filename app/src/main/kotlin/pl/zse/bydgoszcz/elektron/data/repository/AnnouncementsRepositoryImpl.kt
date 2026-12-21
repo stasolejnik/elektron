@@ -237,7 +237,10 @@ class AnnouncementsRepositoryImpl @Inject constructor(
                 var page = nextArchivePage ?: 1
                 var added = 0
                 var pagesChecked = 0
-                while (added == 0 && pagesChecked < MAX_PAGES_PER_CALL) {
+                // Liczba lokalnych wpisów wyznacza wyłącznie budżet zapytań. Nie pomijamy
+                // stron, gdy w bazie zostały tylko pojedyncze ulubione ogłoszenia.
+                val budget = (dao.count() / ARCHIVE_PAGE_SIZE + 1).coerceIn(6, MAX_PAGES_PER_CALL)
+                while (added == 0 && pagesChecked < budget) {
                     val items = source.fetchArchivePage(page)
                     pagesChecked++
                     if (items.isEmpty()) {
@@ -294,8 +297,8 @@ class AnnouncementsRepositoryImpl @Inject constructor(
                         added = inserted.size
                     }
                     page++
+                    nextArchivePage = page
                 }
-                nextArchivePage = page
                 AnnouncementsRepository.OlderResult(added, exhausted = false)
             }
         }
@@ -307,6 +310,6 @@ class AnnouncementsRepositoryImpl @Inject constructor(
     companion object {
         private const val TAG = "AnnouncementsRepositoryImpl"
         private const val ARCHIVE_PAGE_SIZE = 5
-        private const val MAX_PAGES_PER_CALL = 6
+        private const val MAX_PAGES_PER_CALL = 16
     }
 }

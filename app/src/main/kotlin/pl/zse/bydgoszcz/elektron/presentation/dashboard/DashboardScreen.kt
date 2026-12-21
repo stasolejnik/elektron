@@ -369,7 +369,8 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
     ElektronCard(containerColor = container, modifier = Modifier.animateContentSize(), onClick = onClick) {
         Column(Modifier.padding(18.dp)) {
             if (lesson == null) {
-                Text("Brak nadchodzących lekcji", style = MaterialTheme.typography.bodyLarge,
+                Text(if (SchoolCalendar.classFinished(state.className, AppClock.today())) SchoolCalendar.CLASS_FINISHED
+                    else "Brak nadchodzących lekcji", style = MaterialTheme.typography.bodyLarge,
                     color = onContainer)
             } else {
                 Row(verticalAlignment = Alignment.Top) {

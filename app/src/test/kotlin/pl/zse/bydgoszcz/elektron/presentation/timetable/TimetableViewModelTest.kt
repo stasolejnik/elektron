@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.model.WidgetLook
 import pl.zse.bydgoszcz.elektron.domain.model.CalendarExport
 import android.content.Context
@@ -106,7 +107,7 @@ class TimetableViewModelTest {
         override suspend fun fetchArticleHtml(url: String): String? = null
         override suspend fun fetchArchivePage(page: Int) = emptyList<ArchiveItemDto>()
         override suspend fun fetchArticleDate(url: String): Instant? = null
-        override suspend fun postSubstitution(sub: Substitution, originalSubject: String?) {}
+        override suspend fun postSubstitution(sub: Substitution, originalSubject: String?, end: LocalTime?) {}
         override suspend fun postAnnouncement(ann: Announcement) {}
         override suspend fun postGeneric(title: String, body: String, deepLink: String?) {}
     }
@@ -147,6 +148,23 @@ class TimetableViewModelTest {
         store.clear()
         Dispatchers.resetMain()
         db.close()
+    }
+
+    @Test fun openingSkipsHiddenLessonAndPersonalDayButExplicitDayWins() = runTest(dispatcher) {
+        try {
+            AppClock.simulate(day.atTime(8, 0))
+            repo.lessons.value = listOf(
+                lesson(1, "mat").copy(hidden = true),
+                lesson(2, "ang").copy(date = day.plusDays(1), personalDayOff = true),
+                lesson(3, "pol").copy(date = day.plusDays(2))
+            )
+            val vm = viewModel()
+            advanceUntilIdle()
+            assertEquals(day.plusDays(2), vm.preferredDay())
+            vm.openDay(day.plusDays(1))
+            advanceUntilIdle()
+            assertEquals(day.plusDays(1), vm.openingJump.value?.day)
+        } finally { AppClock.reset() }
     }
 
     @Test fun allCalendarRangesUseOnePlanRead() = runTest(dispatcher) {

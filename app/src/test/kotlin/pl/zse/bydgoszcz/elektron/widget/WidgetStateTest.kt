@@ -122,6 +122,8 @@ class WidgetStateTest {
         assertEquals("mat", hidden.focus.title)
         assertNull(hidden.focus.room)
         assertNull(hidden.focus.detail)
+        assertEquals(hidden.focus.timeRange, hidden.focus.dayPlanMeta(null))
+        assertTrue(st.focus.dayPlanMeta(null).contains("Za: mat"))
         assertEquals("211", st.focus.room)
         assertEquals("za ostatnią lekcję", st.focus.note)
     }

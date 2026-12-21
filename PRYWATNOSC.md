@@ -95,7 +95,8 @@ Dopóki nie wybierzesz przystanków, Przejazdy nie łączą się z BUSearch.
 - **Pozycja pojazdu:** po dotknięciu kursu aplikacja co 10 sekund, dopóki okno z mapą jest otwarte, pobiera
   pozycję pojazdu i jego przystanki, a raz (i ponownie, gdy pojazd zmieni trasę) - przebieg trasy pojazdu.
   Wysyłany jest tylko identyfikator pojazdu.
-- **Widżet Przejazdy** sprawdza połączenia także przy zamkniętej aplikacji, od 6:00 do 21:00 i w porze dojazdu:
+- **Widżet Przejazdy** automatycznie sprawdza połączenia tylko w dni z lekcjami, także przy zamkniętej aplikacji.
+  Robi to od 6:00 do 21:00 i w porze dojazdu. W inne dni połączenia sprawdzisz ręcznie. Odświeża się
   w porze dojazdu (2 godziny przed lekcjami i do godziny po nich) najwyżej co 5 minut, poza nią najwyżej co
   15 minut, i tylko gdy zapisany wynik jest nieaktualny. Wysyła wtedy to samo co wyszukiwanie w zakładce.
   Bez widżetu Przejazdy nie łączą się z planerem w tle.

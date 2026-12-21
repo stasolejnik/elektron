@@ -153,7 +153,7 @@ private fun WeekHeader(days: List<TimetableViewModel.DayColumn>, today: LocalDat
             // (dawniej kółko dostawał dzień wybrany do przewinięcia, np. środa następnego tygodnia).
             val isToday = day.date == today
             // Dzień wolny (święto, ferie): nagłówek przygaszony jak lekcje w kolumnie.
-            val off = SchoolCalendar.isDayOff(day.date) || day.lessons.any { it.personalDayOff }
+            val off = SchoolCalendar.isDayOff(day.date) || day.lessons.any { it.personalDayOff || SchoolCalendar.classFinished(it.className, day.date) }
             val labelColor = if (off) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
             Column(
                 Modifier.weight(1f).semantics(mergeDescendants = true) {},
@@ -216,7 +216,7 @@ private fun DayGridColumn(
     // Dzisiejsza kolumna - delikatne tło w kolorze akcentu.
     val todayTint = if (nowMinute != null) nowColor.copy(alpha = 0.06f) else Color.Transparent
     // Dzień wolny: zwykły plan ze strony szkoły przygaszony, bez trwającej lekcji.
-    val off = SchoolCalendar.isDayOff(day.date) || day.lessons.any { it.personalDayOff }
+    val off = SchoolCalendar.isDayOff(day.date) || day.lessons.any { it.personalDayOff || SchoolCalendar.classFinished(it.className, day.date) }
     Box(
         modifier.height(totalMin * perMinute).background(todayTint).drawBehind {
             // Pionowa linia kolumny i poziome linie pełnych godzin.

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -92,7 +93,7 @@ class LiveLessonScheduler @Inject constructor(
     }
 
     private suspend fun lessonsFor(classId: String, today: LocalDate) =
-        LessonGroups.filter(timetableRepo.getLessonsOnce(classId, today, today.plusDays(7)), settings.groupSelections(classId).first())
+        LessonGroups.filter(timetableRepo.getLessonsOnce(classId, today, today.plusDays(SchoolCalendar.LOOKAHEAD_DAYS)), settings.groupSelections(classId).first())
 
     /** Co powiadomienie pokazuje teraz (bez ukrycia na dziś); null - poza oknem lekcji. */
     private suspend fun contentAt(now: LocalDateTime): LiveLesson.Content? {

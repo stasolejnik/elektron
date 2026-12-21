@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import androidx.compose.material3.SliderState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.semantics.contentDescription
@@ -386,7 +387,7 @@ internal fun RemindersSection(current: ReminderSettings, status: LessonReminderS
                     status.error -> "Nie udało się ustawić przypomnienia"
                     !status.ready -> "Sprawdzam…"
                     status.at != null -> "Najbliższe: ${pl.zse.bydgoszcz.elektron.domain.model.DateTexts.upcoming(status.at, pl.zse.bydgoszcz.elektron.domain.util.AppClock.today())}"
-                    else -> "Brak nadchodzącej lekcji w zapisanym planie na najbliższe 7 dni"
+                    else -> "Brak nadchodzącej lekcji w zapisanym planie na najbliższe ${SchoolCalendar.LOOKAHEAD_DAYS} dni"
                 }, style = MaterialTheme.typography.bodyMedium)
                 if (notificationsOn && !status.error && status.at != null) {
                     status.lesson?.let { Text(it, style = MaterialTheme.typography.bodySmall,

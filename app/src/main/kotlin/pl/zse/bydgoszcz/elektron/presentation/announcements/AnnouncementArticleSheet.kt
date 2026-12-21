@@ -50,14 +50,14 @@ internal fun AnnouncementArticleSheet(
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    val parsed = remember(article.id, article.fullHtml, article.url) { mutableStateOf<List<ArticleBlocks.Block>?>(null) }
+    val parsed = remember(article.id, article.fullHtml, article.url) { mutableStateOf<Pair<List<ArticleBlocks.Block>, Boolean>?>(null) }
     LaunchedEffect(article.id, article.fullHtml, article.url) {
         val html = article.fullHtml
         if (!html.isNullOrBlank()) parsed.value = withContext(Dispatchers.Default) {
-            runCatching { ArticleBlocks.parse(html, article.url) }.getOrDefault(emptyList())
+            runCatching { ArticleBlocks.parse(html, article.url) }.getOrDefault(emptyList()) to html.contains(EMBEDDED_MEDIA)
         }
     }
-    val blocks = parsed.value?.takeIf { it.isNotEmpty() }
+    val blocks = parsed.value?.first?.takeIf { it.isNotEmpty() }
     val images = remember(blocks) { blocks?.let(ArticleBlocks::images).orEmpty() }
     var viewerIndex by rememberSaveable(article.id) { mutableIntStateOf(-1) }
     if (viewerIndex in images.indices) ArticleImageViewer(images, viewerIndex) { viewerIndex = -1 }
@@ -114,12 +114,19 @@ internal fun AnnouncementArticleSheet(
                     }
                 }
             }
+            if (parsed.value?.second == true) {
+                item(key = "media") {
+                    Text("Osadzoną treść zobaczysz na stronie szkoły.", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             item(key = "footer") {
                 ArticleFooter(onOpen = { SafeUrls.open(context, article.url) })
             }
         }
     }
 }
+
+private val EMBEDDED_MEDIA = Regex("""<(?:iframe|object|embed)\s""", RegexOption.IGNORE_CASE)
 
 @Composable
 internal fun ArticleHeader(article: Announcement, offline: Boolean, onFavorite: () -> Unit) {

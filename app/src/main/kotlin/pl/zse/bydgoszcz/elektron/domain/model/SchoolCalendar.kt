@@ -22,6 +22,15 @@ import java.time.temporal.TemporalAdjusters
  * Dni wolne ustalane przez dyrektora szkoły nie są tu znane - szkoła ogłasza je na stronie zastępstw.
  */
 object SchoolCalendar {
+    /** Wspólny zakres wyszukiwania następnej lekcji obejmuje również ferie z oboma weekendami. */
+    const val LOOKAHEAD_DAYS = 21L
+
+    fun schoolDaysFrom(start: LocalDate): Sequence<LocalDate> =
+        generateSequence(start) { it.plusDays(1) }.filter {
+            it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY && !isDayOff(it)
+        }
+
+    const val CLASS_FINISHED = "Zajęcia tej klasy już się skończyły"
 
     /**
      * Ferie zimowe w kujawsko-pomorskim (od, do włącznie) wg komunikatów MEN na gov.pl.

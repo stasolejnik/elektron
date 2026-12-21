@@ -53,4 +53,17 @@ class TimetableShareTest {
         assertFalse(text.contains("Dane według"))
     }
 
+    @Test fun hiddenAndSuspendedLessonsNeverLeakIntoTheSharedDayOrWeek() {
+        val plan = ShortenedLessons.apply(listOf(lesson(1), lesson(2).copy(hidden = true), lesson(3)),
+            mapOf(day to "Zajęcia odwołane od 3. lekcji."))
+        for (text in listOf(TimetableShare.text(day, plan), TimetableShare.weekText(day, plan))) {
+            assertTrue(text.contains("1. 08:00"))
+            assertFalse(text.contains("2. 08:00"))
+            assertTrue(text.contains("3. Zajęcia zawieszone"))
+            assertFalse(text.contains("3. 08:00"))
+        }
+        val personal = TimetableShare.text(day, listOf(lesson(1).copy(personalDayOff = true)))
+        assertTrue(personal.contains("Dzień wolny"))
+        assertFalse(personal.contains("08:00"))
+    }
 }

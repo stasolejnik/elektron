@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.update
 
+import pl.zse.bydgoszcz.elektron.domain.repository.UpdateHttpException
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -89,7 +90,7 @@ class UpdateRepositoryImpl @Inject constructor(
                     .header("Accept", "application/vnd.github+json")
                     .get().build()
                 val releases = client.newCall(request).readCancellable { resp ->
-                    if (!resp.isSuccessful) throw IOException("GitHub: HTTP ${resp.code}")
+                    if (!resp.isSuccessful) throw UpdateHttpException(resp.code)
                     GitHubReleases.parse(resp.body.string())
                 }
                 val newest = newestFor(channel, releases)

@@ -1,5 +1,14 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import android.Manifest
+import android.app.Application
+import android.app.NotificationManager
+import androidx.test.core.app.ApplicationProvider
+import org.robolectric.Shadows.shadowOf
+import pl.zse.bydgoszcz.elektron.domain.model.LessonLinks
+import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import java.time.LocalTime
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,9 +39,13 @@ class SubstitutionNotifierTest {
 
     private class RecordingSink : NotificationSink {
         val removed = mutableListOf<String>()
-        override suspend fun postWithdrawal(sub: Substitution) { removed += sub.id }
+        override suspend fun postWithdrawal(sub: Substitution, end: LocalTime?) { removed += sub.id }
         val posted = mutableListOf<Pair<Substitution, String?>>()
-        override suspend fun postSubstitution(sub: Substitution, originalSubject: String?) { posted += sub to originalSubject }
+        var lastEnd: LocalTime? = null
+        override suspend fun postSubstitution(sub: Substitution, originalSubject: String?, end: LocalTime?) {
+            lastEnd = end
+            posted += sub to originalSubject
+        }
         override suspend fun postAnnouncement(ann: Announcement) {}
         override suspend fun postGeneric(title: String, body: String, deepLink: String?) {}
     }
@@ -70,6 +83,7 @@ class SubstitutionNotifierTest {
     fun freshSubstitutionsOnlyForOwnClassWithSubjectOfSubstitutedGroup() = runBlocking {
         notifier.notifyFresh(listOf(sub("a"), sub("b", cls = "2A"), sub("c", group = 2)))
         assertEquals(listOf("a", "c"), sink.posted.map { it.first.id })
+        assertEquals(LocalTime.of(10, 35), sink.lastEnd)
         assertEquals("niem-2/2", sink.posted.single { it.first.id == "c" }.second)
     }
 
@@ -88,6 +102,27 @@ class SubstitutionNotifierTest {
     fun pastLessonIsNotNotified() = runBlocking {
         notifier.notifyFresh(listOf(sub("old", date = LocalDate.now().minusDays(1))))
         assertTrue(sink.posted.isEmpty())
+    }
+
+    @Test fun notificationExpiresAtTheBellAndReminderOpensTheLesson() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val posted = shadowOf(app.getSystemService(NotificationManager::class.java))
+        val local = LocalNotificationSink(app, settings)
+        val date = LocalDate.now(AppClock.schoolZone).plusDays(1)
+        val end = LocalTime.of(10, 35)
+        val expires = date.atTime(end).atZone(AppClock.schoolZone).toInstant().toEpochMilli()
+        val before = System.currentTimeMillis()
+        local.postSubstitution(sub("bell", date = date), "mat", end)
+        val timeout = posted.allNotifications.single().timeoutAfter
+        assertTrue(timeout in (expires - System.currentTimeMillis())..(expires - before))
+
+        val target = LessonTarget(date, 3)
+        local.postReminder(3, "Lekcja", "mat", target, 60_000L)
+        val reminder = posted.allNotifications.single { it.timeoutAfter == 60_000L }
+        val intent = shadowOf(reminder.contentIntent).savedIntent
+        assertEquals(LessonLinks.deepLink(target), intent.getStringExtra(LessonLinks.EXTRA_LESSON))
+        assertEquals(LessonLinks.uri(target), intent.dataString)
     }
 
     @Test fun ownCopyFromNotesSuppressesMatchingClasslessNotification() = runBlocking {

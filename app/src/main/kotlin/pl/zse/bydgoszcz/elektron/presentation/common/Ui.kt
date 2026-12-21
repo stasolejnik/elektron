@@ -7,6 +7,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -60,6 +62,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 fun Modifier.pressable(enabled: Boolean = true, onClickLabel: String? = null, onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null, onClick: () -> Unit): Modifier = composed {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.97f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
@@ -68,6 +71,7 @@ fun Modifier.pressable(enabled: Boolean = true, onClickLabel: String? = null, on
     val alpha by animateFloatAsState(if (pressed) 0.85f else 1f, label = "pressAlpha")
     this
         .graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }
+        .then(if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium) else Modifier)
         .combinedClickable(interactionSource = interaction, indication = null, enabled = enabled,
             onClickLabel = onClickLabel, role = Role.Button, onClick = onClick,
             onLongClick = onLongClick, onLongClickLabel = onLongClickLabel)

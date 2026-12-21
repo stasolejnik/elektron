@@ -17,22 +17,20 @@ object SubstitutionNotice {
     private val PL = Locale.forLanguageTag("pl-PL")
     private val DATE = DateTimeFormatter.ofPattern("dd.MM")
 
-    fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
-        today -> "Dziś"
-        today.plusDays(1) -> "Jutro"
-        else -> date.dayOfWeek.getDisplayName(TextStyle.FULL, PL).replaceFirstChar { it.titlecase(PL) } +
+    /** Powiadomienie może pozostać w panelu po północy. */
+    fun dayLabel(date: LocalDate): String =
+        date.dayOfWeek.getDisplayName(TextStyle.FULL, PL).replaceFirstChar { it.titlecase(PL) } +
             " " + date.format(DATE)
-    }
 
     /**
      * [subject] - nazwa przedmiotu do wyświetlenia (po personalizacji), jeśli znana.
      *
-     * Układ jak wiersz w zakładce Zastępstwa: tytuł "Dziś, 6. lekcja: edukacja zdrowotna" (dzień, lekcja i to,
+     * Układ jak wiersz w zakładce Zastępstwa: tytuł "Wtorek 22.12, 6. lekcja: edukacja zdrowotna" (dzień, lekcja i to,
      * co się zmieniło), pod nim zastępca z salą, potem "Za: przedmiot · nieobecny" i uwagi - każda informacja raz.
      * Zwinięte powiadomienie: tytuł i pierwsza linia (zastępca z salą albo, przy zwolnieniu, "Za: …").
      */
-    fun content(sub: Substitution, subject: String?, today: LocalDate): Content {
-        val day = dayLabel(sub.date, today)
+    fun content(sub: Substitution, subject: String?): Content {
+        val day = dayLabel(sub.date)
         // Zastępstwo bez przypisanej klasy (zajęcia łączone) - zaznaczone w tytule, bo może nie dotyczyć ucznia.
         val group = if (sub.classShortName.isBlank()) " (bez klasy)" else sub.groupNumber?.let { " (grupa $it)" } ?: ""
         val place = SubstitutionDisplay.place(sub)

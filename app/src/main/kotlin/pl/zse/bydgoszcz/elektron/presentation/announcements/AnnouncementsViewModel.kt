@@ -253,6 +253,11 @@ class AnnouncementsViewModel @Inject constructor(
                     .onSuccess { r ->
                         if (repo.archiveGeneration.first() != requestedGeneration) return@onSuccess
                         if (r.exhausted && r.added == 0) archiveExhausted.value = true
+                        if (page.value === requestedPage && query.value == requestedQuery) {
+                            if (r.added == 0) message.value = if (r.exhausted) "Koniec archiwum ogłoszeń."
+                                else "Sprawdzone wpisy są już na liście. Możesz szukać dalej."
+                            else if (searching) message.value = "Przeszukano kolejne ogłoszenia."
+                        }
                         // Przy wyszukiwaniu [shown] to liczba wyników - bez maxOf lista główna po wyczyszczeniu
                         // wyszukiwania skracała się (np. z 40 do 17 wpisów).
                         if (page.value === requestedPage && query.value == requestedQuery)

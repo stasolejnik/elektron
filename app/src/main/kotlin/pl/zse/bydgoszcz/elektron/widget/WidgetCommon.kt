@@ -10,6 +10,7 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.action.actionStartActivity
 import android.content.Context
+import android.provider.Settings
 import android.content.Intent
 import android.net.Uri
 import androidx.glance.action.clickable
@@ -28,6 +29,11 @@ import androidx.glance.text.TextStyle
 import pl.zse.bydgoszcz.elektron.ElektronActivity
 import pl.zse.bydgoszcz.elektron.domain.model.LessonLinks
 import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
+
+/** Konfiguracja procesu widżetu może jeszcze zawierać poprzednią skalę czcionki. */
+internal fun widgetFontScale(context: Context): Float =
+    runCatching { Settings.System.getFloat(context.contentResolver, Settings.System.FONT_SCALE) }
+        .getOrDefault(context.resources.configuration.fontScale)
 
 /** Klucz extra rozpoznawany przez ElektronActivity.resolveDeepLink (ten sam co w skrótach). */
 private val ShortcutKey = ActionParameters.Key<String>("elektron_shortcut")

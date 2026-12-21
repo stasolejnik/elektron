@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.widget
 
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.data.repository.TransitJourneyRepository
 import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
@@ -47,7 +48,8 @@ internal object TransitWidgetData {
             /** Tekst zamiast kursów, gdy [rows] puste. */
             val empty: String?,
             /** Zakładka do otwarcia po dotknięciu ("transit" albo "dashboard", gdy zakładki nie ma na pasku). */
-            val target: String
+            val target: String,
+            val noLessonsToday: Boolean = false
         ) : State
     }
 
@@ -64,12 +66,13 @@ internal object TransitWidgetData {
         prefs.canLoadJourneys && result.direction == direction && result.destinationKey == prefs.destination?.key &&
             result.originKey == prefs.originKey && result.allowTransfers == prefs.allowTransfers
 
-    /**
-     * Czy widżet sam pobiera kursy (bez dotknięcia): w porze dojazdu i w ciągu dnia (6:00-21:00) - dawniej tylko
-     * w porze dojazdu, a poza nią trzeba było dotknąć widżetu, żeby cokolwiek pokazał.
-     */
+    private fun hasLessonsToday(lessons: List<Lesson>, now: LocalDateTime) =
+        lessons.any { it.date == now.toLocalDate() && SubstitutionDisplay.takesPlace(it) }
+
+    /** Poza dniami nauki kursy można nadal sprawdzić ręcznie. */
     fun autoRefresh(lessons: List<Lesson>, now: LocalDateTime): Boolean =
-        TransitCommute.dashboardDirection(lessons, now) != null || now.hour in AUTO_FROM_HOUR until AUTO_TO_HOUR
+        hasLessonsToday(lessons, now) && (now.hour in AUTO_FROM_HOUR until AUTO_TO_HOUR ||
+            TransitCommute.dashboardDirection(lessons, now) != null)
     const val AUTO_FROM_HOUR = 6
     const val AUTO_TO_HOUR = 21
 
@@ -89,6 +92,8 @@ internal object TransitWidgetData {
         // Twój przystanek raz, w podtytule ("Z:" / "Do:" - nazw przystanków się nie odmienia).
         val route = (if (toSchool) "Z: " else "Do: ") + destination.name
         val nowMs = now.atZone(zone).toInstant().toEpochMilli()
+        val noLessons = !hasLessonsToday(lessons, now)
+        val dayOffText = "Dziś bez lekcji. Dotknij, aby sprawdzić połączenia."
         val matching = result?.takeIf { matches(it, prefs, direction) }
         val state = when {
             status.refreshing -> "sprawdzam…"
@@ -104,12 +109,13 @@ internal object TransitWidgetData {
             return State.Ready(toSchool, title, subtitle, emptyList(), when {
                 status.refreshing -> checking
                 status.failed -> failedText
+                noLessons -> dayOffText
                 auto -> checking
                 else -> "Dotknij, aby sprawdzić połączenia."
-            }, target)
+            }, target, noLessons)
         val upcoming = visible(matching.journeys, prefs, toSchool, nowMs)
         // Od najbliższego kursu; z ustawieniem "Kursy na czas przed lekcją" do szkoły - od kursu z zapasem (jak w zakładce).
-        val lessonStartMs = if (toSchool) TransitCommute.target(lessons, now)?.start?.atZone(zone)?.toInstant()?.toEpochMilli() else null
+        val lessonStartMs = if (toSchool && !noLessons) TransitCommute.target(lessons, now)?.start?.atZone(zone)?.toInstant()?.toEpochMilli() else null
         val first = if (toSchool) TransitJourneys.anchorToSchool(upcoming, lessonStartMs, marginMinutes = prefs.arrivalMarginMinutes) else 0
         // Najwyżej 3 godziny naprzód - nocny kurs "za 6 h 15 min" pod popołudniowymi wyglądał dziwnie.
         val rows = upcoming.drop(first).filter { it.departureMs - nowMs <= MAX_AHEAD_MS }.take(MAX_ROWS).map { row(it, toSchool, nowMs, lessonStartMs, zone, byStop = prefs.strictOrigin == null) }
@@ -117,9 +123,10 @@ internal object TransitWidgetData {
             rows.isNotEmpty() -> null
             status.refreshing -> checking
             status.failed -> failedText
+            noLessons -> dayOffText
             // Wynik jest, tylko bez kursów (np. linia już nie jeździ) - nie "Sprawdzam…", gdy nic nie jest pobierane.
             else -> "Brak nadchodzących połączeń. Dotknij, aby sprawdzić."
-        }, target)
+        }, target, noLessons)
     }
 
     /** Kursy, które widżet może pokazać: jeszcze nie odjechały, a ze szkoły (przy "Szkoła") - zdążysz do nich dojść. */
@@ -168,12 +175,15 @@ internal object TransitWidgetData {
         return Row(trip.key, ride.line, title, toSchool, until, time, detail, urgent, description, arrow = toSchool || !byStop)
     }
 
-    /**
-     * Kiedy przerysować: co minutę, gdy są kursy ("za X min"); bez kursów - za 5 min (widżet sam
-     * poprosi wtedy o odświeżenie, z limitem częstotliwości w odświeżaczu).
-     */
-    fun nextTick(state: State, now: LocalDateTime): LocalDateTime? = when (state) {
-        is State.Ready -> if (state.rows.isNotEmpty()) now.withSecond(0).withNano(0).plusMinutes(1) else now.plusMinutes(5)
-        else -> null
+    /** Pusta lista nie wymaga budzenia telefonu co pięć minut nocą ani w dni wolne. */
+    fun nextTick(state: State, now: LocalDateTime): LocalDateTime? {
+        if (state !is State.Ready) return null
+        val today = now.toLocalDate()
+        return when {
+            state.rows.isNotEmpty() -> now.withSecond(0).withNano(0).plusMinutes(1)
+            state.noLessonsToday || now.hour >= AUTO_TO_HOUR -> today.plusDays(1).atTime(AUTO_FROM_HOUR, 0)
+            now.hour < AUTO_FROM_HOUR -> today.atTime(AUTO_FROM_HOUR, 0)
+            else -> now.plusMinutes(5)
+        }
     }
 }

@@ -15,7 +15,7 @@ object TimetableShare {
             append("Plan dnia")
             day.firstOrNull()?.className?.let { append(" · $it") }
             append("\n${date.format(dateFormat)}\n")
-            appendLessons(day, styles)
+            appendLessons(date, day, styles)
         }.trimEnd())
     }
 
@@ -30,14 +30,30 @@ object TimetableShare {
             (0L..4L).forEach { offset ->
                 val date = monday.plusDays(offset)
                 append("\n${date.format(dateFormat)}\n")
-                appendLessons(week.filter { it.date == date }, styles)
+                appendLessons(date, week.filter { it.date == date }, styles)
             }
         }.trimEnd())
     }
 
-    private fun StringBuilder.appendLessons(lessons: List<Lesson>, styles: Map<String, SubjectStyle>) {
+    private fun StringBuilder.appendLessons(date: LocalDate, lessons: List<Lesson>, styles: Map<String, SubjectStyle>) {
+        val reason = when {
+            lessons.any { it.personalDayOff } -> "Dzień wolny w moim planie"
+            SchoolCalendar.classFinished(lessons.firstOrNull()?.className, date) -> SchoolCalendar.CLASS_FINISHED
+            SchoolCalendar.isDayOff(date) -> "Dzień wolny · ${SchoolCalendar.dayOff(date)}"
+            else -> null
+        }
+        if (reason != null) {
+            append("\n$reason\n")
+            return
+        }
+        val visible = lessons.filterNot { it.hidden }
         if (lessons.isEmpty()) append("\nBrak zapisanych lekcji w tym dniu.\n")
-        lessons.forEach { lesson ->
+        else if (visible.isEmpty()) append("\nBrak widocznych lekcji w tym dniu.\n")
+        visible.forEach { lesson ->
+            if (lesson.shortened?.suspended == true) {
+                append("\n${lesson.number}. Zajęcia zawieszone\n")
+                return@forEach
+            }
             append("\n${lesson.number}. ${lesson.timeFrom}–${lesson.timeTo}\n")
             lesson.groups.forEach { group ->
                 append(SubjectStyles.displayName(group.subject, styles) ?: "Lekcja")

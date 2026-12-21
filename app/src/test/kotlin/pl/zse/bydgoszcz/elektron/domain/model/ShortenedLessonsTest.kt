@@ -189,4 +189,12 @@ class ShortenedLessonsTest {
         assertNull(ShortenedLessons.detect("Lekcje skrócone dla klasy 1A:\n1. 8:00-8:25\n2. 8:30-8:55\n3. 9:00-9:25")!!.times)
         assertNull(ShortenedLessons.detect("Lekcje skrócone dla klas pierwszych od 2 godziny lekcyjnej.")!!.times)
     }
+
+    @Test fun ordinalPeriodDoesNotSplitTheNotice() {
+        assertEquals(6, ShortenedLessons.detect("Zajęcia zawieszone od 6. godziny lekcyjnej.")?.suspendedFrom)
+        assertEquals(4, ShortenedLessons.detect("Zajęcia trwają do 3. lekcji włącznie.")?.suspendedFrom)
+        assertEquals(5, ShortenedLessons.detect("Uczniowie są zwolnieni do domu po 4. lekcji.")?.suspendedFrom)
+        assertNull(ShortenedLessons.detect("Uczniowie klasy 2A są zwolnieni do domu po 4. lekcji."))
+        assertNull(ShortenedLessons.detect("Uczniowie nie są zwolnieni po 4. lekcji."))
+    }
 }

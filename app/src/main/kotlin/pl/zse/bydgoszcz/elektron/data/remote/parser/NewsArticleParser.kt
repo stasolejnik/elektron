@@ -16,6 +16,6 @@ object NewsArticleParser {
         val article = container.clone()
         article.selectFirst("h1")?.remove()
         article.select(".page-subtitle, nav, footer, script, style, noscript").remove()
-        return article.html().takeIf { article.text().isNotBlank() || article.selectFirst("img") != null }
+        return article.html().takeIf { article.text().isNotBlank() || article.selectFirst("img, iframe[src], object[data], embed[src]") != null }
     }
 }

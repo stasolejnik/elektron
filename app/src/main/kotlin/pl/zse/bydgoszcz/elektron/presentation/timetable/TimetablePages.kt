@@ -66,6 +66,7 @@ internal fun DayPage(
 ) {
     val lessons = week?.firstOrNull { it.date == date }?.lessons.orEmpty()
     val dayOff = if (personalDayOff) "To Twój dzień wolny. Dotknij przekreślonego oka, żeby przywrócić lekcje."
+        else if (SchoolCalendar.classFinished(lessons.firstOrNull()?.className, date)) SchoolCalendar.CLASS_FINISHED
         else SchoolCalendar.dayOff(date).takeIf { SchoolCalendar.enabled }
     var showPlan by rememberSaveable(date, dayOff) { mutableStateOf(false) }
     LazyColumn(

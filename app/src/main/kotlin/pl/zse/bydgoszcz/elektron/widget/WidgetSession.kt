@@ -35,7 +35,10 @@ object WidgetDataVersion {
 }
 
 /** Dane widżetu wczytane przed provideContent, wczytywane ponownie przy każdej nowej wersji. */
-class WidgetSnapshot<T>(val data: T, val version: Long)
+class WidgetSnapshot<T>(val data: T, val version: Long) {
+    /** Wynik odczytany dla alarmu można wykorzystać ponownie tylko do następnej zmiany. */
+    fun current(versions: StateFlow<Long> = WidgetDataVersion.value): T? = data.takeIf { version == versions.value }
+}
 
 suspend fun <T> loadSnapshot(load: suspend () -> T, versions: StateFlow<Long> = WidgetDataVersion.value): WidgetSnapshot<T> {
     val version = versions.value   // przed wczytaniem - zmiana w trakcie nie przepadnie

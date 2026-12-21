@@ -1,6 +1,5 @@
 package pl.zse.bydgoszcz.elektron.widget
 
-import pl.zse.bydgoszcz.elektron.domain.model.Rooms
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 
 import java.time.LocalTime
@@ -68,13 +67,13 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Widżet "Plan dnia": lekcje dzisiaj (albo najbliższego dnia z lekcjami), bieżąca lub
  * najbliższa podświetlona, minione przygaszone, zastępstwa na pomarańczowo.
  */
-class DayPlanWidget : GlanceAppWidget() {
+class DayPlanWidget internal constructor(private val tickState: WidgetSnapshot<WidgetState>? = null) : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val load: suspend () -> Pair<WidgetState, WidgetPalette> = {
-            val state = WidgetDataLoader.load(context)
+            val state = tickState?.current() ?: WidgetDataLoader.load(context)
             WidgetDiagnostics.rendered(context, "Plan dnia", widgetDiagSummary(state, AppClock.now()))
             widgetTickAt(state, AppClock.now())?.let {
                 WidgetDataLoader.entryPoint(context).widgetUpdater().scheduleTick(it)
@@ -156,12 +155,13 @@ class DayPlanWidget : GlanceAppWidget() {
             // Auto kolory wybiera launcher, a gotowe wiersze listy zostawały jasne.
             val palette = LocalWidgetPalette.current
             val night = LocalContext.current.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            val scale = widgetFontScale(LocalContext.current)
             val now = AppClock.time().truncatedTo(ChronoUnit.MINUTES)   // także "zostało X min"
             LazyColumn(GlanceModifier.fillMaxWidth().defaultWeight()) {
                 items(visible, itemId = { lesson ->
                     dayPlanRowId(lesson.number, Objects.hash(state.date, lesson, palette,
                         lesson.number == state.focus.number, state.isToday && lesson.timeTo <= now,
-                        state.isToday && state.focusIsNow, now, night))
+                        now.takeIf { state.isToday && lesson.number == state.focus.number }, scale, night))
                 }) { lesson ->
                     LessonRow(
                         lesson = lesson,
@@ -173,6 +173,7 @@ class DayPlanWidget : GlanceAppWidget() {
                         remaining = if (lesson.number == state.focus.number)
                             widgetTimeStatus(state, AppClock.time())?.replaceFirstChar { it.lowercase() } else null,
                         past = state.isToday && lesson.timeTo <= AppClock.time(),
+                        scale = scale,
                         visibleLessonCount = visible.size
                     )
                 }
@@ -187,6 +188,7 @@ class DayPlanWidget : GlanceAppWidget() {
         dayLabel: String,
         highlighted: Boolean,
         past: Boolean,
+        scale: Float,
         remaining: String? = null,
         visibleLessonCount: Int = 1
     ) {
@@ -213,7 +215,7 @@ class DayPlanWidget : GlanceAppWidget() {
             .padding(horizontal = 8.dp, vertical = 5.dp)
         // Dotknięcie otwiera plan na ten dzień, opcjonalnie ze szczegółami.
         val description = listOfNotNull("$dayLabel, lekcja ${lesson.number}", lesson.title, lesson.timeRange,
-            lesson.room?.let { "sala $it" }, lesson.note, lesson.userNote?.let { "Notatka: $it" }).joinToString(", ") + ". Otwórz w planie"
+            lesson.room?.let { "sala $it" }, lesson.changeDetail, lesson.note, lesson.userNote?.let { "Notatka: $it" }).joinToString(", ") + ". Otwórz w planie"
         val action = target?.let { openLessonAction(LocalContext.current, it) } ?: openAppAction()
         Column(
             GlanceModifier.fillMaxWidth().padding(bottom = 2.dp).clickable(action)
@@ -224,12 +226,11 @@ class DayPlanWidget : GlanceAppWidget() {
                     style = TextStyle(color = numberColor, fontSize = 15.sp, fontWeight = FontWeight.Bold))
                 Column(GlanceModifier.defaultWeight()) {
                     Text(lesson.title, style = TextStyle(color = titleColor, fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-                    val meta = listOfNotNull(remaining ?: lesson.timeRange, lesson.room?.let { Rooms.label(it) }).joinToString(" · ")
+                    val meta = lesson.dayPlanMeta(remaining)
                     Text(meta, style = TextStyle(color = if (past) WidgetColors.textFaded else WidgetColors.textSecondary, fontSize = 11.sp), maxLines = 1)
                     lesson.note?.let {
                         Text(it, style = TextStyle(color = WidgetColors.substitution, fontSize = 11.sp, fontWeight = FontWeight.Medium), maxLines = 1)
                     }
-                    val scale = LocalContext.current.resources.configuration.fontScale
                     val lines = WidgetNoteLayout.dayPlanLines(LocalSize.current.height.value, visibleLessonCount, lesson.note != null, scale)
                     if (lines > 0) lesson.userNote?.let {
                         Text("Notatka: $it", style = TextStyle(color = WidgetColors.textPrimary, fontSize = 11.sp), maxLines = lines)

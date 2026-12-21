@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.announcements
 
+import pl.zse.bydgoszcz.elektron.data.remote.sources.zse.SchoolEndpoints
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
@@ -60,7 +61,6 @@ internal object ArticleBlocks {
         "script", "style", "link", "meta", "base", "iframe", "object", "embed", "form", "input", "button",
         "select", "textarea", "video", "audio", "svg", "canvas", "noscript", "template", "head", "title"
     )
-    private val SCHOOL_HOSTS = setOf("zse.bydgoszcz.pl", "zse.edu.bydgoszcz.pl")
     private val IMAGE_PATH = Regex(".*\\.(jpg|jpeg|png|gif|webp)", RegexOption.IGNORE_CASE)
     private val SPACES = Regex("[\\s\u00a0]+")
     private val BREAK_SPACES = Regex(" *\n *")
@@ -387,11 +387,7 @@ internal object ArticleBlocks {
     }
 
     /** Tylko zdjęcia ze strony szkoły, zawsze przez https. */
-    private fun schoolImage(url: String): String? = runCatching {
-        val uri = URI(url)
-        if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host?.lowercase() !in SCHOOL_HOSTS) null
-        else url.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
-    }.getOrNull()
+    private fun schoolImage(url: String): String? = SchoolEndpoints.schoolImage(url)
 
     private fun isWebLink(url: String): Boolean = runCatching {
         val uri = URI(url)

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.announcements
 
+import java.time.LocalTime
 import android.content.Context
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
@@ -34,7 +35,7 @@ class AnnouncementsFailureTest {
         override suspend fun fetchArticleHtml(url: String): String? = null
         override suspend fun fetchArchivePage(page: Int) = emptyList<ArchiveItemDto>()
         override suspend fun fetchArticleDate(url: String): Instant? = null
-        override suspend fun postSubstitution(sub: Substitution, originalSubject: String?) {}
+        override suspend fun postSubstitution(sub: Substitution, originalSubject: String?, end: LocalTime?) {}
         override suspend fun postAnnouncement(ann: Announcement) {}
         override suspend fun postGeneric(title: String, body: String, deepLink: String?) {}
     }

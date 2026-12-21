@@ -85,7 +85,7 @@ class SyncWorkerTest {
 
     private class RecordingSink : NotificationSink {
         val substitutions = mutableListOf<Substitution>()
-        override suspend fun postSubstitution(sub: Substitution, originalSubject: String?) { substitutions += sub }
+        override suspend fun postSubstitution(sub: Substitution, originalSubject: String?, end: LocalTime?) { substitutions += sub }
         override suspend fun postAnnouncement(ann: Announcement) {}
         override suspend fun postGeneric(title: String, body: String, deepLink: String?) {}
     }

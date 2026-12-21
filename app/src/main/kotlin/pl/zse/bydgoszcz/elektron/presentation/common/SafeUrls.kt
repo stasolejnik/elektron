@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.common
 
+import pl.zse.bydgoszcz.elektron.data.remote.sources.zse.SchoolEndpoints
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -18,8 +19,6 @@ import android.widget.Toast
  */
 object SafeUrls {
 
-    private val SCHOOL_HOSTS = listOf("zse.bydgoszcz.pl", "zse.edu.bydgoszcz.pl")
-
     /** Adres http(s) z hostem, sparsowany raz — albo null, gdy link jest niebezpieczny. */
     private fun webUri(url: String?): Uri? {
         val uri = url?.trim()?.takeIf { it.isNotEmpty() }?.let { runCatching { Uri.parse(it) }.getOrNull() } ?: return null
@@ -30,13 +29,10 @@ object SafeUrls {
 
     fun isWebUrl(url: String?): Boolean = webUri(url) != null
 
-    fun isSchoolUrl(url: String?): Boolean {
-        val host = webUri(url)?.host?.lowercase() ?: return false
-        return SCHOOL_HOSTS.any { host == it || host.endsWith(".$it") }
-    }
+    fun isSchoolUrl(url: String?): Boolean = SchoolEndpoints.isSchoolUrl(url)
 
     /** Obrazek tylko z serwerów szkoły (miniatury z bazy, archiwum i pushy), inaczej null. */
-    fun schoolImage(url: String?): String? = url?.takeIf(::isSchoolUrl)
+    fun schoolImage(url: String?): String? = SchoolEndpoints.schoolImage(url)
 
     /** Otwiera link w przeglądarce, jeśli to bezpieczny adres http(s). Zwraca, czy się udało. */
     fun open(context: Context, url: String?): Boolean {

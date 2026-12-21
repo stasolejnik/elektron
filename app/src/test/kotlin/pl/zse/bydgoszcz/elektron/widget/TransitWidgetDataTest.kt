@@ -2,6 +2,7 @@ package pl.zse.bydgoszcz.elektron.widget
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import pl.zse.bydgoszcz.elektron.data.repository.TransitJourneyRepository
 import pl.zse.bydgoszcz.elektron.domain.model.DayOfWeek
@@ -121,5 +122,18 @@ class TransitWidgetDataTest {
         assertTrue(empty.rows.isEmpty())
         // Bez kursów - za 5 min (widżet sam poprosi o odświeżenie, z limitem w odświeżaczu).
         assertEquals(at("16:45"), TransitWidgetData.nextTick(empty, at("16:40")))
+    }
+
+    @Test fun onlyTodaysActiveLessonsTriggerAutomaticQueries() {
+        val now = at("10:00")
+        assertTrue(TransitWidgetData.autoRefresh(lessons, now))
+        assertFalse(TransitWidgetData.autoRefresh(lessons.map { it.copy(date = day.plusDays(1)) }, now))
+        assertFalse(TransitWidgetData.autoRefresh(lessons.map { it.copy(hidden = true) }, now))
+        assertFalse(TransitWidgetData.autoRefresh(lessons.map { it.copy(personalDayOff = true) }, now))
+        val rest = ready(TransitWidgetData.build(prefs, emptyList(), null, now, zone))
+        assertTrue(rest.empty.orEmpty().contains("Dziś bez lekcji"))
+        assertEquals(day.plusDays(1).atTime(6, 0), TransitWidgetData.nextTick(rest, now))
+        val night = ready(TransitWidgetData.build(prefs, lessons, null, at("23:30"), zone))
+        assertEquals(day.plusDays(1).atTime(6, 0), TransitWidgetData.nextTick(night, at("23:30")))
     }
 }

@@ -126,10 +126,10 @@ internal fun ScheduleScreen(
             val teacherName: (String) -> String? = namesById::get
             // Dzień startowy: z wolnych sal, dziś, a po ostatniej lekcji tego planu - następny dzień nauki (jak w zakładce Plan).
             val base = remember(target.encoded, schedule.id, changes[today]) {
-                target.date ?: TimetableViewModel.nextSchoolDay(today).let { d ->
-                    val lastBell = schedule.forDay(changes[d]).bells.values.maxOfOrNull { it.second }
-                    if (d == today && lastBell != null && AppClock.time() >= lastBell) TimetableViewModel.nextSchoolDay(d.plusDays(1)) else d
-                }
+                val bells = schedule.forDay(changes[today]).bells
+                val lastBell = bells.values.maxOfOrNull { it.second }
+                    ?: LocalTime.MIN.takeIf { schedule.bells.isNotEmpty() }
+                target.date ?: TimetableViewModel.preferredDay(today, AppClock.time(), lastBell)
             }
             // Ostatnio oglądany dzień - przełączenie Dzień/Tydzień zostaje przy nim.
             var anchor by rememberSaveable(target.encoded) { mutableLongStateOf(base.toEpochDay()) }

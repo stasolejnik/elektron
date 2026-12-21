@@ -1,7 +1,6 @@
 package pl.zse.bydgoszcz.elektron.widget
 
 import android.content.Context
-import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
@@ -48,14 +47,14 @@ import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
  * Dotknięcie otwiera zakładkę Przejazdy (bez zakładki na pasku - stronę główną), ikona odświeżania
  * (i komunikat bez kursów) sprawdza od razu.
  */
-class TransitWidget : GlanceAppWidget() {
+class TransitWidget internal constructor(private val tickState: WidgetSnapshot<TransitWidgetData.State>? = null) : GlanceAppWidget() {
 
     // Exact: od wysokości zależy, ile kursów się zmieści.
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val load: suspend () -> Pair<TransitWidgetData.State, WidgetPalette> = {
-            val state = loadState(context)
+            val state = tickState?.current(WidgetDataVersion.transit) ?: loadState(context)
             TransitWidgetData.nextTick(state, AppClock.now())?.let { WidgetDataLoader.entryPoint(context).widgetUpdater().scheduleTick(it) }
             state to WidgetDataLoader.palette(context)
         }
@@ -97,8 +96,7 @@ class TransitWidget : GlanceAppWidget() {
     private fun Ready(state: TransitWidgetData.State.Ready) {
         val context = LocalContext.current
         // Skala czcionki z bieżących ustawień systemu: konfiguracja zasobów w długo żyjącym procesie bywa sprzed zmiany.
-        val fontScale = runCatching { Settings.System.getFloat(context.contentResolver, Settings.System.FONT_SCALE) }
-            .getOrDefault(context.resources.configuration.fontScale).coerceAtLeast(1f)
+        val fontScale = widgetFontScale(context).coerceAtLeast(1f)
         Column(GlanceModifier.fillMaxSize()) {
             Header(state)
             Spacer(GlanceModifier.height(8.dp))

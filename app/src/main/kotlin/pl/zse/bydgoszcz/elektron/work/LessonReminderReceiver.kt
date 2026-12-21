@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.work
 
+import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -56,6 +57,7 @@ class LessonReminderReceiver : BroadcastReceiver() {
             )
             if (delivery != null) ep.notifications().postReminder(
                 id = delivery.id, title = delivery.title, body = delivery.body,
+                target = LessonTarget(start.toLocalDate(), number),
                 timeoutMs = (delivery.end.atZone(zone).toInstant().toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(60_000L)
             )
         }

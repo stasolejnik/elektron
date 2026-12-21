@@ -143,4 +143,12 @@ class ArticleBlocksTest {
         val nested = "<table><tr><td>".repeat(80) + "Plan<form>Ukryte</form>" + "</td></tr></table>".repeat(80)
         assertEquals(listOf("Plan"), texts(nested))
     }
+
+    @Test fun schoolImagesIncludeSubdomainsButExcludeUnrelatedHosts() {
+        val html = "<img src='http://abc.zse.bydgoszcz.pl/img.jpg'>" +
+            "<img src='https://xyz.zse.edu.bydgoszcz.pl/alt.jpg'>" +
+            "<img src='https://zse.bydgoszcz.pl.example.org/other.jpg'>"
+        assertEquals(listOf("https://abc.zse.bydgoszcz.pl/img.jpg", "https://xyz.zse.edu.bydgoszcz.pl/alt.jpg"),
+            ArticleBlocks.images(parse(html)).map { it.src })
+    }
 }

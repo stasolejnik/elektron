@@ -54,25 +54,29 @@ W **Ustawieniach → Powiadomienia** włączysz też:
 | **Nowa wersja aplikacji** | Tylko wersja z GitHuba. Sprawdzanie w tle najwyżej co 12 godzin. |
 | **Powiadomienia na żywo** | W dni lekcyjne od 15 minut przed pierwszą lekcją do końca ostatniej: co trwa, ile zostało i co dalej. |
 | **Ciche godziny** | Powiadomienia w wybranych godzinach bez dźwięku i wibracji; nic nie ginie. |
-| **Przypomnienia o lekcjach** | Kilka minut przed lekcją, z salą i informacją o zastępstwie. |
+| **Przypomnienia o lekcjach** | Kilka minut przed lekcją, z salą i informacją o zastępstwie. Dotknięcie otwiera szczegóły lekcji. |
 | **Notatki do lekcji** | Przypomnienie o notatce dzień wcześniej albo przed lekcją. |
 
 **Powiadomienie na żywo** na Androidzie 16 pokazuje odliczanie także na pasku stanu, jeśli zezwolisz na to
 w ustawieniach systemu (aplikacja pokaże, gdzie). Na telefonach Xiaomi, Redmi, POCO, realme, OPPO
 i OnePlus czas na wyspie albo w kapsule jest pokazywany w minutach. Powiadomienie można ukryć do końca dnia.
 
+Powiadomienia o zastępstwach i notatkach zawierają datę i znikają po lekcji.
+Jeśli godzina zakończenia jest nieznana, znikają z końcem dnia, tak jak informacje szkoły.
+
 ## Plan lekcji
 
 Plan ma widok **Dzień** i **Tydzień**. Dni przewijasz strzałkami albo przeciągając listę na jej końcu;
 dotknięcie daty wraca do dzisiejszego dnia. Trwająca lekcja jest wyróżniona obramowaniem, paskiem postępu
-i czasem do dzwonka.
+i czasem do dzwonka. Po ostatniej lekcji plan otwiera kolejny dzień nauki, z pominięciem
+świąt i ferii. Nadal możesz samodzielnie wybrać dzień wolny.
 
 **Ukrywanie jednej lekcji.** Dotknij lekcji w planie dnia lub tygodnia i wybierz **Ukryj lekcję**.
 Dotyczy to tylko tego numeru lekcji w wybranym dniu i klasie. Aby ją przywrócić, dotknij wiersza
 z przekreślonym okiem lub przyciemnionego kafelka w tygodniu i wybierz **Przywróć lekcję**.
 
 Start, widżety, Przejazdy i przypomnienia pomijają ukrytą lekcję. Notatka zostaje, ale nie dostaniesz
-o niej przypomnienia. Nadal zobaczysz zastępstwa, a w tekście do udostępnienia pozostaje zwykły plan.
+o niej przypomnienia. Nadal zobaczysz zastępstwa. Udostępniany tekst planu pomija ukrytą lekcję.
 Przywrócenie całego dnia nie zmienia widoczności osobno ukrytych lekcji.
 
 **Własny dzień wolny.** Gdy masz np. wycieczkę, w widoku **Dzień** przejdź do właściwej daty i dotknij
@@ -81,7 +85,9 @@ ale będą przyciemnione tak jak w święta. Przycisk **Pokaż zwykły plan** po
 bez włączania przypomnień. Dotknij **przekreślonego oka**, żeby przywrócić lekcje. Działa też bez internetu i dotyczy tylko tej daty.
 Notatki zostają. Nie będzie przypomnień o tych lekcjach i notatkach ani odliczania do dzwonka.
 Strona główna, widżety i dojazd do szkoły szukają następnej lekcji w pozostałe dni. Zastępstwa klasy
-nadal możesz sprawdzać i dostawać o nich powiadomienia. Tekst planu do udostępnienia zawiera zwykły plan klasy.
+nadal możesz sprawdzać i dostawać o nich powiadomienia. W udostępnianym tekście zobaczysz
+„Dzień wolny w moim planie”. W święta i ferie pojawia się powód przerwy, a przy zawieszonych
+lekcjach informacja o zawieszeniu zajęć.
 
 **Szczegóły lekcji** otworzysz, dotykając lekcji w planie dnia lub tygodnia. Obok numeru lekcji
 zobaczysz przedmiot, godziny i czas trwania. Jeśli jest zastępstwo, najpierw zobaczysz zmianę,
@@ -181,8 +187,9 @@ plan na dzień tej lekcji. Jeśli chcesz też zobaczyć jej szczegóły, wybierz
 Po dotknięciu lekcji → Szczegóły lekcji**. To ustawienie nie zmienia działania powiadomień.
 
 Gdy lekcje nie mieszczą się w widżecie
-**Plan dnia**, przewiń listę palcem. Widżet **Przejazdy** sam sprawdza połączenia w ciągu dnia (od 6:00
-do 21:00), a ikona odświeżania sprawdza je od razu; im wyższy widżet, tym więcej kursów.
+**Plan dnia**, przewiń listę palcem. Widżet **Przejazdy** sam sprawdza połączenia tylko w dni,
+w które masz lekcje (od 6:00 do 21:00 i w porze dojazdu). W pozostałe dni użyj ikony odświeżania.
+Im wyższy widżet, tym więcej kursów.
 
 **Kafelek** w szybkich ustawieniach telefonu pokazuje trwającą albo najbliższą lekcję. Dodasz go,
 edytując szybkie ustawienia (ikona ołówka w rozwiniętym panelu).

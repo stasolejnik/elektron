@@ -58,6 +58,7 @@ object ShortenedLessons {
     private val NOT_SUSPENDED = Regex("nie\\s+(?:(?:s[aą]|b[eę]d[aą]|zostan[aą])\\s+)?(?:odwo[lł]an|zawieszon|zwolnien)")
     private val SUSPENDED = Regex("(zawieszon\\p{L}*|odwo[lł]an\\p{L}*|nie\\s+odb[eę]d[aą]\\s+si[eę]|zwolnien\\p{L}*)\\s+(\\p{L}+\\s+){0,2}od\\s+(\\d{1,2})\\s*(h|\\.(?!\\d)|-?ej|\\s*godz\\p{L}*\\s+lekcyjn|\\s*lekcji)")
     private val UNTIL = Regex("zaj[eę]cia\\s+(odb[eę]d[aą]\\s+si[eę]\\s+|trwaj[aą]\\s+|b[eę]d[aą]\\s+)?do\\s+(\\d{1,2})\\s*(h|\\.(?!\\d)|\\s*godz\\p{L}*\\s+lekcyjn|\\s*lekcji)")
+    private val DISMISSED_AFTER = Regex("""\buczniowie\s+(?:(?:s[aą]|zostaj[aą]|zostan[aą]|b[eę]d[aą])\s+)?zwolnieni\s+(?:do\s+domu\s+)?po\s+(\d{1,2})\s+lekcji\b""")
     private val SUSPENDED_REVERSED = Regex("""\bod\s+(\d{1,2})\s*(?:h|-?ej)?\s*(?:godz\p{L}*\s+)?lekc\p{L}*\s+(?:zaj[eę]cia\s+)?(?:(?:zostaj[aą]|zostan[aą]|s[aą]|b[eę]d[aą])\s+)?(?:zawieszon|odwo[lł]an)""")
     private const val CLOCK = """(?:godz\p{L}*\s+)?(\d{1,2})[:.](\d{2})(?![\d.:]\d|\d)"""
     private const val CLASSES = """(?:zaj[eę]cia|lekcje)"""
@@ -103,7 +104,7 @@ object ShortenedLessons {
     fun detect(text: String?, date: LocalDate? = null): Day? {
         val raw = text?.takeIf { it.isNotBlank() } ?: return null
         val sentences = raw.replace(Regex("""(?i)\bgodz\.\s*(?=\d)"""), "godz ")
-            .replace(Regex("""(?i)\b(\d{1,2})\.(?=\s+lekcj)"""), "$1")
+            .replace(Regex("""(?i)\b(\d{1,2})\.(?=\s+(?:lekcj|godz\p{L}*\s+lekcyjn|h\b))"""), "$1")
             .split(Regex("[.!?\\n]+(?=\\s|$)|\\n")).map { it.trim() }.filter { it.isNotEmpty() }
             .filterNot { aboutOtherDay(it, date) }
         // Zaprzeczenie liczy się tylko w zdaniach o tym dniu: "W piątek lekcje nie będą skrócone" pod datą czwartku
@@ -119,6 +120,7 @@ object ShortenedLessons {
             if (mentionsPart(s.replace(Regex("(?i)(\\d{1,2})\\s*h\\b"), ""))) return@firstNotNullOfOrNull null
             SUSPENDED.find(l)?.groupValues?.get(3)?.toIntOrNull()
                 ?: UNTIL.find(l)?.groupValues?.get(2)?.toIntOrNull()?.plus(1)
+                ?: DISMISSED_AFTER.find(l)?.groupValues?.get(1)?.toIntOrNull()?.plus(1)
                 ?: SUSPENDED_REVERSED.find(l)?.groupValues?.get(1)?.toIntOrNull()
         }?.takeIf { it in 0..12 }
         val suspendedAt = sentences.firstNotNullOfOrNull { s ->

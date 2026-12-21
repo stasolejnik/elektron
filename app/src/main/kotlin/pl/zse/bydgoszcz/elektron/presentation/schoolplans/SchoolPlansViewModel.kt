@@ -28,7 +28,6 @@ import pl.zse.bydgoszcz.elektron.domain.repository.SubstitutionsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.text.Collator
@@ -234,7 +233,8 @@ class SchoolPlansViewModel @Inject constructor(
         var state = _free.value
         // Dziś po ostatniej lekcji - od razu następny dzień nauki.
         val lastEnd = bellsFor(state.date).values.maxOfOrNull { it.second }
-        if (state.number == null && state.date == AppClock.today() && lastEnd != null && AppClock.time() >= lastEnd)
+        if (state.number == null && state.date == AppClock.today() && regularBells.isNotEmpty() &&
+            (lastEnd == null || AppClock.time() >= lastEnd))
             state.days.getOrNull(1)?.let { state = state.copy(date = it) }
         val bells = bellsFor(state.date)
         val number = state.number?.takeIf { it in bells } ?: defaultNumber(state.date ?: AppClock.today(), bells)
@@ -303,10 +303,8 @@ class SchoolPlansViewModel @Inject constructor(
             return Place(id, parts.label, parts.description, parts.guardians)
         }
 
-        /** Pięć najbliższych dni nauki od [today] (bez weekendów; dni wolne zostają - widać "dzień wolny"). */
-        fun nextSchoolDays(today: LocalDate): List<LocalDate> =
-            generateSequence(today) { it.plusDays(1) }
-                .filter { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY }.take(5).toList()
+        /** Dni, na które można sprawdzić dostępność sal. */
+        fun nextSchoolDays(today: LocalDate): List<LocalDate> = SchoolCalendar.schoolDaysFrom(today).take(5).toList()
 
         /** Dziś: trwająca albo najbliższa lekcja; inny dzień albo po lekcjach - pierwsza lekcja od 1. */
         fun defaultNumber(date: LocalDate, bells: Map<Int, Pair<LocalTime, LocalTime>>): Int? {

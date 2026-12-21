@@ -10,7 +10,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionsShare
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.alpha
 import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
@@ -109,7 +109,7 @@ fun SubstitutionsScreen(
             type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text)
         }, "Udostępnij zastępstwa"))
     }
-    val visibleItems = groups.flatMap { it.items } + if (showOtherGroups) otherGroups else emptyList()
+    val visibleItems = groups.flatMap { it.items + it.unassigned } + if (showOtherGroups) otherGroups else emptyList()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -226,7 +226,7 @@ fun SubstitutionsScreen(
                             Column {
                                 // Bez otwierania lekcji: tej lekcji nie ma w planie klasy - chyba że pasuje do lekcji ucznia.
                                 SubstitutionRow(it, onOpenLesson.takeIf { possible }, { share(listOf(it)) }, Modifier.semantics(mergeDescendants = true) {
-                                    contentDescription = if (possible) "Możliwe zastępstwo na Twojej lekcji" else "Zastępstwo bez przypisanej klasy"
+                                    stateDescription = if (possible) "Możliwe zastępstwo na Twojej lekcji" else "Zastępstwo bez przypisanej klasy"
                                 }, marks[it.id])
                                 if (possible) Text("Możliwe zastępstwo: ten nauczyciel uczy Cię na ${it.lessonNumber}. lekcji",
                                     style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
@@ -251,7 +251,7 @@ fun SubstitutionsScreen(
                             // Okno szczegółów otworzy się tylko, jeśli ta lekcja jest w Twoim planie
                             // (po filtrze grup) - inaczej sam plan na ten dzień.
                             SubstitutionRow(it, onOpenLesson, { share(listOf(it)) }, Modifier.alpha(0.72f).semantics(mergeDescendants = true) {
-                                contentDescription = "Zastępstwo innej grupy"
+                                stateDescription = "Zastępstwo innej grupy"
                             }, marks[it.id])
                         }
                     }

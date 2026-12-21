@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import pl.zse.bydgoszcz.elektron.domain.repository.UpdateHttpException
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import pl.zse.bydgoszcz.elektron.domain.model.SyncErrors
 import android.content.Context
@@ -271,7 +272,7 @@ class SettingsViewModel @Inject constructor(
         data object Checking : UpdateStatus
         data object UpToDate : UpdateStatus
         data class Available(val update: AppUpdate) : UpdateStatus
-        data object Failed : UpdateStatus
+        data class Failed(val message: String) : UpdateStatus
     }
 
     private val _updateStatus = MutableStateFlow<UpdateStatus>(UpdateStatus.Idle)
@@ -285,7 +286,15 @@ class SettingsViewModel @Inject constructor(
         updateJob = viewModelScope.launch {
             _updateStatus.value = updateRepo.check(force = true).fold(
                 onSuccess = { u -> if (u != null) UpdateStatus.Available(u) else UpdateStatus.UpToDate },
-                onFailure = { UpdateStatus.Failed }
+                onFailure = { error ->
+                    UpdateStatus.Failed(when (error) {
+                        is UpdateHttpException -> if (error.code == 429) "Limit zapytań do GitHuba. Spróbuj później."
+                            else "GitHub zwrócił błąd HTTP ${error.code}. Spróbuj później."
+                        is java.net.UnknownHostException, is java.net.ConnectException, is java.net.SocketTimeoutException ->
+                            "Nie udało się połączyć z GitHubem. Sprawdź połączenie z internetem."
+                        else -> "Nie udało się sprawdzić aktualizacji. Spróbuj ponownie."
+                    })
+                }
             )
         }
     }

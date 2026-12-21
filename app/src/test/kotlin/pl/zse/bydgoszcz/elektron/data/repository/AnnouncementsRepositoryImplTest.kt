@@ -421,4 +421,16 @@ class AnnouncementsRepositoryImplTest {
         assertEquals(1100, restored.observeAll().first().size)
         assertEquals(1100, db.announcementDao().getFavorites().size)
     }
+
+    @Test fun archiveContinuesPastTwelveCachedPagesAfterRestart() = runTest {
+        val pages = (1..13).associateWith { page -> (1..5).map { archiveItem("https://zse/$page/$it") } }
+        source.archive = pages
+        db.announcementDao().upsertAll(pages.values.take(12).flatten().map {
+            AnnouncementEntity(it.url, it.title, it.url, 1_800_000_000, null, null, null, false, "RSS_NEWS")
+        })
+        assertEquals(5, repo.loadOlder().getOrThrow().added)
+        assertEquals((1..13).toList(), source.requestedPages)
+        assertTrue(repo.loadOlder().getOrThrow().exhausted)
+        assertEquals(14, source.requestedPages.last())
+    }
 }

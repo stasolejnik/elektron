@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
@@ -213,6 +214,7 @@ fun ElektronNavHost(
         deepLink?.let { link ->
             val route = routeForDeepLink(link)
             if (route != null) {
+                announcementsViewModel.closeArticle()
                 showGroups = false
                 showSubjects = false
                 schoolPlans = null
@@ -290,7 +292,8 @@ fun ElektronNavHost(
         plansVisible.targetState = schoolPlans != null
         val behindCovered = plansVisible.isIdle && plansVisible.currentState
         Scaffold(
-            modifier = Modifier.drawWithContent { if (!behindCovered) drawContent() },
+            modifier = Modifier.drawWithContent { if (!behindCovered) drawContent() }
+                .then(if (overlayOpen || tour.active) Modifier.clearAndSetSemantics {} else Modifier),
             // Początek okna zabezpiecza już NavigationRail. Zachowaj przeciwległą krawędź.
             contentWindowInsets = if (rail) ScaffoldDefaults.contentWindowInsets.only(
                 WindowInsetsSides.Vertical + WindowInsetsSides.End) else ScaffoldDefaults.contentWindowInsets,

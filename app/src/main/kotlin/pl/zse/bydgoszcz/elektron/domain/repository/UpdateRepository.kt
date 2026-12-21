@@ -18,6 +18,8 @@ data class AppUpdate(
     val prerelease: Boolean = false
 )
 
+class UpdateHttpException(val code: Int) : java.io.IOException("GitHub: HTTP $code")
+
 interface UpdateRepository {
     /** Nowsza wersja niż zainstalowana (i nieodłożona przez użytkownika), inaczej null. */
     val availableUpdate: Flow<AppUpdate?>

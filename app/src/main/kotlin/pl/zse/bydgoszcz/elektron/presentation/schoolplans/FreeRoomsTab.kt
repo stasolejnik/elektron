@@ -100,7 +100,8 @@ internal fun FreeRoomsTab(vm: SchoolPlansViewModel, onOpen: (ScheduleTarget) -> 
                     if (result.bySubstitution.isNotEmpty()) add("Zajęte przez zastępstwa: " + result.bySubstitution.joinToString(", ") { roomTitle(it) } + ".")
                     add("Według planów sal i zastępstw zapisanych w aplikacji. Lekcje odwołane w zastępstwach nie zwalniają sali.")
                     if (state.pageChanged) add(SchoolPlansViewModel.PAGE_CHANGED + " Wynik może być niepełny.")
-                    else if (result.missing > 0) add("Bez planu ${result.missing} sal - nie udało się ich pobrać.")
+                    else if (result.missing == 1) add("Nie udało się pobrać planu jednej sali.")
+                    else if (result.missing > 1) add("Nie udało się pobrać planów ${result.missing} sal.")
                     if (state.refreshing) add("Sprawdzam, czy plany sal się zmieniły…")
                     else state.fetchedAt?.let { add("Plany pobrane ${fetched(it)}" + if (state.offline) " (bez połączenia - zapisane)." else ".") }
                 }

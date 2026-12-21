@@ -46,7 +46,7 @@ import pl.zse.bydgoszcz.elektron.R
  * Dotknięcie wiersza otwiera plan, reszty widżetu - Zastępstwa.
  * Odświeżany po każdym syncu i pushu.
  */
-class SubstitutionsWidget : GlanceAppWidget() {
+class SubstitutionsWidget internal constructor(private val tickState: WidgetSnapshot<SubsWidgetState>? = null) : GlanceAppWidget() {
 
     // Exact: LocalSize to faktyczny rozmiar widżetu (w Responsive byłby tylko jeden z progów),
     // a od wysokości zależy, ile wierszy się zmieści.
@@ -54,7 +54,7 @@ class SubstitutionsWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val load: suspend () -> Pair<SubsWidgetState, WidgetPalette> = {
-            val state = WidgetDataLoader.loadSubstitutions(context)
+            val state = tickState?.current() ?: WidgetDataLoader.loadSubstitutions(context)
             subsWidgetTickAt(state, AppClock.now())?.let {
                 WidgetDataLoader.entryPoint(context).widgetUpdater().scheduleTick(it)
             }
@@ -105,7 +105,7 @@ class SubstitutionsWidget : GlanceAppWidget() {
                 // Zwykła kolumna zamiast LazyColumn: na Androidzie 17 (Glance 1.1.0) kliknięcia
                 // wierszy listy nie docierały do aplikacji - trafiały w tło widżetu (strona
                 // główna). Zwykłe elementy mają własne PendingIntenty.
-                val fontScale = LocalContext.current.resources.configuration.fontScale
+                val fontScale = widgetFontScale(LocalContext.current)
                 val height = LocalSize.current.height.value -
                     (if (state.checked != null) 16f * fontScale.coerceAtLeast(1f) else 0f)
                 val rows = WidgetNoteLayout.substitutions(height, state.items, fontScale)
@@ -140,7 +140,8 @@ class SubstitutionsWidget : GlanceAppWidget() {
         // Dotknięcie: plan na ten dzień, opcjonalnie ze szczegółami. Opis dla czytnika ekranu zawiera
         // treść wiersza (opis kontenera zastępuje odczyt tekstów w środku).
         val description = buildString {
-            append("Lekcja ${sub.lessonNumber}, ${sub.title}, ${sub.dayLabel}, ${sub.detail}")
+            append("Lekcja ${sub.lessonNumber}, ${sub.title}, ${sub.dayLabel}")
+            if (sub.detail.isNotBlank()) append(", ${sub.detail}")
             sub.note?.let { append(", $it") }
             sub.userNote?.let { append(", Notatka: $it") }
             append(". Otwórz w planie")
@@ -160,7 +161,7 @@ class SubstitutionsWidget : GlanceAppWidget() {
                     style = TextStyle(color = WidgetColors.substitution, fontSize = 15.sp, fontWeight = FontWeight.Bold))
                 Column(GlanceModifier.defaultWeight()) {
                     Text(sub.title, style = TextStyle(color = WidgetColors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-                    Text("${sub.dayLabel} · ${sub.detail}",
+                    Text(if (sub.detail.isBlank()) sub.dayLabel else "${sub.dayLabel} · ${sub.detail}",
                         style = TextStyle(color = WidgetColors.textSecondary, fontSize = 11.sp), maxLines = 1)
                     sub.note?.let {
                         Text(it, style = TextStyle(color = WidgetColors.substitution, fontSize = 11.sp, fontWeight = FontWeight.Medium), maxLines = 1)

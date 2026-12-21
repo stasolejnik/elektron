@@ -7,8 +7,6 @@ import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import pl.zse.bydgoszcz.elektron.domain.model.LessonClock
 import android.annotation.SuppressLint
 import android.app.PendingIntent
-import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
@@ -20,10 +18,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 import pl.zse.bydgoszcz.elektron.ElektronActivity
 import pl.zse.bydgoszcz.elektron.work.LocalNotificationSink
-import java.time.Duration
-import java.time.LocalTime
 
 /**
  * Kafelek w szybkich ustawieniach Androida: najbliższa lekcja widoczna po rozwinięciu
@@ -39,11 +36,14 @@ class NextLessonTileService : TileService() {
         super.onStartListening()
         loadJob?.cancel()
         loadJob = scope.launch {
-            val state = runCatchingCancellable { WidgetDataLoader.load(applicationContext) }
-                .onFailure { Log.w(TAG, "Nie udało się wczytać danych kafelka", it) }
-                .getOrNull()
-            runCatching { render(state) }
-                .onFailure { Log.w(TAG, "Kafelek jest już niedostępny", it) }
+            // Kafelek pasywny jest odświeżany tylko wtedy, gdy panel jest widoczny.
+            WidgetDataVersion.value.collectLatest {
+                val state = runCatchingCancellable { WidgetDataLoader.load(applicationContext) }
+                    .onFailure { Log.w(TAG, "Nie udało się wczytać danych kafelka", it) }
+                    .getOrNull()
+                runCatching { render(state) }
+                    .onFailure { Log.w(TAG, "Kafelek jest już niedostępny", it) }
+            }
         }
     }
 
@@ -124,12 +124,5 @@ class NextLessonTileService : TileService() {
 
     companion object {
         private const val TAG = "NextLessonTile"
-
-        /** Poproś system o odświeżenie kafelka (wywoływane razem z odświeżaniem widżetów). */
-        fun requestUpdate(context: Context) {
-            runCatching {
-                requestListeningState(context, ComponentName(context, NextLessonTileService::class.java))
-            }
-        }
     }
 }

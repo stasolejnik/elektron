@@ -86,12 +86,11 @@ class WidgetUpdater @Inject constructor(
             // Android 17+: Plan dnia bez Glance (DayPlanClassic) - lista Glance była tam pusta.
             { if (DayPlanClassic.enabled(context)) DayPlanClassic.updateAll(context) else DayPlanWidget().updateAll(context) },
             { SubstitutionsWidget().updateAll(context) },
-            { TransitWidget().updateAll(context) },
-            { NextLessonTileService.requestUpdate(context) }
+            { TransitWidget().updateAll(context) }
         )
         results.forEach { result -> result.onFailure { Log.w(TAG, "Nie udało się odświeżyć jednego z widżetów", it) } }
         val failed = results.withIndex().firstOrNull { it.value.isFailure }?.let { (i, r) ->
-            listOf("Następna lekcja", "Plan dnia", "Zastępstwa", "Przejazdy", "Kafelek")[i] + ": " + r.exceptionOrNull()?.javaClass?.simpleName
+            listOf("Następna lekcja", "Plan dnia", "Zastępstwa", "Przejazdy")[i] + ": " + r.exceptionOrNull()?.javaClass?.simpleName
         }
         WidgetDiagnostics.updated(context, failed)
     }
@@ -104,11 +103,11 @@ class WidgetUpdater @Inject constructor(
      * do odświeżenia co 30 min.
      */
     suspend fun tick() {
-        runCatchingCancellable { scheduleNextTick() }
+        WidgetDataVersion.bump()
+        val data = TickData()
+        runCatchingCancellable { scheduleNextTick(data) }
             .onFailure { Log.w(TAG, "Nie udało się zaplanować następnego odświeżenia widżetów", it) }
-        WidgetDataVersion.bump()     // otwarta sesja Glance (np. po dotknięciu) też wczyta nowe dane
-        val drawn = drawNow(logResult = false)
-        runCatchingCancellable { NextLessonTileService.requestUpdate(context) }
+        val drawn = drawNow(logResult = false, data)
         WidgetDiagnostics.drawn(context, drawn)
     }
 
@@ -116,18 +115,35 @@ class WidgetUpdater @Inject constructor(
      * Następny termin odświeżenia z danych widżetów, które są na ekranie - bez czekania na sesję Glance.
      * Bez widżetów na ekranie nic nie jest planowane i łańcuch alarmów wygasa.
      */
-    suspend fun scheduleNextTick() {
+    suspend fun scheduleNextTick() = scheduleNextTick(TickData())
+
+    private class TickData {
+        var lessons: WidgetSnapshot<WidgetState>? = null
+        var substitutions: WidgetSnapshot<SubsWidgetState>? = null
+        var transit: WidgetSnapshot<TransitWidgetData.State>? = null
+    }
+
+    private suspend fun scheduleNextTick(data: TickData) {
         val manager = AppWidgetManager.getInstance(context) ?: return
         fun onScreen(receiver: Class<*>) =
             runCatching { manager.getAppWidgetIds(ComponentName(context, receiver)).isNotEmpty() }.getOrDefault(false)
         val now = AppClock.now()
         val next = buildList {
-            if (onScreen(NextLessonWidgetReceiver::class.java) || onScreen(DayPlanWidgetReceiver::class.java))
-                widgetTickAt(WidgetDataLoader.load(context), now)?.let(::add)
-            if (onScreen(SubstitutionsWidgetReceiver::class.java))
-                subsWidgetTickAt(WidgetDataLoader.loadSubstitutions(context), now)?.let(::add)
-            if (onScreen(TransitWidgetReceiver::class.java))
-                TransitWidgetData.nextTick(TransitWidget.loadState(context), now)?.let(::add)
+            if (onScreen(NextLessonWidgetReceiver::class.java) || onScreen(DayPlanWidgetReceiver::class.java)) {
+                val plan = loadSnapshot({ WidgetDataLoader.load(context) })
+                data.lessons = plan
+                widgetTickAt(plan.data, now)?.let(::add)
+            }
+            if (onScreen(SubstitutionsWidgetReceiver::class.java)) {
+                val subs = loadSnapshot({ WidgetDataLoader.loadSubstitutions(context) })
+                data.substitutions = subs
+                subsWidgetTickAt(subs.data, now)?.let(::add)
+            }
+            if (onScreen(TransitWidgetReceiver::class.java)) {
+                val transit = loadSnapshot({ TransitWidget.loadState(context) }, WidgetDataVersion.transit)
+                data.transit = transit
+                TransitWidgetData.nextTick(transit.data, now)?.let(::add)
+            }
         }.minOrNull() ?: return
         scheduleTick(next).join()
     }
@@ -138,13 +154,16 @@ class WidgetUpdater @Inject constructor(
      * z GrapheneOS) i przy każdym alarmie odświeżenia ([tick]). Dane z bazy na telefonie. Widżet, którego nie udało
      * się narysować, dostaje zwykłą sesję Glance. Zwraca liczbę narysowanych widżetów.
      */
-    suspend fun drawNow(logResult: Boolean = true): Int {
+    suspend fun drawNow(logResult: Boolean = true): Int = drawNow(logResult, TickData())
+
+    private suspend fun drawNow(logResult: Boolean, data: TickData): Int {
         val glance = GlanceAppWidgetManager(context)
         val manager = AppWidgetManager.getInstance(context) ?: return 0
         val classicPlan = DayPlanClassic.enabled(context)
-        if (classicPlan) runCatchingCancellable { DayPlanClassic.updateAll(context) }
+        if (classicPlan) runCatchingCancellable { DayPlanClassic.updateAll(context, tickState = data.lessons) }
             .onFailure { Log.w(TAG, "Nie udało się od razu narysować widżetu Plan dnia", it) }
-        val widgets = listOfNotNull(NextLessonWidget(), DayPlanWidget().takeUnless { classicPlan }, SubstitutionsWidget(), TransitWidget())
+        val widgets = listOfNotNull(NextLessonWidget(data.lessons), DayPlanWidget(data.lessons).takeUnless { classicPlan },
+            SubstitutionsWidget(data.substitutions), TransitWidget(data.transit))
         val started = SystemClock.elapsedRealtime()
         var drawn = 0
         for (widget in widgets) {

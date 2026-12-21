@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.dashboard
 
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 
@@ -159,7 +160,7 @@ class DashboardViewModel @Inject constructor(
     private val lessonsFlow: Flow<List<Lesson>> = combine(selected, todayFlow) { cid, day -> cid to day }
         .flatMapLatest { (cid, day) ->
             if (cid == null) flowOf(emptyList())
-            else timetableRepo.observeLessons(cid, day, day.plusDays(21))
+            else timetableRepo.observeLessons(cid, day, day.plusDays(SchoolCalendar.LOOKAHEAD_DAYS))
         }
 
     private val subsFlow: Flow<List<Substitution>> = todayFlow.flatMapLatest { day -> substitutionsRepo.observeFrom(day) }

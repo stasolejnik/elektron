@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.domain.sync
 
+import java.time.LocalTime
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
@@ -39,7 +40,7 @@ class ArchiveAnnouncementsNotifyTest {
     private val posted = mutableListOf<String>()
 
     private val sink = object : NotificationSink {
-        override suspend fun postSubstitution(sub: Substitution, originalSubject: String?) {}
+        override suspend fun postSubstitution(sub: Substitution, originalSubject: String?, end: LocalTime?) {}
         override suspend fun postAnnouncement(ann: Announcement) { posted += ann.id }
         override suspend fun postGeneric(title: String, body: String, deepLink: String?) {}
     }

@@ -139,7 +139,9 @@ private fun SubstitutionNoticeCard(sub: Substitution, possible: Boolean, subject
         SubstitutionDisplay.place(sub, infoFirst = true)?.let {
             Text(it, style = if (subjectInHeader) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge)
         }
-        Text("Za ${TeacherNames.display(sub.originalTeacher)}", style = MaterialTheme.typography.bodyMedium)
+        TeacherNames.display(sub.originalTeacher).takeIf { it.isNotBlank() }?.let {
+            Text("Za: $it", style = MaterialTheme.typography.bodyMedium)
+        }
         SubstitutionDisplay.noteForScreen(sub)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         if (sub.fromNotes) Text(SubstitutionDisplay.FROM_NOTES_LABEL, style = MaterialTheme.typography.bodySmall)
         if (possible) {

@@ -21,7 +21,6 @@ import pl.zse.bydgoszcz.elektron.ElektronActivity
 import pl.zse.bydgoszcz.elektron.R
 import pl.zse.bydgoszcz.elektron.domain.model.LessonLinks
 import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
-import pl.zse.bydgoszcz.elektron.domain.model.Rooms
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import java.time.temporal.ChronoUnit
 import java.util.Objects
@@ -55,9 +54,9 @@ internal object DayPlanClassic {
      * z RemoteViewsService nadal go potrzebuje; zmiana mechanizmu listy - dopiero po sprawdzeniu na telefonie z Androidem 17.
      */
     @Suppress("DEPRECATION")
-    suspend fun updateAll(context: Context, ids: IntArray = widgetIds(context)) {
+    suspend fun updateAll(context: Context, ids: IntArray = widgetIds(context), tickState: WidgetSnapshot<WidgetState>? = null) {
         if (ids.isEmpty()) return
-        val state = WidgetDataLoader.load(context)
+        val state = tickState?.current() ?: WidgetDataLoader.load(context)
         WidgetDiagnostics.rendered(context, "Plan dnia", "bez Glance, " + widgetDiagSummary(state, AppClock.now()))
         widgetTickAt(state, AppClock.now())?.let { WidgetDataLoader.entryPoint(context).widgetUpdater().scheduleTick(it) }
         val palette = WidgetDataLoader.palette(context)
@@ -152,13 +151,13 @@ internal object DayPlanClassic {
 
         val offset = ready.lessons.size - visible.size
         val height = manager.getAppWidgetOptions(id)?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)?.toFloat()?.takeIf { it > 0f } ?: 180f
-        val scale = context.resources.configuration.fontScale
+        val scale = widgetFontScale(context)
         val now = AppClock.time().truncatedTo(ChronoUnit.MINUTES)
         val rows = visible.mapIndexed { i, lesson ->
             row(context, palette, ready, lesson, WidgetTargets.lesson(ready, offset + i),
                 WidgetNoteLayout.dayPlanLines(height, visible.size, lesson.note != null, scale),
                 dayPlanRowId(lesson.number, Objects.hash(ready.date, lesson, palette, lesson.number == ready.focus.number,
-                    ready.isToday && lesson.timeTo <= now, ready.isToday && ready.focusIsNow, now)))
+                    ready.isToday && lesson.timeTo <= now, now.takeIf { ready.isToday && lesson.number == ready.focus.number }, scale, height)))
         }
         // Zapis przed wysłaniem widoku: usługa działa w procesie aplikacji i od razu widzi nowe wiersze.
         DayPlanRowStore.save(context, id, rows)
@@ -211,12 +210,12 @@ internal object DayPlanClassic {
             else -> palette.accentContainer
         }
         return DayPlanRow(rowId, "${lesson.number}", lesson.title,
-            listOfNotNull(remaining ?: lesson.timeRange, lesson.room?.let { Rooms.label(it) }).joinToString(" · "),
+            lesson.dayPlanMeta(remaining),
             lesson.note, lesson.userNote?.let { "Notatka: $it" }, userNoteLines,
             c(number), c(title), c(if (past) palette.textFaded else palette.textSecondary), c(palette.substitution),
             c(palette.textPrimary), c(background),
             listOfNotNull("${state.dayLabel}, lekcja ${lesson.number}", lesson.title, lesson.timeRange,
-                lesson.room?.let { "sala $it" }, lesson.note, lesson.userNote?.let { "Notatka: $it" }).joinToString(", ") +
+                lesson.room?.let { "sala $it" }, lesson.changeDetail, lesson.note, lesson.userNote?.let { "Notatka: $it" }).joinToString(", ") +
                 ". Otwórz w planie",
             target?.let { LessonLinks.uri(it) }, target?.let { LessonLinks.deepLink(it) })
     }

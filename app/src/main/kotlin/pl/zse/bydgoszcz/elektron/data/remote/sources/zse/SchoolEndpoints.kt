@@ -22,6 +22,10 @@ object SchoolEndpoints {
         return listOf("zse.bydgoszcz.pl", "zse.edu.bydgoszcz.pl").any { host == it || host.endsWith(".$it") }
     }
 
+    /** Obrazki pobieramy wyłącznie przez HTTPS, również ze starszych ogłoszeń. */
+    fun schoolImage(url: String?): String? = url?.trim()?.takeIf(::isSchoolUrl)
+        ?.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
+
     object Timetable {
         const val BASE = "https://plan.zse.bydgoszcz.pl/"
         const val SIDEBAR = "${BASE}lista.html"

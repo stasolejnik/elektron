@@ -293,7 +293,7 @@ w odmianie binarnej (Protobuf). Wszystkie adresy zaczynają się od `https://api
   sprawdzenia. Pełne sprawdzenie raz na 7 dni dla danej pory dnia (±3 h); poza tym stanowiska do 500 m i te z kursem
   w ostatnich 14 dniach, bez dalszych z samymi liniami bliższych. Gdy skrócone sprawdzenie nic nie znajdzie, od razu
   dochodzą pozostałe (`TransitSmartQueriesTest`).
-- **Widżet Przejazdy** pyta planer sam w ciągu dnia (`TransitWidgetRefresher`, limity 5 i 15 minut) - przy zmianie
+- **Widżet Przejazdy** pyta planer sam tylko w dni z lekcjami (`TransitWidgetRefresher`, limity 5 i 15 minut) - przy zmianie
   tych zasad zaktualizuj [PRYWATNOSC.md](PRYWATNOSC.md).
 - **Gdy API się zmieni:** zapisz nowe odpowiedzi jako dane testowe (`app/src/test/resources/transit/`), popraw
   funkcje `parse…` w repozytoriach i testy `Transit*Test`. `BusearchProtoTest` porównuje odpowiedzi binarne z tymi

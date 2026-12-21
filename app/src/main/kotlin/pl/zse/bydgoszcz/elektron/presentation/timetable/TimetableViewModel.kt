@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
@@ -388,17 +389,26 @@ class TimetableViewModel @Inject constructor(
         if (away) applyOpeningDay()
     }
 
-    /** Dzień otwierany domyślnie: dziś, a po ostatniej dzisiejszej lekcji (według grup) — następny. */
+    /** Wybór dnia startowego nie zmienia numeracji stron ani daty wskazanej w powiadomieniu. */
     suspend fun preferredDay(): LocalDate {
-        val today = AppClock.today()
-        val now = AppClock.time()
-        val cid = settings.selectedClassId.first() ?: return nextSchoolDay(today)
-        val lessons = runCatchingCancellable {
-            LessonGroups.filter(repo.getLessonsOnce(cid, today, today), settings.groupSelections(cid).first())
+        val clock = AppClock.now()
+        val today = clock.toLocalDate()
+        val cid = settings.selectedClassId.first() ?: return SchoolCalendar.schoolDaysFrom(today).first()
+        val raw = runCatchingCancellable {
+            repo.getLessonsOnce(cid, today, today.plusDays(SchoolCalendar.LOOKAHEAD_DAYS))
         }.getOrDefault(emptyList())
-        // "Po lekcjach" liczone od ostatniej lekcji, która się odbywa (zwolnienie z ostatnich
-        // lekcji = koniec dnia wcześniej).
-        return preferredDay(today, now, lessons.filter(SubstitutionDisplay::takesPlace).maxOfOrNull { it.timeTo })
+        val held = runCatchingCancellable {
+            LessonGroups.filter(raw, settings.groupSelections(cid).first()).filter(SubstitutionDisplay::takesPlace)
+        }.getOrElse { raw.filter(SubstitutionDisplay::takesPlace) }
+        val end = held.filter { it.date == today }.maxOfOrNull { it.timeTo }
+        val start = preferredDay(today, clock.toLocalTime(), end)
+        val off = runCatchingCancellable { daysOff.first() }.getOrDefault(emptySet())
+        val known = raw.mapTo(mutableSetOf()) { it.date }
+        val active = held.mapTo(mutableSetOf()) { it.date }
+        // Bez danych nie przeskakuj całego tygodnia, który dopiero ma się pobrać.
+        return SchoolCalendar.schoolDaysFrom(start).first { day ->
+            day !in off && (day !in known || day in active || SchoolCalendar.classFinished(raw.firstOrNull()?.className, day))
+        }
     }
 
     companion object {
@@ -420,9 +430,8 @@ class TimetableViewModel @Inject constructor(
          * ([lastLessonEnd]) -> następny dzień szkolny; inaczej dziś.
          */
         fun preferredDay(today: LocalDate, now: LocalTime, lastLessonEnd: LocalTime?): LocalDate {
-            val start = nextSchoolDay(today)
-            if (start != today) return start
-            return if (lastLessonEnd != null && now >= lastLessonEnd) nextSchoolDay(today.plusDays(1)) else today
+            val start = if (lastLessonEnd != null && now >= lastLessonEnd) today.plusDays(1) else today
+            return SchoolCalendar.schoolDaysFrom(start).first()
         }
 
         /**
