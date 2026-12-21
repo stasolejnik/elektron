@@ -6,7 +6,6 @@ import pl.zse.bydgoszcz.elektron.domain.model.TransitDestination
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.ceil
 
 /**
  * Dojście ze szkoły do przystanku - szacowane na telefonie z odległości w linii prostej (z zapasem na ulice),
@@ -38,14 +37,9 @@ class TransitWalkingRepository @Inject constructor() {
     fun retryDue(): Boolean = false
 
     companion object {
-        /** Ulice nie biegną w linii prostej - typowo ok. 30% dłużej. */
-        const val DETOUR = 1.3
-        /** Spokojny marsz, ok. 4,5 km/h. */
-        const val METERS_PER_MINUTE = 75.0
-
         internal fun estimate(stop: TransitDestination, now: Long = 0L): Path {
-            val meters = SchoolTransit.distance(stop.latitude, stop.longitude) * DETOUR
-            return Path(ceil(meters / METERS_PER_MINUTE).toInt().coerceAtLeast(1), meters, now)
+            val direct = SchoolTransit.distance(stop.latitude, stop.longitude)
+            return Path(SchoolTransit.walkMinutes(direct), direct * SchoolTransit.DETOUR, now)
         }
     }
 }

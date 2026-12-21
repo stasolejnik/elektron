@@ -17,6 +17,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -288,6 +291,9 @@ fun ElektronNavHost(
         val behindCovered = plansVisible.isIdle && plansVisible.currentState
         Scaffold(
             modifier = Modifier.drawWithContent { if (!behindCovered) drawContent() },
+            // Początek okna zabezpiecza już NavigationRail. Zachowaj przeciwległą krawędź.
+            contentWindowInsets = if (rail) ScaffoldDefaults.contentWindowInsets.only(
+                WindowInsetsSides.Vertical + WindowInsetsSides.End) else ScaffoldDefaults.contentWindowInsets,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 if (!rail) ElektronBottomBar(currentRoute, goTo, dock, commitLayout)
@@ -296,7 +302,8 @@ fun ElektronNavHost(
           Row(Modifier.fillMaxSize()) {
           if (rail) ElektronNavigationRail(
               bottomDestinations.filter { shownOnBar(it.route) }, currentRoute, goTo)
-          Box(Modifier.weight(1f).fillMaxHeight().padding(padding).consumeWindowInsets(padding)) {
+          val body = Modifier.weight(1f).fillMaxHeight().padding(padding).consumeWindowInsets(padding)
+          Box(if (rail) body.consumeWindowInsets(ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Start)) else body) {
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,

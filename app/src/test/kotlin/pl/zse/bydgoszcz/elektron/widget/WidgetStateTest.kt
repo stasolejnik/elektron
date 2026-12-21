@@ -115,6 +115,13 @@ class WidgetStateTest {
         val lessons = listOf(lesson(friday, 3, "09:50", "10:35").copy(substitution = sub))
         val st = WidgetDataLoader.buildState(lessons, LocalDateTime.of(friday, LocalTime.of(9, 0))) as WidgetState.Ready
         assertEquals("M. Zelek", st.focus.title)
+        assertEquals("mat", st.focus.originalSubject)
+        assertTrue(st.focus.detail.orEmpty().startsWith("Za: mat"))
+        val hidden = WidgetDataLoader.buildState(lessons, LocalDateTime.of(friday, LocalTime.of(9, 0)),
+            emptyMap(), WidgetLook(showTeacher = false, showRoom = false)) as WidgetState.Ready
+        assertEquals("mat", hidden.focus.title)
+        assertNull(hidden.focus.room)
+        assertNull(hidden.focus.detail)
         assertEquals("211", st.focus.room)
         assertEquals("za ostatnią lekcję", st.focus.note)
     }

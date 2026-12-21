@@ -97,7 +97,7 @@ i sprawdzenia aktualizacji nadal używaj zwykłego zapisu, bo sama data ma tam z
 
 ## Środowisko
 
-- **JDK 17 lub nowszy** (CI używa 21, cel kompilacji to Java 17) i **Android SDK** z platformą 37.2 (Gradle pobierze ją sam, jeśli licencje SDK są zaakceptowane). Ścieżkę
+- **JDK 21** (wymagany do pełnego zestawu testów na SDK 37, cel kompilacji to Java 17) i **Android SDK** z platformą 37.2 (Gradle pobierze ją sam, jeśli licencje SDK są zaakceptowane). Ścieżkę
   do SDK wpisz w `local.properties` (`sdk.dir=...`); Android Studio robi to samo.
 - Po sklonowaniu włącz hook, który nie pozwala commitować plików lokalnych:
 

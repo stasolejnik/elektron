@@ -36,7 +36,7 @@ import javax.inject.Singleton
 /**
  * Wariant gms (GitHub): pobiera APK nowej wersji z GitHub Releases i otwiera systemowy
  * instalator. Zanim cokolwiek zainstaluje, sprawdza:
- *  - SHA-256 pliku z sumą podaną przez GitHuba (jeśli wydanie ją ma),
+ *  - SHA-256 pliku z sumą podaną przez GitHuba (wymagana przed instalacją),
  *  - że plik to eLektron (ta sama nazwa pakietu) w nowszej wersji niż zainstalowana.
  * Podpis sprawdza Android - APK podpisany innym kluczem się nie zainstaluje.
  */
@@ -58,7 +58,7 @@ class ApkUpdateInstaller @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // @Volatile: start()/install() wołane z wątku UI, a pobieranie kończy się na wątku IO.
     @Volatile private var job: Job? = null
-    @Volatile private var ready: Pair<File, String>? = null   // pobrany plik i jego wersja
+    @Volatile private var ready: Pair<File, AppUpdate>? = null
 
     private val dir: File get() = File(context.cacheDir, "updates")
 
@@ -68,14 +68,19 @@ class ApkUpdateInstaller @Inject constructor(
             return
         }
         if (job?.isActive == true) return
-        ready?.let { (file, version) ->
-            if (version == update.versionName && file.exists()) { install(); return }
+        if (update.sha256.isNullOrBlank()) {
+            _state.value = InstallState.Failed("Brak sumy kontrolnej APK. Odśwież informacje o aktualizacji.")
+            return
         }
+        ready?.let { (file, verified) ->
+            if (verified == update && file.exists()) { install(); return }
+        }
+        ready = null
         job = scope.launch {
             _state.value = InstallState.Downloading(update.versionName, if (update.sizeBytes > 0) 0f else null)
             try {
                 val file = download(update, url)
-                ready = file to update.versionName
+                ready = file to update
                 install()
             } catch (e: CancellationException) {
                 throw e
@@ -101,7 +106,7 @@ class ApkUpdateInstaller @Inject constructor(
 
         http.newCall(Request.Builder().url(url).get().build()).execute().use { resp ->
             if (!resp.isSuccessful) throw UpdateException("Serwer GitHuba odpowiedział błędem (HTTP ${resp.code}).")
-            val body = resp.body ?: throw UpdateException("Pusta odpowiedź serwera.")
+            val body = resp.body
             val total = body.contentLength().takeIf { it > 0 } ?: update.sizeBytes.takeIf { it > 0 }
             var done = 0L
             var lastPercent = -1
@@ -129,7 +134,7 @@ class ApkUpdateInstaller @Inject constructor(
         }
 
         val sha = digest.digest().joinToString("") { "%02x".format(it) }
-        if (update.sha256 != null && !sha.equals(update.sha256, ignoreCase = true)) {
+        if (!sha.equals(update.sha256, ignoreCase = true)) {
             part.delete()
             throw UpdateException("Pobrany plik jest uszkodzony (inna suma SHA-256). Spróbuj ponownie.")
         }
@@ -147,7 +152,8 @@ class ApkUpdateInstaller @Inject constructor(
     }
 
     override fun install() {
-        val (file, version) = ready ?: return
+        val (file, verified) = ready ?: return
+        val version = verified.versionName
         if (!file.exists()) {
             ready = null
             _state.value = InstallState.Failed("Pobrany plik zniknął - pobierz aktualizację ponownie.")

@@ -61,14 +61,15 @@ class SubstitutionsRepositoryImpl @Inject constructor(
             // wyczyszczeniu danych) - nie da się ich przypisać, więc te dni traktujemy jak niekompletne.
             // Dawniej wpisy po prostu znikały, a po pobraniu planu wracały jako "nowe" zastępstwa.
             var classlessNoPlan: Set<Long> = emptySet()
-            val joined = if (page.classless.isEmpty()) emptyList() else runCatchingCancellable {
-                val (resolved, noPlan) = resolveClassless(page.classless)
+            val (unknown, candidates) = page.classless.partition { it.unknownDescription }
+            val joined = if (candidates.isEmpty()) emptyList() else runCatchingCancellable {
+                val (resolved, noPlan) = resolveClassless(candidates)
                 classlessNoPlan = noPlan
-                val unassigned = ClasslessSubstitutions.unassigned(page.classless, resolved)
+                val unassigned = ClasslessSubstitutions.unassigned(candidates, resolved)
                 // Klasa wymieniona w uwagach ("4A- uczniowie przychodzą…") - wpis także dla tej klasy, oznaczony.
                 resolved + unassigned + notesAssignments(unassigned)
             }.onFailure { classlessFailed = true; Log.w(TAG, "Nie udało się przypisać zastępstw bez klasy", it) }.getOrDefault(emptyList())
-            val entities = (page.items + joined).mapNotNull(SubstitutionMapper::toEntity)
+            val entities = (page.items + joined + unknown).mapNotNull(SubstitutionMapper::toEntity)
             // Dni pokazane na stronie (z nagłówków "Zastępstwa w dniu" - także dni bez wpisów).
             val pageDays = (page.dates.mapNotNull { runCatching { LocalDate.parse(it, PL_DATE) }.getOrNull() }
                 .map { it.toEpochDay() } + entities.map { it.dateEpochDay }).toSet()
@@ -193,7 +194,7 @@ class SubstitutionsRepositoryImpl @Inject constructor(
         // przyczyną. Inne dni zastępowane normalnie (odwołane zastępstwa znikają).
         fun noPlan(unresolved: List<SubstitutionDto>): Set<Long> =
             unresolved.mapNotNullTo(HashSet()) { e -> day(e)?.takeIf { teachers.isEmpty() || it !in daysWithPlan } }
-        fun key(dto: SubstitutionDto) = Triple(dto.dateRaw, dto.lessonNumber, dto.originalTeacher)
+        fun key(dto: SubstitutionDto) = dto.copy(classShortName = "", groupNumber = null)
         val byClassPlan = if (lessons.isEmpty()) emptyList() else resolveByClassPlans(entries, lessons, teachers)
         val assignedByClassPlan = byClassPlan.mapTo(HashSet(), ::key)
         val byTeacherPlan = teacherPlanAssignments(entries.filter { key(it) !in assignedByClassPlan })

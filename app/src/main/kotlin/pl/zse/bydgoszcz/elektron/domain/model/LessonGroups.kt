@@ -266,7 +266,7 @@ object LessonGroups {
         return subjectFor(sub, groups)?.let { sub.copy(originalSubject = it) } ?: sub
     }
 
-    private fun substitutionMatchesGroups(sub: Substitution, visible: List<LessonGroup>): Boolean {
+    internal fun substitutionMatchesGroups(sub: Substitution, visible: List<LessonGroup>): Boolean {
         val n = sub.groupNumber ?: return true
         // Jeśli którakolwiek widoczna grupa jest dla całej klasy — zastępstwo nas dotyczy.
         val labels = visible.map { parse(it.subject)?.label }

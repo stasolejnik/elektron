@@ -160,14 +160,15 @@ class AnnouncementsRepositoryImpl @Inject constructor(
         }
     }
 
-    private val articleMutex = Mutex()
+    // Równoległe pobieranie różnych artykułów, jeden zapis tego samego artykułu naraz.
+    private val articleLocks = Array(32) { Mutex() }
 
     override suspend fun loadFullArticle(id: String): Result<Unit> = loadArticle(id, force = false)
     override suspend fun refreshFullArticle(id: String): Result<Unit> = loadArticle(id, force = true)
     private suspend fun loadArticle(id: String, force: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
         runCatchingCancellable {
             restoreFavorites()
-            articleMutex.withLock {
+            articleLocks[Math.floorMod(id.hashCode(), articleLocks.size)].withLock {
                 val current = dao.getById(id) ?: throw IOException("Brak zapisanego ogłoszenia")
                 val saved = !current.fullHtml.isNullOrBlank()
                 // Treść zapisana starszą wersją aplikacji (np. ucięta) - pobieramy od nowa, ale bez

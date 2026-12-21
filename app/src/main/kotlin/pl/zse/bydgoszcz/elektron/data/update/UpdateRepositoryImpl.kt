@@ -90,7 +90,7 @@ class UpdateRepositoryImpl @Inject constructor(
                     .get().build()
                 val releases = client.newCall(request).readCancellable { resp ->
                     if (!resp.isSuccessful) throw IOException("GitHub: HTTP ${resp.code}")
-                    GitHubReleases.parse(resp.body?.string() ?: throw IOException("GitHub: pusta odpowiedź"))
+                    GitHubReleases.parse(resp.body.string())
                 }
                 val newest = newestFor(channel, releases)
                 // Jeden zapis Room. Po przerwaniu procesu nie można uznać starej

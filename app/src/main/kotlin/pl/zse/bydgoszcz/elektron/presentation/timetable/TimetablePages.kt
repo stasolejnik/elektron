@@ -107,7 +107,7 @@ internal fun DayPage(
                     else -> null
                 }
                 LessonRow(lesson, badge, now = if (isToday) clock.toLocalTime() else null, userNote = notes[LessonNote.key(lesson)],
-                    modifier = (if (dayOff != null || lesson.shortened?.suspended == true) Modifier.graphicsLayer { alpha = 0.5f } else Modifier)
+                    modifier = (if (dayOff != null || lesson.shortened?.suspended == true) Modifier.graphicsLayer { alpha = 0.65f } else Modifier)
                         .then(if (lesson == lessons.first()) Modifier.tourTarget("plan:lesson") else Modifier),
                     onLongClick = if (LessonNote.canEdit(lesson, clock) || notes.containsKey(LessonNote.key(lesson))) ({ onNote(lesson) }) else null,
                     onClick = { onLessonClick(lesson) })

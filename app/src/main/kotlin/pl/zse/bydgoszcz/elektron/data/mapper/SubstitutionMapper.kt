@@ -16,7 +16,8 @@ object SubstitutionMapper {
             Log.w(TAG, "Nieczytelna data zastępstwa")
             return null
         }
-        val roomHash = (dto.roomOrInfo + "|" + (dto.substituteTeacher ?: "")).hashCode().toUInt().toString(16)
+        val subjectKey = if (dto.classShortName.isBlank()) "|${dto.subject.orEmpty()}" else ""
+        val roomHash = (dto.roomOrInfo + "|" + (dto.substituteTeacher ?: "") + subjectKey).hashCode().toUInt().toString(16)
         val id = "${date.toEpochDay()}|${dto.originalTeacher}|${dto.lessonNumber}|${dto.classShortName}|${dto.groupNumber ?: 0}|$roomHash" +
             if (dto.fromNotes) Substitution.FROM_NOTES_ID_SUFFIX else ""
         return SubstitutionEntity(

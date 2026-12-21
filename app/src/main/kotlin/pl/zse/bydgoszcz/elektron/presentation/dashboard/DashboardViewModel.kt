@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.dashboard
 
+import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -90,6 +92,7 @@ class DashboardViewModel @Inject constructor(
         val staleSince: Instant? = null,
         val minutesLeft: Long? = null,
         val upcomingSubstitutions: List<Substitution> = emptyList(),
+        val substitutionsChecked: Boolean = false,
         val latestAnnouncements: List<Announcement> = emptyList(),
         val isRefreshing: Boolean = false,
         val lastSyncAt: Instant? = null,
@@ -123,6 +126,7 @@ class DashboardViewModel @Inject constructor(
         val syncing: Boolean = false,
         val error: String? = null,
         val loaded: Set<String> = emptySet(),
+        val subsConfirmed: Boolean = false,
         // Bug #1: sygnał "trwa pierwszy sync" — jaśniejszy niż samo "loaded", bo obejmuje
         // całe okno między wyborem klasy a zakończeniem (sukcesem lub porażką) syncu.
         val initialSyncPending: Boolean = false,
@@ -170,6 +174,9 @@ class DashboardViewModel @Inject constructor(
         .combine(coordinator.isSyncing) { core, syncing -> core.copy(syncing = syncing) }
         .combine(notificationsRepo.observeLastSyncError()) { core, err -> core.copy(error = err) }
         .combine(notificationsRepo.observeLoadedResources()) { core, loaded -> core.copy(loaded = loaded) }
+        .combine(combine(coordinator.observeSourceLastSuccess(SyncOutcome.SUBSTITUTIONS),
+            coordinator.observeSourceError(SyncOutcome.SUBSTITUTIONS)) { last, error -> last != null && error == null }
+            .distinctUntilChanged()) { core, confirmed -> core.copy(subsConfirmed = confirmed) }
         .combine(coordinator.initialSyncPending) { core, pending -> core.copy(initialSyncPending = pending) }
         .combine(settings.showNextLesson) { core, v -> core.copy(showNextLesson = v) }
         .combine(settings.showSubstitutions) { core, v -> core.copy(showSubstitutions = v) }
@@ -235,7 +242,6 @@ class DashboardViewModel @Inject constructor(
             .filter { sub: Substitution -> LessonGroups.substitutionRelevant(sub, c.lessons, c.groups) }
             .filter { sub: Substitution -> !SubstitutionRelevance.isOver(sub, nowDt, lessonEnds) }
             .sortedWith(compareBy({ it.date }, { it.lessonNumber }))
-            .take(10)
             .map { LessonGroups.withSubject(it, c.lessons, c.groups) }
 
         val timetableLoaded = "timetable" in c.loaded
@@ -274,14 +280,16 @@ class DashboardViewModel @Inject constructor(
                 else -> null
             },
             upcomingSubstitutions = upcoming,
+            substitutionsChecked = c.subsConfirmed,
             latestAnnouncements = c.anns.take(3),
             isRefreshing = c.refresh,
             lastSyncAt = c.lastSync,
             departureDirection = TransitCommute.dashboardDirection(lessons.map { lesson ->
-                val sub = c.subs.firstOrNull { it.date == lesson.date && it.lessonNumber == lesson.number &&
+                val matching = c.subs.filter { it.date == lesson.date && it.lessonNumber == lesson.number &&
                     c.classShort != null && SubstitutionRelevance.matchesClass(it, c.classShort) &&
                     LessonGroups.substitutionRelevant(it, c.lessons, c.groups) }
-                if (sub == null) lesson else lesson.copy(substitution = sub)
+                if (matching.isEmpty()) lesson else lesson.copy(
+                    substitution = LessonGroups.pickSubstitution(matching, lesson.groups), substitutions = matching)
             }, nowDt),
             showNextLesson = c.showNextLesson,
             showSubstitutions = c.showSubstitutions,

@@ -16,8 +16,9 @@ object SchoolTransit {
         val h = sin(a / 2).pow(2) + cos(Math.toRadians(fromLatitude)) * cos(Math.toRadians(latitude)) * sin(b / 2).pow(2)
         return 6371000 * 2 * asin(sqrt(h.coerceIn(0.0, 1.0)))
     }
-    /** Conservative estimate, not a GPS or pedestrian navigation measurement. */
-    fun walkMinutes(distanceMeters: Double): Int = ceil(distanceMeters * 1.4 / 75.0).toInt().coerceAtLeast(1)
+    /** Zapas na przebieg ulic i spokojny marsz, wspólny dla obu kierunków. */
+    const val DETOUR = 1.3
+    fun walkMinutes(distanceMeters: Double): Int = ceil(distanceMeters * DETOUR / 75.0).toInt().coerceAtLeast(1)
 }
 
 data class TransitRide(val line: String, val direction: String, val fromId: String, val fromName: String,

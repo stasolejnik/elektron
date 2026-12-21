@@ -80,7 +80,8 @@ data class WidgetLesson(
     val note: String? = null,
     /** Własny kolor przedmiotu (ARGB) z Ustawień -> Przedmioty; null = akcent. */
     val color: Long? = null,
-    val userNote: String? = null
+    val userNote: String? = null,
+    val originalSubject: String? = null
 ) {
     val timeRange: String get() = "$timeFrom–$timeTo"
 }
@@ -102,7 +103,7 @@ sealed interface SubsWidgetState {
     data object Failed : SubsWidgetState
     data class Ready(val className: String?, val items: List<WidgetSubstitution>, val refreshAt: LocalDateTime? = null, val readError: Boolean = false,
         /** "Sprawdzono wczoraj, 21:40", gdy dane zastępstw nie są świeże (null - aktualne). */
-        val checked: String? = null) : SubsWidgetState
+        val checked: String? = null, val hasData: Boolean = true) : SubsWidgetState
 }
 
 sealed interface WidgetState {
@@ -339,9 +340,12 @@ object WidgetDataLoader {
         val lastSuccess = runCatchingCancellable {
             ep.syncCoordinator().observeSourceLastSuccess(SyncOutcome.SUBSTITUTIONS).first()
         }.getOrNull()?.let { LocalDateTime.ofInstant(it, AppClock.schoolZone) }
+        val confirmed = lastSuccess != null && (subs.isNotEmpty() || runCatchingCancellable {
+            ep.syncCoordinator().observeSourceError(SyncOutcome.SUBSTITUTIONS).first() == null
+        }.getOrDefault(false))
         val freshness = SubstitutionsFreshness.of(lastSuccess, nowDt)
         val refreshAt = listOfNotNull(nextSubstitutionChange(nowDt, subs.map { it.target }, ends), freshness.staleAt).min()
-        return SubsWidgetState.Ready(ClassNames.clean(short), subs, refreshAt, checked = freshness.label)
+        return SubsWidgetState.Ready(ClassNames.clean(short), subs, refreshAt, checked = freshness.label, hasData = confirmed)
     }
 
     private fun dayLabel(day: LocalDate, today: LocalDate): String = DateTexts.lessonDay(day, today)
@@ -353,18 +357,22 @@ object WidgetDataLoader {
     private fun toWidgetLesson(l: Lesson, styles: Map<String, SubjectStyle>, look: WidgetLook): WidgetLesson {
         val sub = l.substitution
         if (sub != null) {
-            // Na pierwszym planie nauczyciel zastępujący (nie sala) — jak w aplikacji.
+            val subject = SubjectStyles.displayName(LessonGroups.subjectFor(sub, l.groups), styles)
             val hasSubstitute = !sub.substituteTeacher.isNullOrBlank()
             val info = sub.roomOrInfo.trim()
             val isRoom = hasSubstitute && SubstitutionDisplay.isRoom(info)
             return WidgetLesson(
                 number = l.number,
-                title = SubstitutionDisplay.headline(sub),
-                // Lekcja z uwag w tytule ("edukacja zdrowotna") - pod nią zastępca (dawniej brakowało go w widżecie);
-                // inaczej "Za: <nieobecny>" jak w aplikacji (bez "Zastępstwo za Dagmara Wróblewska" - nazwisk się nie odmienia).
-                detail = if (SubstitutionDisplay.lesson(sub) != null) sub.substituteTeacher?.trim()
-                    else TeacherNames.display(sub.originalTeacher).takeIf { it.isNotEmpty() }?.let { "Za: $it" },
-                room = info.takeIf { isRoom },
+                title = if (hasSubstitute && !look.showTeacher) SubstitutionDisplay.lesson(sub) ?: subject ?: "Zastępstwo"
+                    else SubstitutionDisplay.headline(sub),
+                originalSubject = subject.takeIf { hasSubstitute && look.showTeacher && SubstitutionDisplay.lesson(sub) == null },
+                detail = when {
+                    !look.showTeacher -> null
+                    SubstitutionDisplay.lesson(sub) != null -> sub.substituteTeacher?.trim()
+                    else -> listOfNotNull(subject, TeacherNames.display(sub.originalTeacher).takeIf { it.isNotBlank() })
+                        .joinToString(" · ").takeIf { it.isNotBlank() }?.let { "Za: $it" }
+                },
+                room = info.takeIf { isRoom && look.showRoom },
                 timeFrom = l.timeFrom, timeTo = l.timeTo,
                 isSubstitution = true,
                 note = listOfNotNull(info.takeIf { hasSubstitute && !isRoom && it.isNotEmpty() }, SubstitutionDisplay.notes(sub))
@@ -374,7 +382,6 @@ object WidgetDataLoader {
         // Nazwa bez sufiksu grupy ("zaj.prakt-2/3" -> "zaj.prakt") albo własna z Ustawień.
         val title = l.groups.mapNotNull { g -> SubjectStyles.displayName(g.subject, styles) }
             .distinct().joinToString(" / ").ifBlank { l.note ?: "Lekcja" }
-        // Zastępstwa zawsze w pełni (wyżej); zwykła lekcja - według Ustawień -> Widżety.
         val teacher = l.groups.firstOrNull()
             ?.let { it.teacherFullName ?: it.teacherCode ?: JointGroups.describe(it.classRef, l.className) }
             ?.takeIf { look.showTeacher }

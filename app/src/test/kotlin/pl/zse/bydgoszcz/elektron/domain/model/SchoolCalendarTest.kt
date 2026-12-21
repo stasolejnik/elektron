@@ -6,6 +6,12 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 class SchoolCalendarTest {
+
+    @Test fun christmasBreakStartsEarlierWhenDecember22IsMonday() {
+        assertEquals("Zimowa przerwa świąteczna", SchoolCalendar.dayOff(d(2031, 12, 22)))
+        assertNull(SchoolCalendar.dayOff(d(2026, 12, 22)))
+    }
+
     private fun d(y: Int, m: Int, day: Int) = LocalDate.of(y, m, day)
 
     @Test fun easterDates() {

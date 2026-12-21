@@ -21,7 +21,8 @@ import android.content.Context
 import android.util.Log
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.emptyPreferences
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.delay
 import java.io.IOException
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
@@ -125,12 +126,13 @@ class SettingsRepositoryImpl internal constructor(
         fun groups(classId: String) = stringPreferencesKey("groups_$classId")
     }
 
-    // Błąd odczytu pliku (IOException) = domyślne ustawienia zamiast awarii kolektora.
-    private val prefs: Flow<Preferences> = store.data.catch { e ->
-        if (e is IOException) {
-            Log.w("SettingsRepository", "Nie udało się odczytać ustawień", e)
-            emit(emptyPreferences())
-        } else throw e
+    // Nie resetuj wyboru klasy przy chwilowym błędzie. Po trzech próbach udostępnij
+    // domyślne ustawienia, ale nadal oczekuj na odzyskanie pliku.
+    private val prefs: Flow<Preferences> = store.data.retryWhen { cause, attempt ->
+        if (cause !is IOException) return@retryWhen false
+        if (attempt == 2L) emit(emptyPreferences())
+        delay(250L shl attempt.coerceAtMost(6).toInt())
+        true
     }
 
     // distinctUntilChanged: każdy zapis DOWOLNEGO ustawienia emituje nowe Preferences - bez tego

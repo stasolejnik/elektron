@@ -287,6 +287,9 @@ object ZastepstwaParser {
             if (m == null) {
                 Log.w(TAG, "Nie udało się sparsować opisu: $date, lekcja $lessonNo")
                 warnings++
+                malformedDays += date
+                if (texts[1].isNotBlank()) classless += SubstitutionDto(date, teacher, lessonNo, "", null, "",
+                    texts[2].takeIf { it.isNotBlank() }, texts[3].takeIf { it.isNotBlank() }, subject = texts[1], unknownDescription = true)
                 continue
             }
             val classShort = "${m.groupValues[1]}${m.groupValues[2]}"

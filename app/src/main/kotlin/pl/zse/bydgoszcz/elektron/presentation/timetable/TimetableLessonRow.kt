@@ -121,7 +121,7 @@ internal fun LessonRow(lesson: Lesson, badge: String?, now: LocalTime?, modifier
             LessonNumber(lesson.number, current = ongoing, substitution = sub != null, subjectColor = subjectColor)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 if (sub != null) {
-                    Text(if (SubstitutionDisplay.freesLesson(sub)) "Lekcja się nie odbywa" else "Zastępstwo",
+                    Text(if (SubstitutionDisplay.freesLesson(sub)) SubstitutionDisplay.cancellationLabel(lesson, sub) else "Zastępstwo",
                         style = MaterialTheme.typography.labelSmall, color = fg)
                     // Zastępstwo w widoku dnia: najpierw lekcja na zastępstwie ("edukacja zdrowotna") albo informacja
                     // szkoły ("Zajęcia w auli"), pod nią nauczyciel; bez nich - nauczyciel, który zastępuje, i sala.

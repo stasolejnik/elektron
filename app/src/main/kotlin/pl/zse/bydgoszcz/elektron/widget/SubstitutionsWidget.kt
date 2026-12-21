@@ -98,7 +98,7 @@ class SubstitutionsWidget : GlanceAppWidget() {
             Spacer(GlanceModifier.height(8.dp))
             if (state.items.isEmpty()) {
                 Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
-                    Text("Brak zastępstw dla Twojej klasy.",
+                    Text(if (state.hasData) "Brak zastępstw dla Twojej klasy." else "Brak potwierdzonych danych.",
                         style = TextStyle(color = WidgetColors.textSecondary, fontSize = 13.sp, textAlign = TextAlign.Center))
                 }
             } else {

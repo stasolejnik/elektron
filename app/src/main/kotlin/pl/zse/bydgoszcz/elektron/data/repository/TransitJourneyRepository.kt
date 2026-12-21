@@ -144,7 +144,7 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
                         val trips = mutableListOf<TransitJourney>()
                         repeat(windows) {
                             val body = JSONObject().put("from", from)
-                                .put("to", JSONObject().put("lat", destination.latitude).put("lon", destination.longitude))
+                                .put("to", JSONObject().put("stopId", destination.stopIds.first()))
                                 .put("maxTransfers", if (allowTransfers) 1 else 0).put("shape", false).put("whenMs", whenMs).put("limit", 8)
                             val request = Request.Builder().url(JOURNEYS_URL).post(body.toString().toRequestBody("application/json".toMediaType())).build()
                             val response = BusearchProto.fetch(client, request, BusearchProto.JOURNEYS, 4_000_000, "Połączenia")!!
@@ -155,7 +155,7 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
                                 .filter { strictOrigin == null || it.rides.first().fromId in strictOrigin.stopIds }
                             cursor = TransitJourneyParser.nextCursor(response, whenMs, matched = trips.isNotEmpty())?.takeIf { it <= now + 24 * 60 * 60_000L }
                             if (trips.isNotEmpty() || cursor == null) return@runCatchingCancellable Batch(platform, trips.toList(), cursor)
-                            whenMs = cursor!!
+                            whenMs = cursor
                         }
                         Batch(platform, trips.toList(), cursor)
                     }.getOrElse { error ->
@@ -215,17 +215,36 @@ class TransitJourneyRepository internal constructor(private val client: OkHttpCl
         // przez wybrany przystanek i tak kończą się na nim.
         val target = schoolStop?.takeUnless { includeNearby }?.let { JSONObject().put("lat", it.latitude).put("lon", it.longitude) }
             ?: JSONObject().put("lat", SchoolTransit.LATITUDE).put("lon", SchoolTransit.LONGITUDE)
-        val body = JSONObject().put("from", JSONObject().put("lat", home.latitude).put("lon", home.longitude))
-            .put("to", target)
-            .put("maxTransfers", if (allowTransfers) 1 else 0).put("shape", false).put("whenMs", whenMs).put("limit", 8)
-        val request = Request.Builder().url(JOURNEYS_URL).post(body.toString().toRequestBody("application/json".toMediaType())).build()
-        val response = BusearchProto.fetch(client, request, BusearchProto.JOURNEYS, 4_000_000, "Połączenia")!!
-        val journeys = TransitJourneyParser.parseToSchool(response, home, platforms, minOf(now, whenMs), allowTransfers, schoolStop,
-            targetWalkAsync.await(), searchFromMs = whenMs, otherSchoolStops = includeNearby)
-        val cursor = TransitJourneyParser.nextCursor(response, whenMs, matched = journeys.isNotEmpty())?.takeIf { it <= whenMs + 24 * 60 * 60_000L }
+        // Zapytanie o punkt może zwrócić tylko dojście do odległej linii. Zawsze pytamy o sam
+        // przystanek, a gdy obok jest też inny, zachowujemy kursy dostępne w promieniu 250 m.
+        val starts = buildList {
+            add(JSONObject().put("stopId", home.stopIds.first()))
+            if (platforms.any { (id, stop) -> id !in home.stopIds && SchoolTransit.distanceBetween(
+                    stop.latitude, stop.longitude, home.latitude, home.longitude) <= TransitJourneyParser.NEAR_HOME_METERS }) {
+                add(JSONObject().put("lat", home.latitude).put("lon", home.longitude))
+            }
+        }
+        val responses = starts.map { from -> async {
+            runCatchingCancellable {
+                val body = JSONObject().put("from", from).put("to", target)
+                    .put("maxTransfers", if (allowTransfers) 1 else 0).put("shape", false).put("whenMs", whenMs).put("limit", 8)
+                val request = Request.Builder().url(JOURNEYS_URL).post(body.toString().toRequestBody("application/json".toMediaType())).build()
+                val response = BusearchProto.fetch(client, request, BusearchProto.JOURNEYS, 4_000_000, "Połączenia")!!
+                val trips = TransitJourneyParser.parseToSchool(response, home, platforms, minOf(now, whenMs), allowTransfers, schoolStop,
+                    targetWalkAsync.await(), searchFromMs = whenMs, otherSchoolStops = includeNearby)
+                val next = TransitJourneyParser.nextCursor(response, whenMs, matched = trips.isNotEmpty())
+                    ?.takeIf { it <= whenMs + 24 * 60 * 60_000L }
+                trips to next
+            }
+        } }.map { it.await() }
+        val batches = responses.mapNotNull { it.getOrNull() }
+        val journeys = batches.flatMap { it.first }
+        val failure = responses.firstNotNullOfOrNull { it.exceptionOrNull() }
+        if (journeys.isEmpty() && failure != null) throw failure
+        val cursor = batches.mapNotNull { it.second }.minOrNull()
         val at = AppClock.millis()
         Result(home.key, TransitJourneys.rankToSchool(journeys, at, allowTransfers), at, schoolStop?.let { TransitStops.originKey(it, includeNearby) }, cursor, allowTransfers,
-            direction = TransitDirection.TO_SCHOOL, searchFromMs = fromMs)
+            direction = TransitDirection.TO_SCHOOL, searchFromMs = fromMs, partialFailure = failure != null)
         }
     }
 

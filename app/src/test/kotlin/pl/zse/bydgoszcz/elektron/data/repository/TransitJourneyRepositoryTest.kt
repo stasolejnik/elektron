@@ -51,7 +51,7 @@ class TransitJourneyRepositoryTest {
                 val body = JSONObject(buffer.readUtf8())
                 assertEquals(24, body.getJSONObject("from").getInt("stopId"))
                 assertFalse(body.getJSONObject("from").has("lat"))
-                assertEquals(target.longitude, body.getJSONObject("to").getDouble("lon"), 0.0)
+                assertTrue(body.getJSONObject("to").getString("stopId") in target.stopIds)
                 assertEquals(plans.get() - 1, body.getInt("maxTransfers")); assertFalse(body.getBoolean("shape"))
                 assertTrue(body.getLong("whenMs") in System.currentTimeMillis() - 60_000L..System.currentTimeMillis())
                 val depart = System.currentTimeMillis() + 600_000L

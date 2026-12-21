@@ -15,6 +15,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -56,14 +58,20 @@ fun SchoolNoticeCard(notice: SchoolNotice,
                 )
             }
             notice.images.forEach { url ->
+                val failed = remember(url) { mutableStateOf(false) }
                 coil3.compose.AsyncImage(
                     model = url,
+                    onError = { failed.value = true },
+                    onSuccess = { failed.value = false },
                     contentDescription = "Obrazek z informacji szkoły. Otwórz w pełnym rozmiarze",
                     contentScale = ContentScale.FillWidth,
                     modifier = Modifier.padding(top = 8.dp).fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { SafeUrls.open(context, url) }
                 )
+                if (failed.value) Text("Nie udało się pobrać obrazka. Otwórz w przeglądarce",
+                    style = MaterialTheme.typography.bodyMedium, color = onColor,
+                    modifier = Modifier.clickable { SafeUrls.open(context, url) }.padding(vertical = 10.dp))
             }
         }
     }

@@ -30,6 +30,7 @@ import java.time.format.TextStyle
 @Composable
 internal fun FreeRoomsTab(vm: SchoolPlansViewModel, onOpen: (ScheduleTarget) -> Unit) {
     val state by vm.free.collectAsStateWithLifecycle()
+    val changes by vm.changes.collectAsStateWithLifecycle()
     val today by remember { currentDateFlow() }.collectAsStateWithLifecycle(initialValue = AppClock.today())
     LaunchedEffect(today) { vm.loadFree() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -40,6 +41,7 @@ internal fun FreeRoomsTab(vm: SchoolPlansViewModel, onOpen: (ScheduleTarget) -> 
                 }
             }
         }
+        changes[state.date]?.let { item(key = "schoolChange") { Message(it.summary()) } }
         if (state.bells.isNotEmpty()) item(key = "numbers") {
             // Wybrana lekcja zawsze widoczna (domyślna bywa np. 7., poza ekranem).
             val chips = rememberLazyListState()

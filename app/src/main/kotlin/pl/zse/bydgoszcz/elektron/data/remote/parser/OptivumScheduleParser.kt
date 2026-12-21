@@ -120,6 +120,12 @@ object OptivumScheduleParser {
     /** "5H 108 jp" (oddział, sala, przedmiot) albo cały tekst jako nazwa zajęć. */
     private fun textLine(text: String): Line {
         val w = text.split(' ')
+        if (w.size >= 3 && w[0].matches(Regex("""\p{Lu}\p{L}""")) && CLASS_LIST.matches(w[1])) {
+            return Line(w.drop(2).joinToString(" "), w[1].split(','), w[0], null, null, null)
+        }
+        if (w.size >= 2 && CLASS_LIST.matches(w[0]) && !ROOM_CODE.matches(w[1])) {
+            return Line(w.drop(1).joinToString(" "), w[0].split(','), null, null, null, null)
+        }
         return if (w.size >= 3 && CLASS_LIST.matches(w[0]) && ROOM_CODE.matches(w[1]))
             Line(w.drop(2).joinToString(" "), w[0].split(',').map { it.replace(Regex("_(\\d)$"), " gr. $1") }, null, null, w[1], null)
         else Line(text, emptyList(), null, null, null, null)

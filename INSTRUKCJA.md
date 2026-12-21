@@ -98,8 +98,10 @@ sprawdź je w zakładce Zastępstwa albo zapytaj w szkole. Takie wpisy nie trafi
 
 **Skrócone lekcje.** Gdy informacja szkoły jednoznacznie zapowiada skrócone lekcje, plan, strona główna,
 widżety i przypomnienia mają godziny z rozkładu zajęć skróconych szkoły, z dopiskiem „skrócona · zwykle …”.
-Lekcje zawieszone („zajęcia do 5. lekcji”) są przygaszone. Gdy godzin nie da się pewnie ustalić, dzień jest
-tylko oznaczony - sprawdź wtedy informację szkoły.
+W planie klasy zawieszone lekcje są przygaszone. Jeśli szkoła podała godzinę zawieszenia, aplikacja
+pomija zajęcia zaczynające się o tej godzinie lub później. Plany nauczycieli, sal i „Wolne sale”
+uwzględniają zmienione godziny. Gdy godzin nie da się pewnie ustalić, dzień jest tylko oznaczony.
+Sprawdź wtedy informację szkoły.
 
 Przyciski nad planem:
 

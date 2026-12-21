@@ -66,8 +66,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.rememberTextMeasurer
 
-/** Wysokość minuty lekcji w siatce: 45 min = ok. 52 dp (3 linie nazwy przedmiotu). */
-private val PER_MINUTE: Dp = 1.15.dp
+/** Przy dużej czcionce rośnie też liczba wierszy potrzebna na nazwę w wąskiej kolumnie. */
+private fun minuteHeight(scale: Float): Dp = (1.15f * (1f + 2f * (scale.coerceIn(1f, 2f) - 1f))).dp
 private val TIME_COLUMN: Dp = 42.dp
 private val DAY_SHORT = mapOf(
     DayOfWeek.MONDAY to "pon", DayOfWeek.TUESDAY to "wt", DayOfWeek.WEDNESDAY to "śr",
@@ -102,11 +102,12 @@ internal fun WeekGrid(
     val endMin = ((all.maxOfOrNull { it.timeTo.toSecondOfDay() / 60 } ?: (15 * 60)) + 59) / 60 * 60
     val totalMin = max(endMin - startMin, 60)
     val density = LocalDensity.current
+    val perMinute = minuteHeight(density.fontScale)
     // Ustaw przewinięcie przed pierwszym rysowaniem. Zmiana minuty nie przesuwa czytanej siatki.
-    val scroll = key(days.firstOrNull()?.date, selectedDay, openingId, startMin, endMin) {
+    val scroll = key(days.firstOrNull()?.date, selectedDay, openingId, startMin, endMin, perMinute) {
         val initial = remember {
             val minute = WeekOpening.startMinute(selectedDay, all, now) ?: startMin
-            with(density) { ((minute - startMin) * PER_MINUTE - 90.dp).roundToPx().coerceAtLeast(0) }
+            with(density) { ((minute - startMin) * perMinute - 90.dp).roundToPx().coerceAtLeast(0) }
         }
         rememberScrollState(initial)
     }
@@ -116,10 +117,10 @@ internal fun WeekGrid(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         // Margines pod siatką - ostatnią lekcję da się przewinąć nad pasek nawigacji.
         Row(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).padding(bottom = 24.dp)) {
-            TimeColumn(startMin, endMin)
+            TimeColumn(startMin, endMin, perMinute)
             days.forEach { day ->
                 DayGridColumn(
-                    day = day, startMin = startMin, totalMin = totalMin,
+                    day = day, startMin = startMin, totalMin = totalMin, perMinute = perMinute,
                     nowMinute = if (day.date == today) now.toLocalTime().toSecondOfDay() / 60 else null,
                     nowTime = now.toLocalTime(),
                     onLessonClick = onLessonClick,
@@ -180,13 +181,13 @@ private fun WeekHeader(days: List<TimetableViewModel.DayColumn>, today: LocalDat
 }
 
 @Composable
-private fun TimeColumn(startMin: Int, endMin: Int) {
+private fun TimeColumn(startMin: Int, endMin: Int, perMinute: Dp) {
     val hourSize = remember { TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 11.sp) }
-    Box(Modifier.width(TIME_COLUMN).height((endMin - startMin) * PER_MINUTE)) {
+    Box(Modifier.width(TIME_COLUMN).height((endMin - startMin) * perMinute)) {
         for (hourMin in startMin until endMin step 60) {
             Text(
                 "%02d:00".format(hourMin / 60),
-                modifier = Modifier.offset(y = ((hourMin - startMin) * PER_MINUTE + 2.dp)).fillMaxWidth(),
+                modifier = Modifier.offset(y = ((hourMin - startMin) * perMinute + 2.dp)).fillMaxWidth(),
                 style = MaterialTheme.typography.labelSmall,
                 autoSize = hourSize,
                 maxLines = 1,
@@ -202,6 +203,7 @@ private fun DayGridColumn(
     day: TimetableViewModel.DayColumn,
     startMin: Int,
     totalMin: Int,
+    perMinute: Dp,
     nowMinute: Int?,
     nowTime: LocalTime,
     onLessonClick: (Lesson) -> Unit,
@@ -216,12 +218,12 @@ private fun DayGridColumn(
     // Dzień wolny: zwykły plan ze strony szkoły przygaszony, bez trwającej lekcji.
     val off = SchoolCalendar.isDayOff(day.date) || day.lessons.any { it.personalDayOff }
     Box(
-        modifier.height(totalMin * PER_MINUTE).background(todayTint).drawBehind {
+        modifier.height(totalMin * perMinute).background(todayTint).drawBehind {
             // Pionowa linia kolumny i poziome linie pełnych godzin.
             drawLine(lineColor, Offset(0f, 0f), Offset(0f, size.height), 1f)
             var m = 0
             while (m <= totalMin) {
-                val y = (m * PER_MINUTE).toPx()
+                val y = (m * perMinute).toPx()
                 drawLine(lineColor, Offset(0f, y), Offset(size.width, y), 1f)
                 m += 60
             }
@@ -236,8 +238,8 @@ private fun DayGridColumn(
                 lesson = lesson,
                 lengthMin = length,
                 ongoing = !off && nowMinute != null && LessonClock.isOngoing(lesson, nowTime),
-                modifier = Modifier.offset(y = from * PER_MINUTE).height(length * PER_MINUTE).fillMaxWidth()
-                    .then(if (off || lesson.hidden) Modifier.graphicsLayer { alpha = 0.4f } else Modifier)
+                modifier = Modifier.offset(y = from * perMinute).height(length * perMinute).fillMaxWidth()
+                    .then(if (off || lesson.hidden || lesson.shortened?.suspended == true) Modifier.graphicsLayer { alpha = 0.65f } else Modifier)
                     .then(if (ownPlan && !off && lesson == day.lessons.first()) Modifier.tourTarget("plan:lesson") else Modifier),
                 hasNote = notes.containsKey(LessonNote.key(lesson)),
                 onLongClick = if (ownPlan && (LessonNote.canEdit(lesson, AppClock.now()) || notes.containsKey(LessonNote.key(lesson)))) ({ onNote(lesson) }) else null,
@@ -247,7 +249,7 @@ private fun DayGridColumn(
         // Linia aktualnej godziny (dzisiejsza kolumna).
         if (nowMinute != null && nowMinute in startMin..(startMin + totalMin)) {
             Box(
-                Modifier.offset(y = (nowMinute - startMin) * PER_MINUTE - 1.dp).fillMaxWidth().height(2.dp)
+                Modifier.offset(y = (nowMinute - startMin) * perMinute - 1.dp).fillMaxWidth().height(2.dp)
                     .background(nowColor)
             )
         }
@@ -260,7 +262,6 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
     // Ile linii nazwy mieści kafelek (14 sp na linię, 6 dp marginesów) - wielokropek działa
     // tylko z limitem linii, a nie z ograniczoną wysokością.
     val fontScale = LocalDensity.current.fontScale   // większa czcionka systemowa = wyższe linie
-    val lines = ((lengthMin * PER_MINUTE.value - 6f) / (14f * fontScale)).toInt().coerceAtLeast(1)
     val personal = LocalPersonalization.current
     val sub = lesson.substitution?.let(personal.teachers::substitution)
     val names = lesson.groups.mapNotNull { personal.subjectName(it.subject) }.distinct()
@@ -312,13 +313,15 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
             val available = constraints.maxWidth
             // Pierwsza nazwa w kafelku: lekcja z zastępstwa albo przedmiot z planu (nazwiska mogą się uciąć).
             val lead = sub?.let(SubstitutionDisplay::lesson) ?: name
-            val fontSize = remember(lead, available, baseStyle) {
+            val fontSize = remember(lead, available, baseStyle, fontScale) {
                 val widest = lead.split(' ', '/').filter { it.isNotBlank() }
                     .maxOfOrNull { measurer.measure(it, baseStyle, maxLines = 1, softWrap = false).size.width } ?: 0
                 // 4% zapasu: słowo mierzone "na styk" bywało i tak łamane przy układzie ("Zaj.Prakt_ / 1").
                 val room = available * 0.96f
                 if (widest <= room || widest == 0) 12f else (12f * room / widest).coerceAtLeast(9f)
             }
+            val height = lengthMin * minuteHeight(fontScale).value
+            val lines = ((height - 6f) / ((fontSize + 2f) * fontScale)).toInt().coerceAtLeast(1)
             // Notatka (✎) i kolejne grupy (+1) w prawym dolnym rogu, nie przed nazwą: "✎ matematyka" w wąskiej
             // kolumnie nie mieściło się nawet przy 9 sp i dzieliło się na "✎ matematy-ka". Nazwa ma wtedy linię mniej.
             val corner = listOfNotNull(if (hasNote) "✎" else null, more?.let { "+$it" }).joinToString(" ").ifEmpty { null }

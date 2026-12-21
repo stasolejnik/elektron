@@ -74,7 +74,7 @@ class TransitDirectionTest {
                     val buffer = Buffer(); request.body!!.writeTo(buffer)
                     val body = JSONObject(buffer.readUtf8()); bodies += body
                     val w = body.getLong("whenMs")
-                    if (body.getJSONObject("from").has("lat"))
+                    if (body.getJSONObject("from").optString("stopId") == "41")
                         """{"journeys":[{"arrivalMs":${w + 20 * 60_000L},"legs":[{"mode":"transit","line":"8","destination":"Rycerska","fromStop":{"id":41,"name":"Dom"},"toStop":{"id":11,"name":"Szkoła"},"departureMs":${w + 5 * 60_000L},"arrivalMs":${w + 17 * 60_000L}},{"mode":"walk","fromStop":{"id":11,"name":"Szkoła"},"toStop":{"id":null,"name":"Miejsce docelowe"},"departureMs":${w + 17 * 60_000L},"arrivalMs":${w + 20 * 60_000L}}]}]}"""
                     else """{"journeys":[{"legs":[{"mode":"transit","line":"6","destination":"Dom","fromStop":{"id":24,"name":"Przy szkole"},"toStop":{"id":41,"name":"Dom"},"departureMs":${w + 60_000L},"arrivalMs":${w + 600_000L}}]}]}"""
                 }
@@ -97,7 +97,7 @@ class TransitDirectionTest {
             vm.startJourneySession(consumer, 3)
             val result = vm.journeys.first { it != null && it.direction == TransitDirection.TO_SCHOOL }!!
             val sent = bodies.single()
-            assertEquals(home.latitude, sent.getJSONObject("from").getDouble("lat"), 1e-9)
+            assertEquals("41", sent.getJSONObject("from").getString("stopId"))
             assertEquals(SchoolTransit.LATITUDE, sent.getJSONObject("to").getDouble("lat"), 1e-9)
             val trip = result.journeys.single()
             assertEquals(sent.getLong("whenMs") + 20 * 60_000L, trip.schoolArrivalMs)

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import android.widget.Toast
 
 /**
  * Bezpieczne otwieranie linków.
@@ -53,9 +54,11 @@ object SafeUrls {
             true
         } catch (_: ActivityNotFoundException) {
             Log.w(TAG, "Brak przeglądarki")
+            Toast.makeText(context, "Brak przeglądarki do otwarcia linku.", Toast.LENGTH_SHORT).show()
             false
         } catch (_: SecurityException) {
             Log.w(TAG, "System zablokował otwarcie linku")
+            Toast.makeText(context, "System zablokował otwarcie linku.", Toast.LENGTH_SHORT).show()
             false
         }
     }

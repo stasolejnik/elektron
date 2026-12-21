@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.announcements
 
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -32,7 +33,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pl.zse.bydgoszcz.elektron.domain.model.Announcement
 import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
@@ -125,7 +125,7 @@ internal fun AnnouncementArticleSheet(
 internal fun ArticleHeader(article: Announcement, offline: Boolean, onFavorite: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val date = remember(article.publishedAt) {
-        article.publishedAt.atZone(ZoneId.systemDefault())
+        article.publishedAt.atZone(AppClock.schoolZone)
             .format(DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", Locale.forLanguageTag("pl-PL")))
     }
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {

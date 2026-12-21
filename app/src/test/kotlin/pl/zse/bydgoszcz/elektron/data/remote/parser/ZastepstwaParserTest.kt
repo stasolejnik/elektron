@@ -7,6 +7,18 @@ import org.junit.Test
 
 class ZastepstwaParserTest {
 
+    @Test fun unknownDescriptionIsKeptWithoutGuessingTheClassOrOverwritingTheDay() {
+        val date = "05.11.2026"
+        val result = ZastepstwaParser.parseDetailed(Jsoup.parse("""<table>
+            <tr><td>Zastępstwa w dniu $date</td></tr><tr><td>Jan Kowalski</td></tr>
+            <tr><td>lekcja</td><td>opis</td><td>zastępca</td><td>uwagi</td></tr>
+            <tr><td>2</td><td>1 A,1 B - 104</td><td></td><td></td></tr></table>"""))
+        assertEquals(setOf(date), result.incompleteDates)
+        assertEquals("1 A,1 B - 104", result.classless.single().subject)
+        assertEquals("", result.classless.single().classShortName)
+    }
+
+
     /** Wiersz z archiwum strony: "4 B(1) -" bez sali, z zastępcą i "złączenie grup" - dawniej przepadał, a dzień był niepełny. */
     @Test
     fun emptyDescriptionIsStillASubstitution() {

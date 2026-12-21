@@ -12,5 +12,7 @@ data class SubstitutionDto(
     /** Tylko wpisy bez klasy (zajęcia łączone): przedmiot podany przez szkołę zamiast klasy. */
     val subject: String? = null,
     /** Klasa ustalona z uwag szkoły ("4A- uczniowie przychodzą…") dla wpisu bez klasy - patrz ClasslessSubstitutions.fromNotes. */
-    val fromNotes: Boolean = false
+    val fromNotes: Boolean = false,
+    /** Opis nierozpoznany. Nie zgadujemy klasy na podstawie nauczyciela ani uwag. */
+    val unknownDescription: Boolean = false
 )

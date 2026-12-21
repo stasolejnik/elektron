@@ -190,7 +190,7 @@ class SchoolSchedulesRepository @Inject constructor(
             if (resp.code == 304 && stored != null) return@readCancellable null
             if (!resp.isSuccessful) throw IOException("Plan $id: HTTP ${resp.code}")
             newEtag = resp.header("ETag")
-            val body = resp.body ?: throw IOException("Plan $id: pusta odpowiedź")
+            val body = resp.body
             if (body.contentLength() > MAX_BYTES) throw IOException("Plan $id: za duża strona")
             body.source().use { source ->
                 source.request(MAX_BYTES + 1)
@@ -208,7 +208,7 @@ class SchoolSchedulesRepository @Inject constructor(
         val file = AtomicFile(File(dir, "$id.html"))
         val out = file.startWrite()
         try { out.write(bytes); file.finishWrite(out) } catch (e: IOException) { file.failWrite(out); throw e }
-        runCatching { if (newEtag != null) etagFile.writeText(newEtag!!) else etagFile.delete() }
+        runCatching { newEtag?.let { etagFile.writeText(it) } ?: etagFile.delete() }
         Loaded(schedule, now, offline = false)
     }
 

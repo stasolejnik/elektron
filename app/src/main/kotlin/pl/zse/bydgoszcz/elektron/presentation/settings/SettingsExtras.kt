@@ -241,16 +241,30 @@ internal fun NotificationsSection(
     val updatesPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> updatesDenied = !granted; if (granted) onUpdates(true) }
+    var requested by rememberSaveable { mutableStateOf<String?>(null) }
+    val channels = mapOf("subs" to onSubs, "other" to onUnassigned, "news" to onAnnouncements, "school" to onNotices)
+    val channelPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val key = requested
+        requested = null
+        if (granted && key != null) channels[key]?.invoke(true)
+    }
+    fun changeChannel(key: String, enable: Boolean) {
+        if (enable && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx,
+                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requested = key
+            channelPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else channels.getValue(key)(enable)
+    }
     GroupedSection("Powiadomienia", icon = Icons.Outlined.Notifications) {
         SystemNotificationStatus()
-        SwitchRow("Nowe zastępstwa", substitutions, supporting = "Zmiany w planie Twojej klasy", onChange = onSubs)
+        SwitchRow("Nowe zastępstwa", substitutions, supporting = "Zmiany w planie Twojej klasy") { changeChannel("subs", it) }
         RowDivider()
         SwitchRow("Zastępstwa bez przypisanej klasy", unassigned,
-            supporting = "Zajęcia łączone mogą dotyczyć innych klas", onChange = onUnassigned)
+            supporting = "Zajęcia łączone mogą dotyczyć innych klas") { changeChannel("other", it) }
         RowDivider()
-        SwitchRow("Nowe ogłoszenia", announcements, supporting = "Wpisy na stronie szkoły", onChange = onAnnouncements)
+        SwitchRow("Nowe ogłoszenia", announcements, supporting = "Wpisy na stronie szkoły") { changeChannel("news", it) }
         RowDivider()
-        SwitchRow("Informacje szkoły", notices, supporting = "Np. skrócone lekcje lub apel", onChange = onNotices)
+        SwitchRow("Informacje szkoły", notices, supporting = "Np. skrócone lekcje lub apel") { changeChannel("school", it) }
         if (BuildConfig.UPDATE_CHECK) {
             RowDivider()
             SwitchRow("Nowa wersja aplikacji", updates,

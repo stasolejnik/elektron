@@ -65,7 +65,6 @@ import coil3.request.crossfade
 import pl.zse.bydgoszcz.elektron.domain.model.Announcement
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronCard
 import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
@@ -249,7 +248,7 @@ private fun AnnouncementCard(
                 }
             }
             Spacer(Modifier.height(2.dp))
-            val date = a.publishedAt.atZone(ZoneId.systemDefault()).format(fmt)
+            val date = a.publishedAt.atZone(AppClock.schoolZone).format(fmt)
             // Bez internetu: które ogłoszenia da się przeczytać w całości (reszta - zapowiedź i "Spróbuj ponownie").
             Text(if (offline && !a.fullHtml.isNullOrBlank()) "$date · Dostępne offline" else date,
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

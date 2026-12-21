@@ -38,7 +38,7 @@ internal fun LessonDetailsSheet(
         onDismiss, subjectColor = color) {
         // Najpierw aktualna sala i zastępca. Odnośniki do planów dotyczą pierwotnych zajęć.
         if (sub != null) {
-            SubstitutionNoticeCard(personal.teachers.substitution(sub), possible = false, subjectInHeader = replacement != null)
+            SubstitutionNoticeCard(personal.teachers.substitution(sub), possible = false, subjectInHeader = replacement != null, lesson = lesson)
         } else {
             lesson.possibleSubstitutions.forEach { SubstitutionNoticeCard(personal.teachers.substitution(it), possible = true) }
         }
@@ -127,10 +127,10 @@ private fun scheduleAction(url: String?, open: ((String) -> Unit)?): (() -> Unit
 }
 
 @Composable
-private fun SubstitutionNoticeCard(sub: Substitution, possible: Boolean, subjectInHeader: Boolean = false) {
+private fun SubstitutionNoticeCard(sub: Substitution, possible: Boolean, subjectInHeader: Boolean = false, lesson: Lesson? = null) {
     val heading = when {
         possible -> "Możliwe zastępstwo"
-        SubstitutionDisplay.freesLesson(sub) -> "Lekcja się nie odbywa"
+        lesson != null && SubstitutionDisplay.freesLesson(sub) -> SubstitutionDisplay.cancellationLabel(lesson, sub)
         else -> "Zastępstwo"
     }
     LessonNotice(if (possible) Icons.AutoMirrored.Outlined.HelpOutline else Icons.Outlined.SwapHoriz, heading) {

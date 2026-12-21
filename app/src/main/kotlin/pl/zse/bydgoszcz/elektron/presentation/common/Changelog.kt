@@ -9,8 +9,15 @@ object Changelog {
     // Kolejność jak w CHANGELOG.md, od najważniejszych dla ucznia. Przy wydaniu
     // przenieś tę listę do entries z właściwym kodem i nazwą wersji.
     val unreleased: List<String> = listOf(
+        "Plan i przypomnienia uwzględniają godzinę zawieszenia zajęć. Skrócone godziny widać też w planach nauczycieli, sal i w „Wolnych salach”.",
+        "Zwolnienie jednej grupy nie odwołuje już lekcji pozostałym uczniom. Start pokazuje pełną liczbę zastępstw i odróżnia brak danych od braku zastępstw.",
+        "Przejazdy odnajdują pomijane kursy z wybranego przystanku i do niego.",
         "Dotknięcie lekcji w widżecie otwiera plan na jej dzień. W Ustawieniach → Widżety → Po dotknięciu lekcji możesz wybrać szczegóły.",
-        "W Ustawieniach → Powiadomienia → Notatki do lekcji wybierzesz, z ilu poprzednich dni zachować notatki (0, 1, 3, 7, 14 lub 30). Domyślnie wszystkie zostają."
+        "W Ustawieniach → Powiadomienia → Notatki do lekcji wybierzesz, z ilu poprzednich dni zachować notatki (0, 1, 3, 7, 14 lub 30). Domyślnie wszystkie zostają.",
+        "Na Androidzie 8-11 aplikacja poprawnie ponawia pobieranie zastępstw po powiadomieniu ze szkoły.",
+        "Otwierają się także ogłoszenia bez daty publikacji. Karta informacji szkoły sygnalizuje brak obrazka.",
+        "W widoku tygodnia przy dużej czcionce jest więcej miejsca na nazwy lekcji. Poprawiliśmy kontrast w jasnym motywie i odstępy w poziomie.",
+        "Przy wklejaniu długiej notatki aplikacja wstawia tyle tekstu, ile się mieści, i informuje o limicie."
     )
 
     val entries: List<Entry> = listOf(

@@ -27,6 +27,14 @@ import pl.zse.bydgoszcz.elektron.domain.model.DayOfWeek
 @Config(sdk = [34])
 @OptIn(ExperimentalCoroutinesApi::class)
 class LessonNoteDraftTest {
+
+    @Test fun pasteKeepsTheOriginalSuffixAndWholeCharacters() {
+        val prefix = "a".repeat(LessonNote.MAX_LENGTH - 4)
+        assertEquals(prefix + "xyz!", limitNoteEdit(prefix + "!", prefix + "xyz12!"))
+        assertEquals(prefix + "ab!", limitNoteEdit(prefix + "!", prefix + "ab😀!"))
+        assertEquals("krótko", limitNoteEdit(prefix, "krótko"))
+    }
+
     @Test fun restoredEditorKeepsDraftInsteadOfReplacingItWithStoredText() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val app = ApplicationProvider.getApplicationContext<Context>()

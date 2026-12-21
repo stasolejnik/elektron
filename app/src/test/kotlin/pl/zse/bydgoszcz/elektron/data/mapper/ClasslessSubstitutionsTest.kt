@@ -11,6 +11,14 @@ import org.junit.Assert
 
 /** Zajęcia łączone ("Wychowanie fizyczne - Zajęcia Świetlicowe", 9.10.2026): klasa i grupa z planu. */
 class ClasslessSubstitutionsTest {
+
+    @Test fun differentUnassignedSubjectsHaveIndependentIds() {
+        val other = entry.copy(subject = "Informatyka")
+        assertTrue(SubstitutionMapper.toEntity(entry)!!.id != SubstitutionMapper.toEntity(other)!!.id)
+        assertEquals(listOf(other), ClasslessSubstitutions.unassigned(
+            listOf(entry, other), listOf(entry.copy(classShortName = "1A"))))
+    }
+
     private val entry = SubstitutionDto("09.10.2026", "Dariusz Czyżewski", 3, "", null, "Zajęcia Świetlicowe", null, null, subject = "Wychowanie fizyczne")
 
     @Test fun teacherIsMatchedBySurnameAndInitial() {

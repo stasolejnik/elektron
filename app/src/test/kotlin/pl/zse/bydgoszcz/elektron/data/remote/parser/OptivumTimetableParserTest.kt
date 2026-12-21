@@ -7,6 +7,19 @@ import org.junit.Test
 
 class OptivumTimetableParserTest {
 
+    @Test fun plainTextLinesAndAnIsolatedClassLinkDoNotHideTheOtherLessons() {
+        val table = """<table class="tabela"><tr><td class="nr">1</td><td class="g">8:00-8:45</td>
+            <td class="l">Ab WP1 zaj wojskowe<br>Cd WP2 zaj wojskowe</td>
+            <td class="l"><a class="o" href="o1.html">1A</a></td>
+            <td class="l"></td><td class="l"></td><td class="l"></td></tr></table>"""
+        val plan = OptivumTimetableParser.parse(Jsoup.parse(table + "wygenerowano"), "o1")
+        assertTrue(plan.layoutOk)
+        assertEquals(listOf("WP1", "WP2"), plan.lessons.first().groups.map { it.room })
+        assertTrue(plan.lessons.none { it.dayIndex == 2 && it.groups.isNotEmpty() })
+        assertTrue(!OptivumTimetableParser.parse(Jsoup.parse(table), "o1").layoutOk)
+    }
+
+
     @Test
     fun parsesTwoGroupsInOneCell() {
         val html = """

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
 import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import pl.zse.bydgoszcz.elektron.presentation.common.PlanModeSwitch
@@ -71,6 +72,7 @@ internal fun ScheduleScreen(
     val id = target.id
     val context = LocalContext.current
     val current by vm.schedule.collectAsStateWithLifecycle()
+    val changes by vm.changes.collectAsStateWithLifecycle()
     val teachers by vm.teachers.collectAsStateWithLifecycle()
     val rooms by vm.rooms.collectAsStateWithLifecycle()
     val state = current?.takeIf { it.first == id }?.second ?: SchoolPlansViewModel.ScheduleState.Loading
@@ -123,9 +125,9 @@ internal fun ScheduleScreen(
             val schedule = loaded.schedule
             val teacherName: (String) -> String? = namesById::get
             // Dzień startowy: z wolnych sal, dziś, a po ostatniej lekcji tego planu - następny dzień nauki (jak w zakładce Plan).
-            val base = remember(target.encoded, schedule.id) {
+            val base = remember(target.encoded, schedule.id, changes[today]) {
                 target.date ?: TimetableViewModel.nextSchoolDay(today).let { d ->
-                    val lastBell = schedule.bells.values.maxOfOrNull { it.second }
+                    val lastBell = schedule.forDay(changes[d]).bells.values.maxOfOrNull { it.second }
                     if (d == today && lastBell != null && AppClock.time() >= lastBell) TimetableViewModel.nextSchoolDay(d.plusDays(1)) else d
                 }
             }
@@ -136,7 +138,9 @@ internal fun ScheduleScreen(
             details?.let { d ->
                 val date = LocalDate.ofEpochDay(d.substringBefore('|').toLong())
                 val number = d.substringAfter('|').toInt()
-                ScheduleLessonSheet(schedule, date, number, owner = place?.label?.let(::roomShort) ?: title, teacherName = teacherName,
+                val adjusted = remember(schedule, changes[date]) { schedule.forDay(changes[date]) }
+                if (number !in adjusted.bells) LaunchedEffect(d) { details = null }
+                else ScheduleLessonSheet(adjusted, date, number, owner = place?.label?.let(::roomShort) ?: title, teacherName = teacherName,
                     substitutions = vm::substitutions,
                     onOpen = { other -> details = null; onOpen(ScheduleTarget(other)) }, onDismiss = { details = null })
             }
@@ -172,11 +176,11 @@ internal fun ScheduleScreen(
                     val pageModifier = Modifier.fillMaxSize().nestedScroll(edgePaging)
                     if (weekMode) {
                         val monday = TimetableViewModel.mondayForPage(base, page)
-                        ScheduleWeek(schedule, monday, focusDate = target.date, modifier = pageModifier, onHeading = home,
+                        ScheduleWeek(schedule, monday, changes, focusDate = target.date, modifier = pageModifier, onHeading = home,
                             onLesson = { number, d -> details = "${monday.plusDays(d - 1L).toEpochDay()}|$number" })
                     } else {
                         val date = TimetableViewModel.dayForPage(base, page)
-                        ScheduleDay(loaded, date, focus = target.number?.takeIf { date == target.date }, teacherName = teacherName,
+                        ScheduleDay(loaded, date, changes[date], focus = target.number?.takeIf { date == target.date }, teacherName = teacherName,
                             substitutions = vm::substitutions, roomLabel = place?.label,
                             onLesson = { number -> details = "${date.toEpochDay()}|$number" }, onHeading = home, modifier = pageModifier)
                     }
@@ -188,19 +192,19 @@ internal fun ScheduleScreen(
 
 @Composable
 private fun ScheduleDay(
-    loaded: SchoolSchedulesRepository.Loaded, date: LocalDate, focus: Int?,
+    loaded: SchoolSchedulesRepository.Loaded, date: LocalDate, change: ShortenedLessons.Day?, focus: Int?,
     teacherName: (String) -> String?,
     substitutions: (LocalDate) -> Flow<List<Substitution>>,
     roomLabel: String?,
     onLesson: (number: Int) -> Unit, onHeading: () -> Unit, modifier: Modifier
 ) {
-    val schedule = loaded.schedule
+    val schedule = remember(loaded.schedule, change) { loaded.schedule.forDay(change) }
     val day = date.dayOfWeek.value
     // Zastępstwa z tego dnia (wszystkie klasy) - przy lekcjach oddziałów z planu.
     val subs by remember(date) { substitutions(date) }.collectAsStateWithLifecycle(initialValue = emptyList())
     // Plan sali: zastępstwa przeniesione do niej (np. "s. 204") na lekcjach bez planu - jak przy wolnych salach.
-    val moved = remember(schedule.kind, subs, roomLabel) {
-        if (schedule.kind == SchoolSchedule.Kind.ROOM) ScheduleSubstitutions.movedTo(roomLabel, subs).groupBy { it.lessonNumber } else emptyMap()
+    val moved = remember(schedule, subs, roomLabel) {
+        if (schedule.kind == SchoolSchedule.Kind.ROOM) ScheduleSubstitutions.movedTo(roomLabel, subs).filter { it.lessonNumber in schedule.bells }.groupBy { it.lessonNumber } else emptyMap()
     }
     val rows = remember(schedule, day, moved) { schedule.rows(day, moved.keys) }
     val now by rememberNow()
@@ -238,14 +242,14 @@ private fun ScheduleDay(
                     lessonsCount(lessons.size) + (if (first != null && last != null) " · ${first.format(HM)}-${last.format(HM)}" else "")
                 }
             }
-            DayHeading(dayTitle(date), summary, onHeading)
+            DayHeading(dayTitle(date), listOfNotNull(change?.summary(), summary).joinToString("\n"), onHeading)
         }
         items(rows, key = { row -> when (row) {
             is SchoolSchedule.Row.Lessons -> "l${row.number}"
             is SchoolSchedule.Row.Moved -> "m${row.number}"
             is SchoolSchedule.Row.Gap -> "g${row.from}"
         } }) { row ->
-          Box(if (dayOff != null) Modifier.graphicsLayer { alpha = 0.5f } else Modifier) {
+          Box(if (dayOff != null) Modifier.graphicsLayer { alpha = 0.65f } else Modifier) {
             when (row) {
                 is SchoolSchedule.Row.Gap -> GapRow(row, schedule, focused = focus != null && focus in row.from..row.to)
                 is SchoolSchedule.Row.Moved -> MovedRow(row.number, schedule.bells[row.number], moved[row.number].orEmpty())
@@ -335,10 +339,10 @@ private fun GapRow(gap: SchoolSchedule.Row.Gap, schedule: SchoolSchedule, focuse
 /** Siatka tygodnia (ta sama co w zakładce Plan) z przedmiotem i oddziałem w kafelku; dotknięcie otwiera salę albo nauczyciela. */
 @Composable
 private fun ScheduleWeek(
-    schedule: SchoolSchedule, monday: LocalDate, focusDate: LocalDate?, modifier: Modifier, onHeading: () -> Unit,
+    schedule: SchoolSchedule, monday: LocalDate, changes: Map<LocalDate, ShortenedLessons.Day>, focusDate: LocalDate?, modifier: Modifier, onHeading: () -> Unit,
     onLesson: (number: Int, day: Int) -> Unit
 ) {
-    val week = remember(schedule, monday) { weekColumns(schedule, monday) }
+    val week = remember(schedule, monday, changes) { weekColumns(schedule, monday, changes) }
     Column(modifier.padding(top = 4.dp)) {
         Box(Modifier.padding(horizontal = 12.dp)) {
             DayHeading("Tydzień", "${monday.format(DM)} - ${monday.plusDays(4).format(DM)}", onHeading)
@@ -352,11 +356,12 @@ private fun ScheduleWeek(
 }
 
 /** Plan nauczyciela / sali jako kolumny siatki tygodnia: lekcje w tym samym czasie - jedna lekcja z kilkoma grupami. */
-internal fun weekColumns(schedule: SchoolSchedule, monday: LocalDate): List<TimetableViewModel.DayColumn> =
+internal fun weekColumns(schedule: SchoolSchedule, monday: LocalDate, changes: Map<LocalDate, ShortenedLessons.Day> = emptyMap()): List<TimetableViewModel.DayColumn> =
     (1..5).map { d ->
         val date = monday.plusDays(d - 1L)
-        val lessons = schedule.day(d).groupBy { it.number }.mapNotNull { (number, same) ->
-            val bell = schedule.bells[number] ?: return@mapNotNull null
+        val adjusted = schedule.forDay(changes[date])
+        val lessons = adjusted.day(d).groupBy { it.number }.mapNotNull { (number, same) ->
+            val bell = adjusted.bells[number] ?: return@mapNotNull null
             Lesson(
                 id = "${schedule.id}|$d|$number", classId = schedule.id, className = "", date = date,
                 dayOfWeek = DayOfWeek.fromIso(d)!!, number = number,

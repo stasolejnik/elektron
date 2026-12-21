@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
 import pl.zse.bydgoszcz.elektron.domain.model.TeacherAliases
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +11,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -124,6 +128,28 @@ class SchoolPlansViewModel @Inject constructor(
     val free: StateFlow<FreeState> = _free.asStateFlow()
     private var batch: SchoolSchedulesRepository.Batch? = null
     private var freeJob: Job? = null
+    private var regularBells = emptyMap<Int, Pair<LocalTime, LocalTime>>()
+    private val _changes = MutableStateFlow<Map<LocalDate, ShortenedLessons.Day>>(emptyMap())
+    val changes = _changes.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            substitutions.observeNotices(LocalDate.ofEpochDay(0)).map { notices ->
+                notices.mapNotNull { (date, notice) ->
+                    ShortenedLessons.detect(notice.text, date)?.let { date to it }
+                }.toMap()
+            }.flowOn(Dispatchers.Default).catch {
+                Log.w(TAG, "Nie udało się odczytać informacji szkoły")
+            }.collect { days ->
+                val date = _free.value.date
+                val changed = date != null && days[date] != _changes.value[date]
+                _changes.value = days
+                if (date != null && changed && batch != null) selectDay(date)
+            }
+        }
+    }
+
+    private fun bellsFor(date: LocalDate?) = changes.value[date]?.activeBells(regularBells) ?: regularBells
 
     /** Wczytuje plany wszystkich sal (z zapisu albo z sieci) i liczy wolne sale na bieżącą/najbliższą lekcję. */
     fun loadFree(force: Boolean = false) {
@@ -203,22 +229,26 @@ class SchoolPlansViewModel @Inject constructor(
      */
     private suspend fun show(loaded: SchoolSchedulesRepository.Batch, refreshing: Boolean = false) {
         batch = loaded
-        val bells = loaded.schedules.values.flatMap { it.schedule.bells.entries }
+        regularBells = loaded.schedules.values.flatMap { it.schedule.bells.entries }
             .groupBy({ it.key }, { it.value }).mapValues { (_, v) -> v.first() }.toSortedMap()
         var state = _free.value
         // Dziś po ostatniej lekcji - od razu następny dzień nauki.
-        val lastEnd = bells.values.maxOfOrNull { it.second }
+        val lastEnd = bellsFor(state.date).values.maxOfOrNull { it.second }
         if (state.number == null && state.date == AppClock.today() && lastEnd != null && AppClock.time() >= lastEnd)
             state.days.getOrNull(1)?.let { state = state.copy(date = it) }
+        val bells = bellsFor(state.date)
         val number = state.number?.takeIf { it in bells } ?: defaultNumber(state.date ?: AppClock.today(), bells)
         _free.value = state.copy(progress = null, error = null, bells = bells, number = number, refreshing = refreshing,
+            result = state.result.takeIf { state.bells == bells && state.number == number },
             fetchedAt = loaded.oldest, offline = loaded.offline, pageChanged = loaded.pageChanged)
         recompute()
     }
 
     fun selectDay(date: LocalDate) {
         val state = _free.value
-        _free.value = state.copy(date = date, result = null, dayOff = null, number = if (date == state.date) state.number else defaultNumber(date, state.bells))
+        val bells = bellsFor(date)
+        val number = state.number?.takeIf { date == state.date && it in bells } ?: defaultNumber(date, bells)
+        _free.value = state.copy(date = date, result = null, dayOff = null, number = number, bells = bells)
         viewModelScope.launch { recompute() }
     }
 
@@ -239,7 +269,7 @@ class SchoolPlansViewModel @Inject constructor(
         val later = daySubs.filter { it.lessonNumber > number }.groupBy({ it.lessonNumber }, { it.roomOrInfo })
         val last = state.bells.keys.maxOrNull() ?: number
         val result = FreeRooms.compute(roomList, loaded.schedules.mapValues { it.value.schedule }, date.dayOfWeek.value, number, last, subs, later)
-        if (batch === loaded && _free.value.date == date && _free.value.number == number) {
+        if (batch === loaded && _free.value.date == date && _free.value.number == number && _free.value.bells == state.bells) {
             _free.value = _free.value.copy(result = result, dayOff = dayOff)
         }
     }

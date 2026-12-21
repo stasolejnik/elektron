@@ -306,7 +306,7 @@ private fun DockIcon(dest: BottomDestination, selected: Boolean, lifted: Boolean
         Box(Modifier.width(width).height(labelHeight).padding(horizontal = 4.dp), contentAlignment = Alignment.TopCenter) {
             Text(caption(dest.route, dest.label), color = color, style = labelStyle,
                 textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.graphicsLayer { alpha = labelAlpha })
+                modifier = Modifier.clearAndSetSemantics { }.graphicsLayer { alpha = labelAlpha })
         }
     }
 }
@@ -582,7 +582,7 @@ fun ElektronNavigationRail(destinations: List<BottomDestination>, currentRoute: 
                     onClick = { onNavigate(dest.route) },
                     icon = { Icon(if (selected) dest.selectedIcon else dest.icon, contentDescription = null,
                         modifier = Modifier.tourTarget("nav:${dest.route}")) },
-                    label = { Text(caption(dest.route, dest.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(caption(dest.route, dest.label), modifier = Modifier.clearAndSetSemantics { }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.semantics { contentDescription = dest.label }
                 )
             }

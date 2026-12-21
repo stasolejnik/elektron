@@ -11,6 +11,52 @@ import java.time.LocalTime
 
 class ShortenedLessonsTest {
 
+    @Test fun suspensionAppliesAtStartAfterChangingTheHours() {
+        val date = LocalDate.of(2026, 12, 22)
+        fun lesson(n: Int) = Lesson("l$n", "o1", "1A", date, DayOfWeek.WTOREK, n,
+            LocalTime.of(13, 40), LocalTime.of(14, 25), emptyList(), null, null)
+        val message = "Jutro obowiązuje skrócony plan zajęć. O godz. 11:45 zajęcia zostają zawieszone."
+        val (before, after) = ShortenedLessons.apply(listOf(lesson(7), lesson(8)), mapOf(date to message))
+        assertEquals(LocalTime.of(11, 45), before.timeTo)
+        assertTrue(SubstitutionDisplay.takesPlace(before))
+        assertFalse(SubstitutionDisplay.takesPlace(after))
+        val regular = ShortenedLessons.detect("Zajęcia zawieszone od godz. 12:00.")!!
+        assertFalse(regular.isSuspended(5, LocalTime.of(11, 59)))
+        assertTrue(regular.isSuspended(6, LocalTime.NOON))
+        assertEquals(LocalTime.of(10, 35), ShortenedLessons.detect("Zajęcia do godz. 10.35.")?.suspendedAt)
+    }
+
+    @Test fun onlyAnUnambiguousSuspensionChangesTheDay() {
+        assertNull(ShortenedLessons.detect("Zajęcia nie są zawieszone od godz. 12:00."))
+        assertNull(ShortenedLessons.detect("Dla klasy 1A zajęcia zawieszone od godz. 12:00."))
+        assertNull(ShortenedLessons.detect("W piątek o godz. 12:00 zajęcia zawieszone.", thursday))
+        assertNull(ShortenedLessons.detect("O godz. 12:00 zebranie zostaje odwołane."))
+        assertNull(ShortenedLessons.detect("Zajęcia zawieszone od godz. 24:80."))
+        assertNull(ShortenedLessons.detect("Zajęcia zawieszone od 10.11.2026."))
+        for (text in listOf("Zajęcia zawieszone od 5 lekcji.", "Od 5. lekcji zajęcia zawieszone.")) {
+            val day = ShortenedLessons.detect("$text Lekcje nie są skrócone.")!!
+            assertFalse(day.shortened)
+            assertEquals(5, day.suspendedFrom)
+        }
+    }
+
+    @Test fun schoolSchedulesAndFreeRoomsShareTheSameBellsWithoutChangingOtherDays() {
+        val bells = (1..8).associateWith { LocalTime.of(7 + it, 0) to LocalTime.of(7 + it, 45) }
+        val slots = bells.keys.map { ScheduleLesson(2, it, "mat", emptyList(), null, null, null, null) }
+        val day = ShortenedLessons.detect("Lekcje skrócone. Zajęcia do godz. 11:45.")!!
+        for (kind in SchoolSchedule.Kind.entries) {
+            val original = SchoolSchedule("test", kind, "", null, bells, slots)
+            val shown = original.forDay(day)
+            assertEquals(day.activeBells(bells), shown.bells)
+            assertEquals(school[2], shown.bells[2])
+            assertEquals(7, shown.day(2).last().number)
+            assertNull(shown.bells[8])
+            assertSame(original, original.forDay(null))
+            assertEquals(8, original.day(2).last().number)
+        }
+    }
+
+
     private val school = ShortenedLessons.SCHOOL_TIMES
 
     @Test fun realNoticeUsesTheSchoolShortenedScheduleAndSuspendsLaterLessons() {

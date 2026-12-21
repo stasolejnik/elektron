@@ -250,7 +250,7 @@ fun SubstitutionsScreen(
                         items(otherGroups, key = { "other_${it.id}" }) {
                             // Okno szczegółów otworzy się tylko, jeśli ta lekcja jest w Twoim planie
                             // (po filtrze grup) - inaczej sam plan na ten dzień.
-                            SubstitutionRow(it, onOpenLesson, { share(listOf(it)) }, Modifier.alpha(0.55f).semantics(mergeDescendants = true) {
+                            SubstitutionRow(it, onOpenLesson, { share(listOf(it)) }, Modifier.alpha(0.72f).semantics(mergeDescendants = true) {
                                 contentDescription = "Zastępstwo innej grupy"
                             }, marks[it.id])
                         }

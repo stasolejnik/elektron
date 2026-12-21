@@ -29,7 +29,7 @@ object Accents {
 
     fun light(accent: AccentSetting): AccentTones = when (accent.color) {
         AccentColor.GREEN -> AccentTones(Color(0xFF237A45), Color.White, Color(0xFFD9F2E1), Color(0xFF0A3A1E))
-        AccentColor.BLUE -> AccentTones(Color(0xFF007C98), Color.White, Color(0xFFD3F1F8), Color(0xFF00343F))
+        AccentColor.BLUE -> AccentTones(Color(0xFF00748E), Color.White, Color(0xFFD3F1F8), Color(0xFF00343F))
         AccentColor.PURPLE -> AccentTones(Color(0xFF8036C0), Color.White, Color(0xFFF1E4FD), Color(0xFF30104F))
         AccentColor.PINK -> AccentTones(Color(0xFFC0185A), Color.White, Color(0xFFFCE1EB), Color(0xFF4A0722))
         AccentColor.RED -> AccentTones(Color(0xFFD22D2D), Color.White, Color(0xFFF8DDDD), Color(0xFF430E0E))

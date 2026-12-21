@@ -26,6 +26,7 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
     val text by viewModel.editorText.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    var truncated by rememberSaveable(lesson.id) { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val now by rememberNow()
@@ -43,10 +44,16 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
                 style = MaterialTheme.typography.bodyMedium)
             if (note != null && note.subject != LessonNote.subject(lesson)) Text(
                 "Plan tej lekcji się zmienił. Notatka była zapisana dla: ${LessonNote.subjectLabel(note.subject, LocalPersonalization.current.styles)}.", color = MaterialTheme.colorScheme.tertiary)
-            OutlinedTextField(value = text, onValueChange = { if (it.length <= LessonNote.MAX_LENGTH) viewModel.editText(it) },
+            OutlinedTextField(value = text, onValueChange = { proposed ->
+                truncated = proposed.length > LessonNote.MAX_LENGTH
+                viewModel.editText(limitNoteEdit(text, proposed))
+            },
                 label = { Text("Twoja notatka") }, placeholder = { Text("Np. powtórzyć rozdział 3") },
                 minLines = 4, maxLines = 8, modifier = Modifier.fillMaxWidth(), enabled = !saving,
-                supportingText = { Text("${text.length}/${LessonNote.MAX_LENGTH}") })
+                supportingText = {
+                    Text(if (truncated) "Limit ${LessonNote.MAX_LENGTH} znaków. Wstawiono tylko tyle, ile się mieści."
+                        else "${text.length}/${LessonNote.MAX_LENGTH}")
+                })
             error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error)
                 val copyText = rememberCopyText()
@@ -123,4 +130,14 @@ internal fun RestoredNoteDraft(viewModel: LessonNotesViewModel) {
     if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("Odrzucić zachowany szkic?") },
         confirmButton = { TextButton(onClick = { viewModel.closeEditor() }) { Text("Odrzuć") } },
         dismissButton = { TextButton(onClick = { discard = false }) { Text("Wróć") } })
+}
+
+/** Skróć wstawiany fragment, bez kasowania końca istniejącej notatki ani rozcinania emoji. */
+internal fun limitNoteEdit(previous: String, proposed: String): String {
+    if (proposed.length <= LessonNote.MAX_LENGTH) return proposed
+    val prefix = previous.commonPrefixWith(proposed).length
+    val suffix = previous.substring(prefix).commonSuffixWith(proposed.substring(prefix))
+    val end = LessonNote.MAX_LENGTH - suffix.length
+    val safeEnd = if (end > 0 && proposed[end - 1].isHighSurrogate()) end - 1 else end
+    return proposed.take(safeEnd) + suffix
 }

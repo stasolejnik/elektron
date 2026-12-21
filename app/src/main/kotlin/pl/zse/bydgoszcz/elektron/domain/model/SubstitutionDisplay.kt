@@ -132,5 +132,19 @@ object SubstitutionDisplay {
     fun takesPlace(lesson: Lesson): Boolean =
         !lesson.hidden && !lesson.personalDayOff && !SchoolCalendar.isDayOff(lesson.date) && !SchoolCalendar.classFinished(lesson.className, lesson.date) &&
             lesson.shortened?.suspended != true &&
-            (lesson.substitution?.let { !freesLesson(it) } ?: true)
+            !cancelled(lesson)
+
+    /** Zwolnienie grupy nie odwołuje zajęć pozostałych widocznych grup. */
+    private fun cancelled(lesson: Lesson): Boolean {
+        val sub = lesson.substitution?.takeIf(::freesLesson) ?: return false
+        if (sub.groupNumber == null || lesson.groups.isEmpty()) return true
+        val freed = lesson.substitutions.filter(::freesLesson)
+        return lesson.groups.all { group ->
+            freed.any { LessonGroups.substitutionMatchesGroups(it, listOf(group)) }
+        }
+    }
+
+    fun cancellationLabel(lesson: Lesson, sub: Substitution): String =
+        if (sub.groupNumber != null && !cancelled(lesson)) "Grupa ${sub.groupNumber} nie ma zajęć"
+        else "Lekcja się nie odbywa"
 }

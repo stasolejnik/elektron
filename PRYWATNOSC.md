@@ -40,6 +40,7 @@ wykluczona, żeby po przywróceniu aplikacja pobrała aktualne dane.
 Aplikacja pobiera publicznie dostępne informacje z plan.zse.bydgoszcz.pl, zastepstwa.zse.bydgoszcz.pl,
 zse.bydgoszcz.pl i zse.edu.bydgoszcz.pl: plan lekcji, listę klas, zastępstwa, informacje szkoły i ogłoszenia.
 Po otwarciu ogłoszenia albo dodaniu go do ulubionych pobiera też jego pełną treść do czytania offline.
+Po wybraniu „Pokaż starsze” pobiera strony starszych ogłoszeń, aby ustalić daty publikacji.
 Serwery szkoły widzą, jak przy każdej stronie internetowej, adres IP i wersję aplikacji.
 
 - **Plany nauczycieli i sal** są pobierane z plan.zse.bydgoszcz.pl po otwarciu planu nauczyciela albo sali,
@@ -49,7 +50,8 @@ Serwery szkoły widzą, jak przy każdej stronie internetowej, adres IP i wersj�
   listy planów.
 - **Obrazki w informacjach szkoły** (np. skrócony plan zajęć) są pobierane przy wyświetleniu karty,
   wyłącznie z serwerów szkoły.
-- **Zdjęcia w ogłoszeniach** są pobierane po otwarciu ogłoszenia, wyłącznie z serwerów szkoły. Obrazy z innych
+- **Zdjęcia w ogłoszeniach** są pobierane wyłącznie z serwerów szkoły. Okładki są pobierane już na stronie
+  głównej i liście ogłoszeń, pozostałe zdjęcia po otwarciu ogłoszenia. Obrazy z innych
   stron nie są pobierane - zostaje ich opis i odnośnik. Zdjęcia trafiają do pamięci podręcznej.
 
 ### Firebase Cloud Messaging (tylko wersja z GitHuba)
@@ -65,8 +67,9 @@ przy tym techniczny identyfikator instalacji aplikacji, zgodnie z
 ### GitHub (tylko wersja z GitHuba)
 
 Aplikacja pobiera z api.github.com publiczną listę wydań eLektronu, żeby sprawdzić, czy jest nowsza wersja
-(domyślnie tylko wydania stabilne; kanał „Beta” obejmuje też wersje testowe). Dzieje się to w Ustawieniach →
-Aktualizacje oraz, po włączeniu powiadomienia o nowej wersji (domyślnie wyłączone), w tle najwyżej co 12 godzin.
+(domyślnie tylko wydania stabilne, kanał „Beta” obejmuje też wersje testowe). Automatyczne sprawdzanie
+odbywa się przy otwieraniu aplikacji oraz, po włączeniu powiadomienia o nowej wersji, w tle. Aplikacja
+korzysta z wyniku przez 12 godzin. Możesz też sprawdzić aktualizacje ręcznie w Ustawieniach → Aktualizacje.
 Po naciśnięciu **Aktualizuj** aplikacja pobiera z GitHuba plik APK nowej wersji, zapisuje go tymczasowo w pamięci
 podręcznej i otwiera instalator systemu - instalację zawsze zatwierdzasz sam. GitHub widzi adres IP i wersję
 aplikacji; inne dane nie są wysyłane. Zasady GitHuba:
@@ -81,11 +84,12 @@ Dopóki nie wybierzesz przystanków, Przejazdy nie łączą się z BUSearch.
   wybrany przystanek ani lokalizacja telefonu.
 - **Wyszukiwanie połączeń** (po otwarciu zakładki Przejazdy, odświeżeniu albo przy karcie na stronie głównej)
   wysyła do planera BUSearch:
-  - w drodze do szkoły: współrzędne Twojego przystanku (środek przystanku, nie lokalizację telefonu), stały punkt
+  - w drodze do szkoły: identyfikator Twojego przystanku i, jeśli w pobliżu są inne przystanki,
+    jego współrzędne (środek przystanku, bez lokalizacji telefonu), stały punkt
     szkoły albo współrzędne wybranego przystanku przy szkole oraz czas wyjazdu (teraz albo do 90 minut przed
     najbliższą lekcją; godzina wynika z planu, ale plan ani klasa nie są wysyłane);
   - w drodze ze szkoły: identyfikatory przystanków przy szkole (w promieniu 1 km albo wybranego przystanku),
-    współrzędne Twojego przystanku i czas wyjazdu.
+    identyfikator Twojego przystanku i czas wyjazdu.
 - **Opóźnienia na żywo:** dla kursów odjeżdżających w ciągu około 30 minut aplikacja co minutę pobiera tablicę
   odjazdów przystanku i linii.
 - **Pozycja pojazdu:** po dotknięciu kursu aplikacja co 10 sekund, dopóki okno z mapą jest otwarte, pobiera

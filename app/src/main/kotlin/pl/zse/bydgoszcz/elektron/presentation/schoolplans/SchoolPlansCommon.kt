@@ -21,7 +21,6 @@ import pl.zse.bydgoszcz.elektron.domain.model.Rooms
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import java.time.Instant
 import java.time.LocalTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import pl.zse.bydgoszcz.elektron.domain.model.Substitution
@@ -142,7 +141,7 @@ internal fun lessonsCount(n: Int): String = "$n " + when {
 internal fun bellText(bell: Pair<LocalTime, LocalTime>) = "${bell.first}-${bell.second}"
 
 internal fun fetched(millis: Long): String {
-    val at = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    val at = Instant.ofEpochMilli(millis).atZone(AppClock.schoolZone).toLocalDateTime()
     val today = AppClock.today()
     return when (at.toLocalDate()) {
         today -> "dziś, ${at.format(HM)}"

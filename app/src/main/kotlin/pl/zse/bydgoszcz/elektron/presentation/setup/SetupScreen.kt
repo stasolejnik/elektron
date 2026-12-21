@@ -93,6 +93,10 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
                     }
                 }
                 else -> {
+                    if (error != null) item {
+                        Text("Nie udało się odświeżyć listy klas. Wyświetlam zapisaną listę.",
+                            color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                    }
                     item { PagingButton("Odśwież listę", retry = true, onClick = viewModel::refresh) }
                     items(classes, key = { it.id }) { c ->
                         ElektronCard(onClick = { viewModel.selectClass(c.id) }) {

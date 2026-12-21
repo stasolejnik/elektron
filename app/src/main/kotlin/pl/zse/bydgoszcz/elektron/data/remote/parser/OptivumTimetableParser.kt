@@ -124,9 +124,16 @@ object OptivumTimetableParser {
         // Komórka wpisana w Optivum zwykłym tekstem, bez przedmiotu/nauczyciela/sali jako
         // pól, np. "St WP1 zaj wojskowe" (klasy F, środa) albo "5B,5D zaj uni". Dawniej
         // takie lekcje znikały z planu.
-        if (tokens.all { it is Token.RawText }) {
-            val text = tokens.joinToString(" ") { (it as Token.RawText).text }
-            if (!isAbsentMark(text)) return listOfNotNull(parseTextCell(text)) to null
+        if (tokens.all { it is Token.RawText || it is Token.Break }) {
+            val lines = tokens.joinToString("") { if (it is Token.RawText) it.text else "\n" }
+                .lines().map { it.trim() }.filter { it.isNotEmpty() }
+            val note = if (lines.any(::isAbsentMark)) "Nauczyciel nieobecny" else null
+            return lines.filterNot(::isAbsentMark).mapNotNull(::parseTextCell) to note
+        }
+        // Sam odsyłacz do oddziału nie opisuje lekcji. Kontrola tabeli i stopki nadal obowiązuje.
+        if (tokens.all { it is Token.ClassRef || it is Token.Break }) {
+            Log.w(TAG, "Pominięto komórkę z samym odsyłaczem do klasy")
+            return emptyList<LessonGroupDto>() to null
         }
 
         val groups = mutableListOf<LessonGroupDto>()

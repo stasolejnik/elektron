@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.heightIn
 import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
 import pl.zse.bydgoszcz.elektron.presentation.common.revealWhen
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.AlertDialog
@@ -138,7 +142,7 @@ fun GroupsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         OutlinedButton(
-                            onClick = { viewModel.cancel(onClose) },
+                            onClick = leave,
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp)
                         ) { Text("Anuluj", style = MaterialTheme.typography.titleMedium) }
                         Button(
@@ -252,15 +256,16 @@ private fun SubjectCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
+                        modifier = Modifier.semantics { contentDescription = "Pokazuj w planie: ${subject.base}" },
                         checked = selection != LessonGroups.NONE,
                         onCheckedChange = { on -> onChoice(if (on) null else LessonGroups.NONE) },
                         colors = SwitchDefaults.colors(
                             checkedTrackColor = MaterialTheme.colorScheme.primary,
                             checkedThumbColor = Color.White,
                             checkedBorderColor = Color.Transparent,
-                            uncheckedBorderColor = Color.Transparent,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                            uncheckedThumbColor = Color.White
+                            uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )
                 }
@@ -288,7 +293,7 @@ private fun SubjectCard(
                     // przy co najmniej 3 grupach: przy dwóch obie znaczą to samo co "Wszystkie".
                     val chosen = selection?.let(LessonGroups::labelsOf).orEmpty()
                     subject.labels.forEach { label ->
-                        ChoiceChip(LessonGroups.displayLabel(label), label in chosen) {
+                        ChoiceChip(LessonGroups.displayLabel(label), label in chosen, multiple = several) {
                             onChoice(if (several) LessonGroups.toggleLabel(selection?.takeIf { it != LessonGroups.NONE }, label, subject.labels)
                                 else if (selection == label) null else label)
                         }
@@ -313,8 +318,12 @@ private fun SubjectCard(
 }
 
 @Composable
-private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun ChoiceChip(label: String, selected: Boolean, multiple: Boolean = false, onClick: () -> Unit) {
     FilterChip(
+        modifier = Modifier.semantics {
+            role = if (multiple) Role.Checkbox else Role.RadioButton
+            if (label.toIntOrNull() != null) contentDescription = "Grupa $label"
+        },
         selected = selected,
         onClick = onClick,
         label = { Text(label) },

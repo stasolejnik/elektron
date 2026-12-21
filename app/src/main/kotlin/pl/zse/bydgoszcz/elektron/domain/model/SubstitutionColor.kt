@@ -27,7 +27,7 @@ data class SubstitutionTones(val color: Long, val onColor: Long, val container: 
 
 object SubstitutionColors {
     /** Domyślny pomarańczowy z palety aplikacji. */
-    val ORANGE_LIGHT = SubstitutionTones(0xFFC96F00, 0xFFFFFFFF, 0xFFFFF0DB, 0xFF4F2C00)
+    val ORANGE_LIGHT = SubstitutionTones(0xFFA85A00, 0xFFFFFFFF, 0xFFFFF0DB, 0xFF4F2C00)
     val ORANGE_DARK = SubstitutionTones(0xFFFF9F0A, 0xFF3A2000, 0xFF3A2A12, 0xFFFFDDB0)
 
     /**

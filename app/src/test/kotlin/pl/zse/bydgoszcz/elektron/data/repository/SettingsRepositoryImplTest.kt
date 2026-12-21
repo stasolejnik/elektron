@@ -2,6 +2,13 @@ package pl.zse.bydgoszcz.elektron.data.repository
 
 import pl.zse.bydgoszcz.elektron.domain.model.SubjectStyle
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.runTest
+import java.io.IOException
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -22,6 +29,20 @@ import java.util.Collections
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class SettingsRepositoryImplTest {
+
+    @Test fun temporaryReadFailureDoesNotForgetTheClass() = runTest {
+        var attempts = 0
+        val store = object : DataStore<Preferences> {
+            override val data = flow {
+                if (++attempts == 1) throw IOException("Błąd odczytu")
+                emit(preferencesOf(stringPreferencesKey("selected_class_id") to "o1"))
+            }
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                error("Nie powinno być zapisu")
+        }
+        assertEquals("o1", SettingsRepositoryImpl(store).selectedClassId.first())
+        assertEquals(2, attempts)
+    }
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 

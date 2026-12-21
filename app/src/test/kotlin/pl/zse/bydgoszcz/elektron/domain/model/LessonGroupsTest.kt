@@ -10,6 +10,18 @@ import java.time.LocalTime
 
 class LessonGroupsTest {
 
+    @Test fun aGroupCancellationOnlyFreesTheGroupsItCovers() {
+        val first = substitution(1, 1).copy(roomOrInfo = "Uczniowie zwolnieni do domu", substituteTeacher = null)
+        val second = first.copy(id = "s2", groupNumber = 2)
+        val both = lesson(1, "ang-1/2", "ang-2/2", sub = first)
+        assertTrue(SubstitutionDisplay.takesPlace(both))
+        assertFalse(SubstitutionDisplay.takesPlace(LessonGroups.filter(listOf(both), mapOf("ang" to "1/2")).single()))
+        assertTrue(SubstitutionDisplay.takesPlace(LessonGroups.filter(listOf(both), mapOf("ang" to "2/2")).single()))
+        assertFalse(SubstitutionDisplay.takesPlace(both.copy(substitutions = listOf(first, second))))
+        assertFalse(SubstitutionDisplay.takesPlace(both.copy(substitution = first.copy(groupNumber = null))))
+    }
+
+
     private val day = LocalDate.of(2026, 9, 28)
 
     private fun group(subject: String) = LessonGroup(subject, null, null, null, null, null, null, null)

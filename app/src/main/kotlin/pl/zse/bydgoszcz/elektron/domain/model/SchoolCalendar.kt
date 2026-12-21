@@ -12,7 +12,7 @@ import java.time.temporal.TemporalAdjusters
  *
  * Reguły (rozporządzenie MEN w sprawie organizacji roku szkolnego i ustawa o dniach wolnych od pracy):
  *  - święta ustawowe (Wielkanoc i Boże Ciało liczone z daty Wielkanocy, Wigilia od 2025 r.),
- *  - zimowa przerwa świąteczna 23-31 grudnia,
+ *  - zimowa przerwa świąteczna 23-31 grudnia (od 22 grudnia, gdy wypada w poniedziałek),
  *  - wiosenna przerwa świąteczna od czwartku przed Wielkanocą do wtorku po niej,
  *  - wakacje od dnia po zakończeniu zajęć - w najbliższy piątek po 20 czerwca, a gdy czwartek przed nim
  *    jest świętem (Boże Ciało), w środę - do 31 sierpnia; gdy 1 września wypada w piątek albo sobotę,
@@ -38,7 +38,8 @@ object SchoolCalendar {
     fun dayOff(date: LocalDate): String? {
         if (date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY) return null
         holiday(date)?.let { return it }
-        if (date.month == Month.DECEMBER && date.dayOfMonth in 23..31) return "Zimowa przerwa świąteczna"
+        if (date.month == Month.DECEMBER && (date.dayOfMonth >= 23 ||
+                date.dayOfMonth == 22 && date.dayOfWeek == DayOfWeek.MONDAY)) return "Zimowa przerwa świąteczna"
         val easter = easter(date.year)
         if (!date.isBefore(easter.minusDays(3)) && !date.isAfter(easter.plusDays(2))) return "Wiosenna przerwa świąteczna"
         if (WINTER_BREAKS.any { (from, to) -> !date.isBefore(from) && !date.isAfter(to) }) return "Ferie zimowe"

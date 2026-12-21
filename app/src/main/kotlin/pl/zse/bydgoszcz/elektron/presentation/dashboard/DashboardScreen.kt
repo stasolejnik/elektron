@@ -68,7 +68,6 @@ import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronCard
 import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
 import pl.zse.bydgoszcz.elektron.presentation.common.SectionTitle
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException
 import pl.zse.bydgoszcz.elektron.domain.model.Lesson
@@ -219,7 +218,7 @@ fun DashboardScreen(
                         }
                         when {
                             state.loadingSubs -> item(key = "subs_loading") { DelayedLoading { LoadingCard("Ładowanie zastępstw…") } }
-                            state.upcomingSubstitutions.isEmpty() -> item(key = "subs_empty") { EmptyCard("Brak zastępstw") }
+                            state.upcomingSubstitutions.isEmpty() -> item(key = "subs_empty") { EmptyCard(if (state.substitutionsChecked) "Brak zastępstw" else "Brak potwierdzonych danych") }
                             else -> items(state.upcomingSubstitutions, key = { "sub_${it.id}" }) {
                                 SubstitutionRow(it, onClick = onOpenSubstitutions)
                             }
@@ -276,7 +275,7 @@ private fun UpdateBanner(update: AppUpdate, onLater: () -> Unit) {
 /** Subtelna informacja, z kiedy są dane — gdy ostatni udany sync był ponad godzinę temu. */
 @Composable
 private fun StaleNote(since: Instant) {
-    val zoned = since.atZone(ZoneId.systemDefault())
+    val zoned = since.atZone(AppClock.schoolZone)
     val today = LocalDate.now()
     val day = when (zoned.toLocalDate()) {
         today -> "dziś"
@@ -538,7 +537,7 @@ private fun InfoCard(title: String, body: String) {
 @Composable
 private fun AnnouncementRow(a: Announcement, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val fmt = remember { DateTimeFormatter.ofPattern("dd.MM.yyyy") }
-    val date = a.publishedAt.atZone(ZoneId.systemDefault()).toLocalDate().format(fmt)
+    val date = a.publishedAt.atZone(AppClock.schoolZone).toLocalDate().format(fmt)
     ElektronCard(modifier = modifier, onClick = onClick) {
         remember(a.coverImageUrl) { SafeUrls.schoolImage(a.coverImageUrl) }?.let { url ->
             val context = LocalContext.current

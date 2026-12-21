@@ -24,7 +24,10 @@ class SyncScheduler @Inject constructor(
         val req = OneTimeWorkRequestBuilder<SyncWorker>()
             .setInputData(workDataOf("source" to SyncOutcome.SUBSTITUTIONS))
             .setConstraints(networkConstraints())
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            // Starszy WorkManager wymagałby powiadomienia usługi pierwszoplanowej.
+            .apply {
+                if (android.os.Build.VERSION.SDK_INT >= 31) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            }
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(WORK_PUSH_SUBS, ExistingWorkPolicy.KEEP, req)
     }

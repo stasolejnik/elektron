@@ -126,8 +126,8 @@ internal object ClasslessSubstitutions {
      * (classShortName ""). Ten sam wpis to ten sam dzień, lekcja i nieobecny nauczyciel.
      */
     fun unassigned(entries: List<SubstitutionDto>, resolved: List<SubstitutionDto>): List<SubstitutionDto> {
-        val assigned = resolved.mapTo(HashSet()) { Triple(it.dateRaw, it.lessonNumber, it.originalTeacher) }
-        return entries.filter { Triple(it.dateRaw, it.lessonNumber, it.originalTeacher) !in assigned }
+        val assigned = resolved.mapTo(HashSet()) { it.copy(classShortName = "", groupNumber = null) }
+        return entries.filter { it.copy(classShortName = "", groupNumber = null) !in assigned }
             .map { it.copy(classShortName = "", groupNumber = null) }
     }
 

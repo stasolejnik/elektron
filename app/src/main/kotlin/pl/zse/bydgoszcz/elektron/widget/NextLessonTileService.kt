@@ -63,9 +63,9 @@ class NextLessonTileService : TileService() {
             is WidgetState.Ready -> {
                 val lesson = state.focus
                 val now = AppClock.time()
-                val title = "${lesson.number}. ${lesson.title}"
+                val title = "${lesson.number}. ${lesson.originalSubject ?: lesson.title}"
                 tile.label = title
-                val sub = when {
+                val timing = when {
                     state.focusIsNow ->
                         "Teraz · zostało ${LessonClock.minutesCeil(now, lesson.timeTo)} min"
                     state.breakFrom != null ->
@@ -76,6 +76,7 @@ class NextLessonTileService : TileService() {
                     state.isToday -> "Dziś ${lesson.timeFrom}" + (lesson.room?.let { " · " + Rooms.label(it) } ?: "")
                     else -> "${state.dayLabel} ${lesson.timeFrom}" + (lesson.room?.let { " · " + Rooms.label(it) } ?: "")
                 }
+                val sub = if (lesson.originalSubject != null) "$timing · ${lesson.title}" else timing
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = sub
                 else tile.label = "$title · $sub"
                 tile.contentDescription = "Najbliższa lekcja: $title, $sub"

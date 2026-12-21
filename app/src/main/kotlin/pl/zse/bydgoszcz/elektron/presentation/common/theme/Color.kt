@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
  * (systemGroupedBackground, secondaryLabel, separator).
  *
  * #00B6DD ma na białym za słaby kontrast dla tekstu (~2.3:1), więc w trybie jasnym
- * akcent jest przyciemniony (#007C98), a w ciemnym rozjaśniony (#3DCFEF).
+ * akcent jest przyciemniony (#00748E), a w ciemnym rozjaśniony (#3DCFEF).
  * Akcent można zmienić w Ustawieniach - patrz Accents.
  */
 object ElektronColors {
@@ -21,7 +21,7 @@ object ElektronColors {
 }
 
 val LightColors = lightColorScheme(
-    primary = Color(0xFF007C98),     // kontrast 4.8:1 na białym (dawniej #0091B0 - 3.7:1)
+    primary = Color(0xFF00748E),     // kontrast ponad 5:1 na białym (dawniej #0091B0 - 3.7:1)
     onPrimary = Color.White,
     primaryContainer = Color(0xFFDDF5FB),
     onPrimaryContainer = Color(0xFF003845),
@@ -29,11 +29,11 @@ val LightColors = lightColorScheme(
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFE6ECEF),
     onSecondaryContainer = Color(0xFF1C2328),
-    tertiary = Color(0xFFC96F00),
+    tertiary = Color(0xFFA85A00),
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFFFF0DB),
     onTertiaryContainer = Color(0xFF4F2C00),
-    error = Color(0xFFFF3B30),
+    error = Color(0xFFC12B23),
     onError = Color.White,
     errorContainer = Color(0xFFFFE5E3),
     onErrorContainer = Color(0xFF5C0A05),

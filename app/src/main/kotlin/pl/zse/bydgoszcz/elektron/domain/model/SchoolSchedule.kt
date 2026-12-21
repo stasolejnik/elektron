@@ -22,6 +22,13 @@ data class SchoolSchedule(
     /** Lekcje w dniu [day] (1 - poniedziałek .. 5 - piątek), po numerze. */
     fun day(day: Int): List<ScheduleLesson> = lessons.filter { it.day == day }.sortedBy { it.number }
 
+    /** Kopia tylko dla wybranej daty. Oryginalny rozkład pozostaje dla pozostałych dni. */
+    fun forDay(change: ShortenedLessons.Day?): SchoolSchedule {
+        if (change == null) return this
+        val active = change.activeBells(bells)
+        return copy(bells = active, lessons = lessons.filter { it.number in active })
+    }
+
     fun busy(day: Int, number: Int): Boolean = lessons.any { it.day == day && it.number == number }
 
     /**

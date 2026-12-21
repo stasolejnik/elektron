@@ -11,6 +11,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.json.JSONObject
+import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -88,6 +89,52 @@ class TransitToSchoolTest {
             allowTransfers = false, target = far).isEmpty())
     }
 
+    @Test fun combinesBoardingAtTheSelectedStopAndNearbyWithoutDuplicateRides() = runBlocking {
+        val now = LocalDateTime.of(2026, 12, 22, 6, 30)
+        val start = now.atZone(AppClock.schoolZone).toInstant().toEpochMilli()
+        fun stop(id: String, name: String, lat: Double, lon: Double) = JSONObject().put("id", id).put("name", name).put("lat", lat).put("lon", lon)
+        val stops = JSONArray().put(stop("1", "Wybrany", 53.1300, 18.1200)).put(stop("2", "Sąsiedni", 53.1308, 18.1200))
+            .put(stop("3", "Przy szkole", SchoolTransit.LATITUDE + 0.001, SchoolTransit.LONGITUDE))
+        fun ride(id: String, name: String, line: String, departure: Long): JSONObject {
+            val from = JSONObject().put("id", id).put("name", name)
+            val to = JSONObject().put("id", "3").put("name", "Przy szkole")
+            val leg = JSONObject().put("mode", "transit").put("line", line).put("destination", "Centrum").put("fromStop", from).put("toStop", to)
+                .put("departureMs", departure).put("arrivalMs", departure + 25 * 60_000L)
+                .put("intermediateStops", JSONArray().put(JSONObject().put("id", id).put("name", name).put("atMs", departure)))
+            return JSONObject().put("departureMs", departure).put("arrivalMs", departure + 28 * 60_000L).put("legs", JSONArray().put(leg))
+        }
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val catalog = request.url.encodedPath.endsWith("/stops")
+            val json = if (catalog) JSONObject().put("stops", stops) else {
+                val from = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8()).getJSONObject("from")
+                val option = ride("1", "Wybrany", "69", start + 17 * 60_000L)
+                val options = JSONArray()
+                val nearby = ride("2", "Sąsiedni", "5", start + 9 * 60_000L)
+                if (from.has("lat")) options.put(nearby)
+                else {
+                    assertEquals("1", from.getString("stopId"))
+                    options.put(option).put(nearby)
+                }
+                JSONObject().put("journeys", options)
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(BusearchProtoEncoder.encode(json, if (catalog) BusearchProto.STOPS else BusearchProto.JOURNEYS)
+                    .toResponseBody(BusearchProto.CONTENT_TYPE.toMediaType())).build()
+        }.build()
+        AppClock.simulate(now)
+        try {
+            val context = object : ContextWrapper(ApplicationProvider.getApplicationContext<Context>()) {
+                private val folder = File(baseContext.cacheDir, "nearby-${System.nanoTime()}").apply { mkdirs() }
+                override fun getCacheDir() = folder
+            }
+            val result = TransitJourneyRepository(client, TransitStopCatalog(context, client))
+                .findToSchool(TransitDestination("Wybrany", listOf("1"), 53.1300, 18.1200), start)
+            assertEquals(listOf("5", "69"), result.journeys.map { it.rides.first().line })
+            assertFalse(result.partialFailure)
+        } finally { AppClock.reset() }
+    }
+
     @Test fun findToSchoolAsksOncePerPageFromTheHomeStopToTheSchool() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val directory = File(app.cacheDir, "to-school-${System.nanoTime()}").apply { mkdirs() }
@@ -101,7 +148,7 @@ class TransitToSchoolTest {
                 plans++
                 val buffer = Buffer(); request.body!!.writeTo(buffer)
                 val body = JSONObject(buffer.readUtf8())
-                assertEquals(home.latitude, body.getJSONObject("from").getDouble("lat"), 1e-9)
+                assertTrue(body.getJSONObject("from").getString("stopId") in home.stopIds)
                 assertEquals(SchoolTransit.LATITUDE, body.getJSONObject("to").getDouble("lat"), 1e-9)
                 assertEquals(searchedAt, body.getLong("whenMs"))
                 assertEquals(0, body.getInt("maxTransfers"))

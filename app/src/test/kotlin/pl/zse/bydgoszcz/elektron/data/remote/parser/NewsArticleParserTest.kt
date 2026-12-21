@@ -7,6 +7,15 @@ import pl.zse.bydgoszcz.elektron.domain.model.ArticleContentException
 import pl.zse.bydgoszcz.elektron.domain.model.SyncErrors
 
 class NewsArticleParserTest {
+
+    @Test fun anUndatedSchoolPageNeedsBothATitleAndABody() {
+        fun page(body: String) = NewsArticleParser.parse(Jsoup.parse("<div class='main-content'>$body</div>"))
+        val content = "<div class='page'><p>Lista podręczników</p></div>"
+        assertTrue(page("<h1>Podręczniki</h1>$content")!!.contains("Lista podręczników"))
+        assertNull(page(content))
+        assertNull(page("<h1>Wracamy wkrótce</h1><p>Przerwa techniczna</p>"))
+    }
+
     @Test fun schoolMainContentIsReadWithoutTitleMetadataOrNavigation() {
         val doc = Jsoup.parse("""
             <nav>Menu szkoły</nav><div class="main-content">
