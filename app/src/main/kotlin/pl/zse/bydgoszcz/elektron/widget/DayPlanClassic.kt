@@ -47,12 +47,7 @@ internal object DayPlanClassic {
     fun widgetIds(context: Context): IntArray =
         AppWidgetManager.getInstance(context)?.getAppWidgetIds(ComponentName(context, DayPlanWidgetReceiver::class.java)) ?: IntArray(0)
 
-    /**
-     * Wszystkie widżety Plan dnia: dane z bazy, widok, wiersze dla usługi i alarm następnego odświeżenia.
-     * notifyAppWidgetViewDataChanged jest przestarzałe od API 35 (zamiennik: RemoteCollectionItems), ale lista
-     * z RemoteViewsService nadal go potrzebuje; zmiana mechanizmu listy - dopiero po sprawdzeniu na telefonie z Androidem 17.
-     */
-    @Suppress("DEPRECATION")
+    /** Wszystkie widżety Plan dnia: dane z bazy, widok, wiersze dla usługi i alarm następnego odświeżenia. */
     suspend fun updateAll(context: Context, ids: IntArray = widgetIds(context), tickState: WidgetSnapshot<WidgetState>? = null) {
         if (ids.isEmpty()) return
         val state = tickState?.current() ?: WidgetDataLoader.load(context)
@@ -61,9 +56,22 @@ internal object DayPlanClassic {
         val palette = WidgetDataLoader.palette(context)
         val manager = AppWidgetManager.getInstance(context) ?: return
         for (id in ids) runCatching {
-            manager.updateAppWidget(id, build(context, id, state, palette, manager))
-            manager.notifyAppWidgetViewDataChanged(id, R.id.day_plan_list)
+            send(manager, id, build(context, id, state, palette, manager))
         }.onFailure { Log.w(TAG, "Nie udało się narysować widżetu Plan dnia $id", it) }
+    }
+
+    /**
+     * Najpierw odświeżenie wierszy (są już zapisane przez [build]), na końcu nowy widok. Android 17 wysyła widok z listą
+     * dopiero po pobraniu wierszy z usługi, a odświeżenie listy odsyła cały widok, który widzi w chwili wywołania. Dawniej
+     * wywołane po updateAppWidget odsyłało więc poprzedni widok jako ostatni: tło (przezroczystość, motyw) i nagłówek
+     * były spóźnione o jedno odświeżenie, a wiersze miały już nowe kolory.
+     * notifyAppWidgetViewDataChanged jest przestarzałe od API 35 (zamiennik: RemoteCollectionItems), ale lista
+     * z RemoteViewsService nadal go potrzebuje; zmiana mechanizmu listy - dopiero po sprawdzeniu na telefonie z Androidem 17.
+     */
+    @Suppress("DEPRECATION")
+    internal fun send(manager: AppWidgetManager, id: Int, views: RemoteViews) {
+        manager.notifyAppWidgetViewDataChanged(id, R.id.day_plan_list)
+        manager.updateAppWidget(id, views)
     }
 
     /** Dotknięcie "N lekcji za Tobą": pokaż albo schowaj minione lekcje (tylko dla tej bieżącej lekcji). */

@@ -334,6 +334,10 @@ widżetów liczą obiekty bez Compose (`WidgetData`, `TransitWidgetData`), a rys
   (`widget_day_plan_classic.xml`) z listą z `RemoteViewsService` (`DayPlanListService`, wiersze w
   `DayPlanRowStore`), przewijaną palcem. Taka lista musi być w widoku głównym widżetu: osadzoną w Glance
   (`AndroidRemoteViews`) launcher odrzuca („setRemoteAdapter can only be used for AppWidgets”).
+  Kolejność wysyłania (`DayPlanClassic.send`) jest ważna: najpierw `notifyAppWidgetViewDataChanged`, na końcu
+  `updateAppWidget`. Android 17 wysyła widok z listą dopiero po pobraniu wierszy z usługi, a odświeżenie listy odsyła
+  cały widok, który widzi w chwili wywołania. W odwrotnej kolejności na ekranie zostawało poprzednie tło i nagłówek
+  (`DayPlanClassicSendTest` sprawdza to na prawdziwym `AppWidgetManager` z Androida 17).
   `DayPlanWidgetReceiver` kieruje tam aktualizacje. Zmiany wyglądu wiersza wprowadzaj w obu wersjach
   (`LessonRow` i `DayPlanClassic.row`). Na starszym emulatorze (wersja debug) wersję klasyczną włączysz
   plikiem `shared_prefs/widget_dev.xml` z treścią `<map><boolean name="day_plan_classic" value="true" /></map>`

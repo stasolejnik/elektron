@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import pl.zse.bydgoszcz.elektron.domain.model.MoreMenu
@@ -154,6 +156,12 @@ class DockState(initialBar: List<String>, initialPanel: List<String>) {
         savedBar = newBar; savedPanel = newPanel
         if (!dragging && !pending) { bar = newBar; panel = newPanel }
         if (MoreMenu.ROUTE !in newBar) open = false
+    }
+
+    /** Środek przycisku "Więcej" jako część szerokości pasku (nad nim stoi panel). */
+    fun moreCenter(): Float {
+        val index = bar.indexOf(MoreMenu.ROUTE)
+        return if (index < 0) 0.5f else NavigationOrder.slotLeft(index, 1f, bar.size, rtl) + 0.5f / bar.size
     }
 
     /** Czy [route] może trafić do panelu: nie "Więcej" i na pasku zostaje choć jedna zakładka. */
@@ -426,7 +434,8 @@ fun ElektronBottomBar(
 /**
  * Panel "Więcej" nad dolnym paskiem: siatka ikon jak folder na Androidzie. Dotknięcie otwiera zakładkę,
  * przytrzymanie i przeciągnięcie zmienia kolejność albo przenosi ikonę na pasek. Rysowany w obszarze treści
- * (dolna krawędź nad paskiem), z przyciemnieniem, które zamyka panel po dotknięciu.
+ * (dolna krawędź nad paskiem), z przyciemnieniem, które zamyka panel po dotknięciu. Bez podpowiedzi panel jest tak
+ * szeroki, jak wymaga liczba ikon, i stoi nad przyciskiem "Więcej"; z podpowiedzią zajmuje całą szerokość.
  */
 @Composable
 fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (String) -> Unit,
@@ -450,92 +459,132 @@ fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (Stri
     }
     val latestCommitLocal by rememberUpdatedState(commit)
     val cellHeight = barHeight()
+    val items = dock.panel
+    val hintText = hint(if (items.isEmpty()) "Przytrzymaj ikonę na pasku i upuść ją na „Więcej”, aby ją tu przenieść."
+        else "Przytrzymaj ikonę, aby zmienić kolejność albo przenieść ją na pasek.")
+    val wanted = PanelPlace(
+        cells = when {
+            hintText != null -> dock.columns
+            items.isEmpty() -> EMPTY_PANEL_CELLS
+            else -> minOf(items.size, dock.columns)
+        },
+        center = dock.moreCenter()
+    )
+    // W trakcie przeciągania panel może tylko urosnąć - zwężony albo przesunięty uciekałby spod palca.
+    val held = remember { arrayOf(wanted) }
+    held[0] = if (dock.dragging) held[0].copy(cells = maxOf(held[0].cells, wanted.cells)) else wanted
+    val place = held[0]
     AnimatedVisibility(visible, modifier = Modifier.align(Alignment.BottomCenter),
-        // Płynne rozwinięcie od pasku: wysokość, lekkie powiększenie od dołu i przenikanie w jednym tempie.
+        // Płynne rozwinięcie od przycisku "Więcej": wysokość, lekkie powiększenie i przenikanie w jednym tempie.
         enter = expandVertically(tween(340, easing = FastOutSlowInEasing), expandFrom = Alignment.Bottom) +
             scaleIn(tween(340, easing = FastOutSlowInEasing), initialScale = 0.92f,
-                transformOrigin = TransformOrigin(0.5f, 1f)) + fadeIn(tween(260)),
+                transformOrigin = TransformOrigin(place.center, 1f)) + fadeIn(tween(260)),
         exit = shrinkVertically(tween(260, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Bottom) +
-            scaleOut(tween(260), targetScale = 0.94f, transformOrigin = TransformOrigin(0.5f, 1f)) +
+            scaleOut(tween(260), targetScale = 0.94f, transformOrigin = TransformOrigin(place.center, 1f)) +
             fadeOut(tween(200))) {
-        Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-            .onGloballyPositioned { dock.panelRect = it.boundsInWindow() }.tourTarget("more:panel"),
-            shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 3.dp, shadowElevation = 6.dp) {
-            // Bez nagłówka "Więcej" - panel wyjaśnia sam przycisk pod nim.
-            Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) {
-                val items = dock.panel
-                val rows = ((items.size + dock.columns - 1) / dock.columns).coerceAtLeast(1)
-                BoxWithConstraints(Modifier.fillMaxWidth().height(cellHeight * rows)) {
-                    val widthPx = constraints.maxWidth.toFloat()
-                    val cellWidth = maxWidth / dock.columns
-                    val cellHeightPx = with(density) { cellHeight.toPx() }
-                    dock.cellHeightPx = cellHeightPx
-                    var origin by remember { mutableStateOf(Offset.Zero) }
-                    val labelStyle = rememberLabelStyle(items.mapNotNull { r -> bottomDestination(r)?.let { caption(r, it.label) } }, cellWidth)
-                    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow(); dock.panelGridRect = it.boundsInWindow() }
-                        .pointerInput(widthPx, cellHeightPx, dock.rtl) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { point ->
-                                    if (!dock.pending && dock.panel.isNotEmpty()) {
-                                        val index = dock.gridIndex(point.x, point.y, dock.panel.size, widthPx)
-                                        dock.panel.getOrNull(index)?.let { dock.start(it, DockSource.PANEL, origin + point) }
-                                    }
-                                },
-                                onDrag = { change, amount -> if (dock.dragging) { change.consume(); dock.move(dock.finger + amount) } },
-                                onDragEnd = { dock.finish()?.let { (bar, panel) -> latestCommitLocal(bar, panel) } },
-                                onDragCancel = { dock.cancel() }
-                            )
-                        }) {
-                        if (items.isEmpty()) Text(hint("Przytrzymaj ikonę na pasku i upuść ją na „Więcej”, aby ją tu przenieść.") ?: "Brak ikon w „Więcej”.",
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val margin = 12.dp
+            val inset = 8.dp
+            // Siatka zawsze ma pełną szerokość (stałe komórki); węższy panel pokazuje jej środek.
+            val gridWidth = maxWidth - (margin + inset) * 2
+            val cellWidth = gridWidth / dock.columns
+            val panelSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+            val panelWidth = animateFloatAsState(with(density) { (cellWidth * place.cells + inset * 2).toPx() }, panelSpring, label = "panelWidth")
+            val panelCenter = animateFloatAsState(place.center, panelSpring, label = "panelCenter")
+            Surface(Modifier.padding(vertical = 8.dp)
+                // Animowane wartości odczytane dopiero przy układaniu - bez ponownego składania panelu w każdej klatce.
+                .layout { measurable, constraints ->
+                    val side = margin.roundToPx()
+                    val width = panelWidth.value.roundToInt().coerceIn(0, constraints.maxWidth - 2 * side)
+                    val panel = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                    val left = (panelCenter.value * constraints.maxWidth - width / 2f).roundToInt()
+                        .coerceIn(side, constraints.maxWidth - side - width)
+                    layout(constraints.maxWidth, panel.height) { panel.place(left, 0) }
+                }
+                .onGloballyPositioned { dock.panelRect = it.boundsInWindow() }.tourTarget("more:panel"),
+                shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 3.dp, shadowElevation = 6.dp) {
+                // Bez nagłówka "Więcej" - panel wyjaśnia sam przycisk pod nim.
+                Column(Modifier.padding(horizontal = inset, vertical = 12.dp)) {
+                    val rows = ((items.size + dock.columns - 1) / dock.columns).coerceAtLeast(1)
+                    Box(Modifier.fillMaxWidth().height(cellHeight * rows), contentAlignment = Alignment.Center) {
+                        val widthPx = with(density) { gridWidth.toPx() }
+                        val cellHeightPx = with(density) { cellHeight.toPx() }
+                        dock.cellHeightPx = cellHeightPx
+                        var origin by remember { mutableStateOf(Offset.Zero) }
+                        val labelStyle = rememberLabelStyle(items.mapNotNull { r -> bottomDestination(r)?.let { caption(r, it.label) } }, cellWidth)
+                        if (items.isEmpty()) Text(hintText ?: "Brak ikon w „Więcej”.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp))
-                        items.forEachIndexed { index, route ->
-                            val dest = bottomDestination(route) ?: return@forEachIndexed
-                            key(route) {
-                                // Rzędy wyśrodkowane (3 ikony na środku, nie przy lewej krawędzi).
-                                val x by animateFloatAsState(dock.cellLeft(index, items.size, widthPx),
-                                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium), label = "panelX")
-                                val y by animateFloatAsState((index / dock.columns) * cellHeightPx,
-                                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium), label = "panelY")
-                                val interaction = remember { MutableInteractionSource() }
-                                val selected = currentRoute == route
-                                Box(Modifier.align(AbsoluteAlignment.TopLeft).width(cellWidth).height(cellHeight)
-                                    .graphicsLayer { translationX = x; translationY = y; alpha = if (dock.dragged == route) 0f else 1f }
-                                    .clickable(interactionSource = interaction, indication = null, enabled = !dock.dragging && !dock.pending,
-                                        role = Role.Tab) { dock.open = false; onNavigate(route) }
-                                    .semantics(mergeDescendants = true) {
-                                        this.selected = selected
-                                        contentDescription = dest.label
-                                        stateDescription = "W Więcej, pozycja ${index + 1} z ${items.size}"
-                                        customActions = buildList {
-                                            if (!dock.pending && index > 0) add(CustomAccessibilityAction("Przesuń wcześniej") {
-                                                latestCommitLocal(dock.bar, NavigationOrder.move(dock.panel, route, index - 1)); true
-                                            })
-                                            if (!dock.pending && index < dock.panel.lastIndex) add(CustomAccessibilityAction("Przesuń później") {
-                                                latestCommitLocal(dock.bar, NavigationOrder.move(dock.panel, route, index + 1)); true
-                                            })
-                                            if (!dock.pending) add(CustomAccessibilityAction("Przenieś na pasek") {
-                                                val more = dock.bar.indexOf(MoreMenu.ROUTE).coerceAtLeast(0)
-                                                latestCommitLocal(dock.bar.toMutableList().apply { add(more, route) }, dock.panel - route); true
-                                            })
+                            textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp))
+                        Box(Modifier.wrapContentWidth(unbounded = true).width(gridWidth).fillMaxHeight()
+                            // Cała siatka, także część schowana poza krawędzią węższego panelu (boundsInWindow by ją przycięło).
+                            .onGloballyPositioned { origin = it.positionInWindow(); dock.panelGridRect = Rect(origin, it.size.toSize()) }
+                            .pointerInput(widthPx, cellHeightPx, dock.rtl) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { point ->
+                                        if (!dock.pending && dock.panel.isNotEmpty()) {
+                                            val index = dock.gridIndex(point.x, point.y, dock.panel.size, widthPx)
+                                            dock.panel.getOrNull(index)?.let { dock.start(it, DockSource.PANEL, origin + point) }
                                         }
-                                    }.padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.TopCenter) {
-                                    DockIcon(dest, selected, lifted = false, highlighted = false, width = cellWidth,
-                                        labelStyle = labelStyle, interaction = interaction)
+                                    },
+                                    onDrag = { change, amount -> if (dock.dragging) { change.consume(); dock.move(dock.finger + amount) } },
+                                    onDragEnd = { dock.finish()?.let { (bar, panel) -> latestCommitLocal(bar, panel) } },
+                                    onDragCancel = { dock.cancel() }
+                                )
+                            }) {
+                            items.forEachIndexed { index, route ->
+                                val dest = bottomDestination(route) ?: return@forEachIndexed
+                                key(route) {
+                                    // Rzędy wyśrodkowane (3 ikony na środku, nie przy lewej krawędzi).
+                                    val x by animateFloatAsState(dock.cellLeft(index, items.size, widthPx),
+                                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium), label = "panelX")
+                                    val y by animateFloatAsState((index / dock.columns) * cellHeightPx,
+                                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium), label = "panelY")
+                                    val interaction = remember { MutableInteractionSource() }
+                                    val selected = currentRoute == route
+                                    Box(Modifier.align(AbsoluteAlignment.TopLeft).width(cellWidth).height(cellHeight)
+                                        .graphicsLayer { translationX = x; translationY = y; alpha = if (dock.dragged == route) 0f else 1f }
+                                        .clickable(interactionSource = interaction, indication = null, enabled = !dock.dragging && !dock.pending,
+                                            role = Role.Tab) { dock.open = false; onNavigate(route) }
+                                        .semantics(mergeDescendants = true) {
+                                            this.selected = selected
+                                            contentDescription = dest.label
+                                            stateDescription = "W Więcej, pozycja ${index + 1} z ${items.size}"
+                                            customActions = buildList {
+                                                if (!dock.pending && index > 0) add(CustomAccessibilityAction("Przesuń wcześniej") {
+                                                    latestCommitLocal(dock.bar, NavigationOrder.move(dock.panel, route, index - 1)); true
+                                                })
+                                                if (!dock.pending && index < dock.panel.lastIndex) add(CustomAccessibilityAction("Przesuń później") {
+                                                    latestCommitLocal(dock.bar, NavigationOrder.move(dock.panel, route, index + 1)); true
+                                                })
+                                                if (!dock.pending) add(CustomAccessibilityAction("Przenieś na pasek") {
+                                                    val more = dock.bar.indexOf(MoreMenu.ROUTE).coerceAtLeast(0)
+                                                    latestCommitLocal(dock.bar.toMutableList().apply { add(more, route) }, dock.panel - route); true
+                                                })
+                                            }
+                                        }.padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.TopCenter) {
+                                        DockIcon(dest, selected, lifted = false, highlighted = false, width = cellWidth,
+                                            labelStyle = labelStyle, interaction = interaction)
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                hint(if (items.isEmpty()) "" else "Przytrzymaj ikonę, aby zmienić kolejność albo przenieść ją na pasek.")?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, start = 8.dp, end = 8.dp))
+                    if (hintText != null && items.isNotEmpty()) {
+                        Text(hintText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, start = 8.dp, end = 8.dp))
+                    }
                 }
             }
         }
     }
 }
+
+/** Szerokość panelu "Więcej" w komórkach i jego środek jako część szerokości ekranu. */
+private data class PanelPlace(val cells: Int, val center: Float)
+
+/** Pusty panel: miejsce na napis "Brak ikon w „Więcej”.". */
+private const val EMPTY_PANEL_CELLS = 3
 
 /**
  * Przeciągana ikona ponad paskiem i panelem (rysowana raz, w jednej warstwie, więc płynnie przechodzi
