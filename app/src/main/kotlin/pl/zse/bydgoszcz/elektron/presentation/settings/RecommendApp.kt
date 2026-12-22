@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.Canvas
@@ -28,10 +30,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import io.nayuki.qrcodegen.QrCode
 import pl.zse.bydgoszcz.elektron.R
@@ -63,12 +68,15 @@ internal fun logoHole(size: Int): IntRange {
 @Composable
 internal fun RecommendDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
+    // W poziomie kod maleje do wysokości okna - ma być widoczny cały, bo inaczej nie da się go zeskanować.
+    val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val side = (height - 190.dp).coerceIn(140.dp, 232.dp)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Poleć eLektron") },
         text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                QrWithLogo(Modifier.size(232.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                QrWithLogo(Modifier.size(side))
                 Text(
                     "Zeskanuj kod aparatem telefonu, aby otworzyć repozytorium eLektronu na GitHubie.",
                     Modifier.padding(top = 16.dp),

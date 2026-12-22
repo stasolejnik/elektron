@@ -151,4 +151,41 @@ class SubstitutionDisplayTest {
         // Bez zastępcy - informacja szkoły jak dotąd.
         assertNull(SubstitutionDisplay.lesson(sub("Zajęcia Świetlicowe", null, "historia")))
     }
+
+    /** Zapisy z grudnia 2026: dopisek o klasie, nauczycielu i dniu nie jest częścią nazwy lekcji. */
+    @Test
+    fun wordsAroundTheLessonNameAreNotTheLesson() {
+        listOf(
+            "cała klasa j.angielski" to "j.angielski",
+            "j.niemiecki -cała klasa" to "j.niemiecki",
+            "sys.baz.dan. z p. Nowak" to "sys.baz.dan"
+        ).forEach { (notes, lesson) ->
+            val s = sub("211", "M. Zelek", notes)
+            assertEquals(notes, lesson, SubstitutionDisplay.lesson(s))
+            assertEquals(notes, SubstitutionDisplay.notes(s))
+        }
+        val moved = sub("211", "M. Zelek", "z piątu z 0 h lek.")
+        assertNull(SubstitutionDisplay.lesson(moved))
+        assertEquals("M. Zelek", SubstitutionDisplay.headline(moved))
+        // Nazwa zaczynająca się na "z" to nadal lekcja.
+        assertEquals("zaj.z wych", SubstitutionDisplay.lesson(sub("211", "M. Zelek", "zaj.z wych.")))
+    }
+
+    /** Uwaga, która jest samą nazwą lekcji z kropką, jest już w nagłówku. */
+    @Test
+    fun lessonNameWithADotIsNotRepeatedInNotes() {
+        assertNull(SubstitutionDisplay.notes(sub("211", "M. Zelek", "syst.oper.")))
+        assertNull(SubstitutionDisplay.notes(sub("211", "M. Zelek", "bizn. i zarz.")))
+        assertEquals("za nieobecny oddział", SubstitutionDisplay.notes(sub("211", "M. Zelek", "za nieobecny oddział; syst.oper.")))
+    }
+
+    /** Krótka nazwa lekcji z uwag to nie sala ("s. fizyka" w planie tygodnia); sama sala bez zastępcy - z "s.". */
+    @Test
+    fun onlyABareRoomGetsTheRoomPrefix() {
+        assertEquals("fizyka", SubstitutionDisplay.headline(sub("105", "K. Wieczorek", "fizyka")))
+        assertEquals("wf", SubstitutionDisplay.headline(sub("Hala1", "K. Wieczorek", "wf")))
+        assertEquals("K. Lis", SubstitutionDisplay.headline(sub("105", "K. Lis")))
+        assertEquals("s. 216", Rooms.plain(SubstitutionDisplay.headline(sub("216", null))))
+        assertEquals("Zajęcia Świetlicowe", SubstitutionDisplay.headline(sub("Zajęcia Świetlicowe", null)))
+    }
 }

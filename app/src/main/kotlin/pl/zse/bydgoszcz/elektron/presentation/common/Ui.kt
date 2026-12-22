@@ -40,14 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
-import kotlinx.coroutines.Job
-import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.gestures.ScrollableDefaults
-import kotlinx.coroutines.launch
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.TopAppBar
@@ -187,46 +179,6 @@ fun LargeTitleBar(
             scrolledContainerColor = MaterialTheme.colorScheme.background
         )
     )
-}
-
-/**
- * Przewijanie listy zagnieżdżonej w innym przewijanym ekranie (np. lista klas w Ustawieniach)
- * TAK, żeby rusza się wyłącznie ta lista.
- *
- * Standardowe zagnieżdżone przewijanie w Compose przekazuje ruch rodzicom — i to zanim
- * dostanie go wewnętrzna lista (tak zwija się duży tytuł), a nadmiar po dojechaniu do
- * końca listy przewija cały ekran. Tutaj gest obsługujemy sami: przewijamy listę
- * bezpośrednio (dispatchRawDelta, z pominięciem zagnieżdżonego przewijania) i zużywamy
- * zdarzenia dotyku, więc ekran pod spodem ich nie widzi. Rzut palcem: domyślny fling.
- *
- * Lista musi mieć userScrollEnabled = false (żeby sama nie rozsyłała ruchu do rodziców).
- * Tapnięcia działają normalnie — gest przejmujemy dopiero po przekroczeniu progu ruchu.
- */
-fun Modifier.isolatedVerticalScroll(state: LazyListState): Modifier = composed {
-    val scope = rememberCoroutineScope()
-    val fling = ScrollableDefaults.flingBehavior()
-    val flingJob = remember { arrayOfNulls<Job>(1) }
-    this.pointerInput(state) {
-        val tracker = VelocityTracker()
-        detectVerticalDragGestures(
-            onDragStart = {
-                flingJob[0]?.cancel()          // dotknięcie zatrzymuje trwający rzut
-                tracker.resetTracking()
-            },
-            onVerticalDrag = { change, dragAmount ->
-                change.consume()
-                tracker.addPosition(change.uptimeMillis, change.position)
-                state.dispatchRawDelta(-dragAmount)
-            },
-            onDragEnd = {
-                val velocity = tracker.calculateVelocity().y
-                flingJob[0] = scope.launch {
-                    state.scroll { with(fling) { performFling(-velocity) } }
-                }
-            },
-            onDragCancel = { tracker.resetTracking() }
-        )
-    }
 }
 
 /** Największa szerokość treści ekranu na tablecie i w poziomie - dłuższe linie i karty są nieczytelne. */

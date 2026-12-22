@@ -276,7 +276,8 @@ na stronie głównej (każdą osobno).
 - **Opóźnienia na żywo:** znaczek przy godzinie („+2 min”, „na czas”), gdy BUSearch śledzi pojazd. Spóźniony kurs
   zostaje na liście do faktycznego odjazdu.
 - **Gdzie jest pojazd:** dotknij kursu, aby zobaczyć autobus albo tramwaj na mapie, jego trasę i liczbę przystanków
-  do Twojego. Działa, gdy BUSearch śledzi pojazd, zwykle kilkanaście minut przed odjazdem.
+  do Twojego. Działa, gdy BUSearch śledzi pojazd, zwykle kilkanaście minut przed odjazdem. Otwarte okno samo
+  pokaże pozycję, gdy śledzenie się zacznie, a przy braku nowych danych poda godzinę ostatniej pozycji.
 - **Odświeżanie:** przeciągnij listę w dół. Kolejne kursy pokaże **Pokaż więcej** albo przeciągnięcie w górę
   na końcu listy.
 - **Wybór przystanku:** wyszukiwarka albo mapa. Przytrzymanie przystanku w „Ostatnich” usuwa go z listy.
@@ -286,7 +287,8 @@ Przejazdy wymagają internetu i nie korzystają z lokalizacji telefonu.
 ## Ogłoszenia
 
 Zakładka pokazuje wpisy ze strony szkoły z wyszukiwaniem i **ulubionymi** (ikona zakładki). Ogłoszenie otwiera
-się w aplikacji, ze zdjęciami. Na górze listy są informacje szkoły na dziś i kolejne dni.
+się w aplikacji, ze zdjęciami. Gdy szkoła poprawi wpis, po otwarciu pobierze się nowa treść. Na górze listy są
+informacje szkoły na dziś i kolejne dni.
 
 Bez internetu **Pokaż więcej** odsłania kolejne ogłoszenia zapisane w telefonie. Wyszukiwanie obejmuje od razu
 całą zapisaną listę. Wpisy z dopiskiem „Dostępne offline” przeczytasz w całości. Pozostałe otwierają się
@@ -344,9 +346,9 @@ najważniejsze zmiany.
 
 ## Dni wolne i nowy rok szkolny
 
-Strona szkoły pokazuje stały plan także w święta i przerwy. eLektron zna święta ustawowe, przerwy świąteczne,
-ferie zimowe w województwie kujawsko-pomorskim i wakacje, a dla klas piątych koniec zajęć w ostatni piątek
-kwietnia. W takie dni nie ma przypomnień ani powiadomienia na żywo. Dni wolnych ustalanych przez dyrektora
+Strona szkoły pokazuje stały plan także w święta i przerwy. eLektron zna święta ustawowe, Dzień Edukacji
+Narodowej (14 października), przerwy świąteczne, ferie zimowe w województwie kujawsko-pomorskim i wakacje,
+a dla klas piątych koniec zajęć w ostatni piątek kwietnia. W takie dni nie ma przypomnień ani powiadomienia na żywo. Dni wolnych ustalanych przez dyrektora
 aplikacja nie zna z góry.
 
 Gdy na początku roku szkolnego zmieni się lista klas i Twojej klasy nie ma albo jej miejsce zajęła inna,

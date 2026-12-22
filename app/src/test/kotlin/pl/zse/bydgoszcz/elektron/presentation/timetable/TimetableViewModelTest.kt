@@ -348,4 +348,35 @@ class TimetableViewModelTest {
         assertTrue(vm.refreshMessage.value!!.contains("Nie udało się zapisać"))
     }
 
+    /** Aplikacja zostawiona na noc: nowy dzień nie zabiera z dnia otwartego przed chwilą, ale bez niego ustawia dzień startowy. */
+    @Test fun newDayKeepsTheDayOpenedAMomentAgo() = runTest(dispatcher) {
+        try {
+            AppClock.simulate(day.atTime(17, 30))
+            repo.lessons.value = listOf(lesson(3, "pol"), lesson(3, "pol").copy(id = "n", date = day.plusDays(1)),
+                lesson(3, "pol").copy(id = "m", date = day.plusDays(2)))
+            val vm = viewModel()
+            advanceUntilIdle()
+            assertEquals(day.plusDays(1), vm.currentAnchor)
+            // Bez zmiany daty (obrót ekranu, powrót na zakładkę) - nic.
+            val jump = vm.openingJump.value?.id
+            vm.onToday(day)
+            advanceUntilIdle()
+            assertEquals(jump, vm.openingJump.value?.id)
+
+            AppClock.simulate(day.plusDays(1).atTime(18, 0))
+            vm.openDay(day.plusDays(2))            // karta "Następna lekcja · Jutro"
+            vm.onToday(day.plusDays(1))            // plan dopiero teraz widzi nową datę
+            advanceUntilIdle()
+            assertEquals(day.plusDays(2), vm.openingJump.value?.day)
+            assertEquals(day.plusDays(2), vm.currentAnchor)
+
+            // Bez otwartej lekcji: po lekcjach następny dzień, nie miniony.
+            val other = viewModel()
+            advanceUntilIdle()
+            AppClock.simulate(day.plusDays(2).atTime(8, 0))
+            other.onToday(day.plusDays(2))
+            advanceUntilIdle()
+            assertEquals(day.plusDays(2), other.openingJump.value?.day)
+        } finally { AppClock.reset() }
+    }
 }

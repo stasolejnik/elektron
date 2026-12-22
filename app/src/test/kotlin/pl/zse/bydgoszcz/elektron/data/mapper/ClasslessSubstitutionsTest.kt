@@ -170,4 +170,12 @@ class ClasslessSubstitutionsTest {
         assertEquals(listOf("4A"), ClasslessSubstitutions.classesInNotes("4A - lekcja w s. 218; 2C - zgodnie z planem", known))
         assertEquals(listOf("4A"), ClasslessSubstitutions.classesInNotes("4A przychodzi na 3 lekcję. Bez zmian dla 2C i 3D", known))
     }
+
+    /** "kl.4A" bez spacji po skrócie; data i godzina z kropką to nadal nie klasa. */
+    @Test fun classRightAfterTheAbbreviation() {
+        val known = setOf("4A", "2B", "1H")
+        assertEquals(listOf("4A", "2B"), ClasslessSubstitutions.classesInNotes("kl.4A i Kl.2b w auli", known))
+        assertEquals(listOf("1H"), ClasslessSubstitutions.classesInNotes("razem z kl.1h", known))
+        assertEquals(emptyList<String>(), ClasslessSubstitutions.classesInNotes("od godz. 10.4a", known))
+    }
 }

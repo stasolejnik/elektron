@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
 import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
 import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
@@ -239,7 +240,7 @@ private fun ScheduleDay(
                 else -> {
                     val first = schedule.bells[lessons.first().number]?.first
                     val last = schedule.bells[lessons.last().number]?.second
-                    lessonsCount(lessons.size) + (if (first != null && last != null) " · ${first.format(HM)}-${last.format(HM)}" else "")
+                    lessonsCount(lessons.size) + (if (first != null && last != null) " · ${DateTexts.hours(first, last)}" else "")
                 }
             }
             DayHeading(dayTitle(date), listOfNotNull(change?.summary(), summary).joinToString("\n"), onHeading)
@@ -326,11 +327,11 @@ private fun GapRow(gap: SchoolSchedule.Row.Gap, schedule: SchoolSchedule, focuse
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (gap.from == gap.to) "${gap.from}" else "${gap.from}–${gap.to}", style = MaterialTheme.typography.titleSmall,
+            Text(if (gap.from == gap.to) "${gap.from}" else "${gap.from}-${gap.to}", style = MaterialTheme.typography.titleSmall,
                 color = if (focused) colors.onSecondaryContainer else colors.onSurfaceVariant, modifier = Modifier.widthIn(min = 28.dp))
             Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (focused) FontWeight.SemiBold else null,
                 color = if (focused) colors.onSecondaryContainer else colors.onSurfaceVariant, modifier = Modifier.weight(1f).padding(start = 8.dp))
-            if (from != null && to != null) Text("${from.format(HM)}–${to.format(HM)}", style = MaterialTheme.typography.bodyMedium,
+            if (from != null && to != null) Text(DateTexts.hours(from, to), style = MaterialTheme.typography.bodyMedium,
                 color = if (focused) colors.onSecondaryContainer else colors.onSurfaceVariant)
         }
     }

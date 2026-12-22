@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,7 +38,7 @@ internal fun LessonNotesLibrary(notes: List<LessonNote>, viewModel: LessonNotesV
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 600.dp), contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("Moje notatki", style = MaterialTheme.typography.headlineSmall) }
+            item { Text("Moje notatki", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() }) }
             if (deleting == null) error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             if (notes.isEmpty()) item { Text("Brak notatek w wybranej klasie. Przytrzymaj przyszłą lekcję w planie, aby dodać pierwszą.") }
             items(sortedNotes, key = { it.key }) { note ->

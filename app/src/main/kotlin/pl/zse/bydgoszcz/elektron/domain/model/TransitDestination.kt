@@ -67,6 +67,8 @@ internal object TransitStops {
     fun originKey(origin: TransitDestination, nearby: Boolean): String = if (nearby) "${origin.key}+okolica" else origin.key
 
     private val POLE_NUMBER = Regex("\\s+#\\d+$")
+    private val ACCENTS = Regex("\\p{M}+")
+    private val SPACES = Regex("\\s+")
 
     /** Nazwa bez numeru słupka BUSearch ("Rycerska #2" -> "Rycerska"). */
     fun baseName(name: String): String = name.trim().replace(POLE_NUMBER, "")
@@ -76,7 +78,7 @@ internal object TransitStops {
      * zapisanych bez znaków ("Rondo Fordonskie" obok "Rondo Fordońskie", "Przyłeki - Cicha") - to ten sam przystanek.
      */
     fun nameKey(name: String): String = Normalizer.normalize(baseName(name).replace('ł', 'l').replace('Ł', 'L'),
-        Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
+        Normalizer.Form.NFD).replace(ACCENTS, "").replace(SPACES, " ").lowercase(Locale.ROOT)
 
     /** Z wariantów jednej nazwy ten z polskimi znakami ("Rondo Fordońskie", nie "Rondo Fordonskie"). */
     fun preferredName(names: Collection<String>): String =

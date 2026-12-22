@@ -131,7 +131,9 @@ class SchoolSchedulesRepository @Inject constructor(
      */
     suspend fun cachedAll(ids: List<String>): Batch = withContext(Dispatchers.IO) {
         val started = SystemClock.elapsedRealtime()
-        val loaded = ids.distinct().mapNotNull { cached(it) }
+        // Ok. 70 sal: odczyt i parsowanie po kilka naraz, nie jeden za drugim.
+        val gate = Semaphore(PARALLEL)
+        val loaded = coroutineScope { ids.distinct().map { id -> async { gate.withPermit { cached(id) } } }.awaitAll() }.filterNotNull()
         Log.i(TAG, "Zapisane plany: ${loaded.size} z ${ids.size} w ${SystemClock.elapsedRealtime() - started} ms")
         Batch(loaded.associateBy { it.schedule.id }, ids.distinct().size - loaded.size, pageChanged = loaded.any { it.pageChanged })
     }

@@ -167,7 +167,7 @@ internal fun SettingsHome(
                         if (wallpaper) "$theme · kolory z tapety"
                         else "$theme · ${ACCENT_LABELS[state.accent.color].orEmpty().lowercase()} · ${LOOK_LABELS[state.baseLook.look].orEmpty().lowercase()}") { onOpen(SettingsPage.LOOK) }
                     CategoryDivider()
-                    CategoryRow(Icons.Outlined.CalendarMonth, "Plan lekcji", "Nazwy przedmiotów i nauczycieli, kolory") { onOpen(SettingsPage.PLAN) }
+                    CategoryRow(Icons.Outlined.CalendarMonth, "Plan lekcji", "Przedmioty, nauczyciele, kolory") { onOpen(SettingsPage.PLAN) }
                     CategoryDivider()
                     CategoryRow(Icons.Outlined.DirectionsBus, "Przejazdy",
                         if (transit.visible || transit.showOnDashboard) transit.destination?.name ?: "Wybierz swój przystanek" else "Wyłączone") { onOpen(SettingsPage.TRANSIT) }
@@ -222,7 +222,7 @@ internal fun CategoryRow(icon: ImageVector, title: String, summary: String,
             Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
             Text(summary, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                 fontWeight = if (warning) FontWeight.SemiBold else null,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(22.dp))
     }

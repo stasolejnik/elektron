@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.announcements
 
+import androidx.compose.material3.ButtonDefaults
 import pl.zse.bydgoszcz.elektron.presentation.common.SearchField
 import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
@@ -91,7 +92,8 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
             title = { Text("Usunąć wszystkie z ulubionych?") },
             text = { Text("Usuniesz wszystkie zakładki, również te ukryte przez wyszukiwanie. Ogłoszenia i pobrana treść pozostaną w aplikacji.") },
             confirmButton = { TextButton(onClick = { confirmClear = false; viewModel.clearFavorites() },
-                enabled = !clearingFavorites) { Text("Usuń wszystkie") } },
+                enabled = !clearingFavorites, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Text("Usuń wszystkie") } },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Anuluj") } }
         )
     }

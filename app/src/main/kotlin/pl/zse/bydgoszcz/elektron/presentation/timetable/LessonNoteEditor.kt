@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
 
 import androidx.compose.foundation.layout.*
@@ -37,7 +39,7 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = sheetState) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Notatka do lekcji", style = MaterialTheme.typography.headlineSmall)
+            Text("Notatka do lekcji", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             Text(lesson.groups.mapNotNull { LocalPersonalization.current.subjectName(it.subject) }.distinct().joinToString(" / ").ifBlank { "Lekcja" },
                 style = MaterialTheme.typography.titleMedium)
             Text("${lesson.date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))} · ${lesson.number}. lekcja · ${lesson.timeFrom}",
@@ -76,10 +78,10 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
         }
     }
     if (confirmDelete && note != null) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Usunąć notatkę?") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.delete(note, onDismiss) }) { Text("Usuń") } },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.delete(note, onDismiss) }) { Text("Usuń", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Anuluj") } })
     if (confirmDiscard) AlertDialog(onDismissRequest = { confirmDiscard = false }, title = { Text("Odrzucić niezapisane zmiany?") },
-        confirmButton = { TextButton(onClick = { confirmDiscard = false; onDismiss() }) { Text("Odrzuć") } },
+        confirmButton = { TextButton(onClick = { confirmDiscard = false; onDismiss() }) { Text("Odrzuć", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Wróć do notatki") } })
 }
 
@@ -118,17 +120,17 @@ internal fun RestoredNoteDraft(viewModel: LessonNotesViewModel) {
     ModalBottomSheet(onDismissRequest = { discard = true }, sheetState = rememberNoteSheetState(true, false) { discard = true }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Zachowany szkic notatki", style = MaterialTheme.typography.headlineSmall)
+            Text("Zachowany szkic notatki", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             Text("Nie udało się odnaleźć lekcji. Skopiuj treść, zanim odrzucisz szkic.")
             SelectionContainer { Text(text) }
             FlowRow {
                 TextButton(onClick = { copyText(text) }) { Text("Kopiuj szkic") }
-                TextButton(onClick = { discard = true }) { Text("Odrzuć szkic") }
+                TextButton(onClick = { discard = true }) { Text("Odrzuć szkic", color = MaterialTheme.colorScheme.error) }
             }
         }
     }
     if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("Odrzucić zachowany szkic?") },
-        confirmButton = { TextButton(onClick = { viewModel.closeEditor() }) { Text("Odrzuć") } },
+        confirmButton = { TextButton(onClick = { viewModel.closeEditor() }) { Text("Odrzuć", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { discard = false }) { Text("Wróć") } })
 }
 

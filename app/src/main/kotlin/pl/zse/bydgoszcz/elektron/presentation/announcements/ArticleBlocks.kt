@@ -360,10 +360,12 @@ internal object ArticleBlocks {
             if (parts.size != 2) null else parts[0].trim().lowercase() to parts[1].trim().lowercase().removeSuffix("!important").trim()
         }?.toMap().orEmpty()
 
+    private val CSS_SIZE = Regex("^([0-9]*\\.?[0-9]+)\\s*(px|pt|em|rem|%)$")
+
     /** "18pt", "24px", "1.2em", "120%", "large" albo <font size="5"> - względem 16 px. */
     private fun fontScale(css: String?, fontSize: String?): Float? {
         val value = css?.let { size ->
-            Regex("^([0-9]*\\.?[0-9]+)\\s*(px|pt|em|rem|%)$").find(size)?.destructured?.let { (number, unit) ->
+            CSS_SIZE.find(size)?.destructured?.let { (number, unit) ->
                 val n = number.toFloatOrNull() ?: return@let null
                 when (unit) {
                     "px" -> n / 16f

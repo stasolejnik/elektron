@@ -42,7 +42,7 @@ class TimetableShareTest {
             4, "1D", null, "Uczniowie zwolnieni", null, null, "Jan Kowalski"))
         val outside = lesson(9).copy(date = day.plusWeeks(1))
         val text = TimetableShare.weekText(day.plusDays(2), listOf(friday, outside, tuesday, lesson(1)))
-        assertTrue(text.contains("05.10.2026–09.10.2026"))
+        assertTrue(text.contains("05.10.2026-09.10.2026"))
         assertTrue(text.contains("wtorek, 06.10.2026"))
         assertTrue(text.contains("środa, 07.10.2026"))
         assertTrue(text.contains("piątek, 09.10.2026"))

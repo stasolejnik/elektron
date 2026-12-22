@@ -57,7 +57,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.res.Configuration
 import java.time.temporal.ChronoUnit
-import java.util.Objects
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -159,9 +158,7 @@ class DayPlanWidget internal constructor(private val tickState: WidgetSnapshot<W
             val now = AppClock.time().truncatedTo(ChronoUnit.MINUTES)   // także "zostało X min"
             LazyColumn(GlanceModifier.fillMaxWidth().defaultWeight()) {
                 items(visible, itemId = { lesson ->
-                    dayPlanRowId(lesson.number, Objects.hash(state.date, lesson, palette,
-                        lesson.number == state.focus.number, state.isToday && lesson.timeTo <= now,
-                        now.takeIf { state.isToday && lesson.number == state.focus.number }, scale, night))
+                    dayPlanRowId(lesson.number, dayPlanRowHash(state, lesson, visible.size, now, palette, scale, night))
                 }) { lesson ->
                     LessonRow(
                         lesson = lesson,

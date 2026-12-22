@@ -120,4 +120,16 @@ class RealSubstitutionsTest {
         assertTrue(ZastepstwaParser.pageDates(cut).isNotEmpty())
         Assert.assertFalse(ZastepstwaParser.hasFooter(cut))
     }
+
+    /** Strona z 18.10.2026: jeden wiersz dla dwóch klas z etykietami grup "4I-j2,4D-j2 - Uczniowie przychodzą później". */
+    @Test
+    fun jointEntryGoesToEachClassWithItsGroup() {
+        val stream = javaClass.getResourceAsStream("/zastepstwa/2026-10-18_125043.html") ?: error("brak zasobu")
+        val result = stream.use { ZastepstwaParser.parseDetailed(Jsoup.parse(it, "ISO-8859-2", "https://zastepstwa.zse.bydgoszcz.pl/")) }
+        val joint = result.items.filter { it.lessonNumber == 2 && it.classShortName in setOf("4I", "4D") && it.roomOrInfo.startsWith("Uczniowie przychodz") }
+        assertEquals(listOf("4I" to 2, "4D" to 2), joint.map { it.classShortName to it.groupNumber })
+        assertEquals(setOf("Uczniowie przychodzą później"), joint.map { it.roomOrInfo }.toSet())
+        assertTrue(result.items.none { "j2" in it.roomOrInfo })
+        assertEquals(emptySet<String>(), result.incompleteDates)
+    }
 }

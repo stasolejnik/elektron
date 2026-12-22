@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
 import pl.zse.bydgoszcz.elektron.domain.model.FreeRooms
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import java.time.LocalDate
@@ -81,7 +82,7 @@ internal fun FreeRoomsTab(vm: SchoolPlansViewModel, onOpen: (ScheduleTarget) -> 
             val bell = state.number?.let { state.bells[it] }
             item(key = "header") {
                 Text(
-                    "${freeCount(result.free.size)} na ${state.number}. lekcji" + (bell?.let { " (${it.first.format(HM)}–${it.second.format(HM)})" } ?: ""),
+                    "${freeCount(result.free.size)} na ${state.number}. lekcji" + (bell?.let { " (${DateTexts.hours(it.first, it.second)})" } ?: ""),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp).semantics { heading() }
                 )

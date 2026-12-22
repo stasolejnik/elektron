@@ -186,7 +186,7 @@ fun SubstitutionsScreen(
                             group.label,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 2.dp)
+                            modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 2.dp).semantics { heading() }
                         )
                     }
                     // Kiedy szkoła ostatnio zmieniała stronę dla tego dnia - mały podpis, nie osobna informacja.

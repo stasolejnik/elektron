@@ -20,7 +20,7 @@
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:text="matematyka" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/widget_text" />
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="08:55–09:40 · s. 105" android:textSize="12sp" android:textColor="@color/widget_text2" />
+        android:text="08:55-09:40 · s. 105" android:textSize="12sp" android:textColor="@color/widget_text2" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="6dp"
         android:background="@drawable/widget_preview_row_bg" />
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"

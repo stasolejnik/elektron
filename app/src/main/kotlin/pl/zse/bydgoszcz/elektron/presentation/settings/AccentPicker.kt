@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,6 +46,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -146,39 +150,62 @@ internal fun CustomAccentDialog(initial: Long, onSave: (Long) -> Unit, onDismiss
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val setting = AccentSetting(AccentColor.CUSTOM, seed)
     val tones = if (dark) Accents.dark(setting) else Accents.light(setting)
+    val low = lowWindow()
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
+            // W poziomie treść jest wyższa niż okno - bez przewijania drugi suwak ściskał się do kreski.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 preview(tones)
                 Spacer(Modifier.height(20.dp))
-                Text("Odcień", style = MaterialTheme.typography.labelLarge)
-                GradientSlider(
-                    value = hue / 360f,
-                    onValueChange = { hue = it * 360f },
-                    brush = Brush.horizontalGradient(RAINBOW),
-                    thumb = Color(AccentMath.fromHsl(hue, 0.85f, 0.55f)),
-                    label = "Odcień"
-                )
-                Spacer(Modifier.height(8.dp))
-                Text("Nasycenie", style = MaterialTheme.typography.labelLarge)
-                GradientSlider(
-                    value = sat,
-                    onValueChange = { sat = it },
-                    brush = Brush.horizontalGradient(listOf(
+                ColorSliders(
+                    hue = hue, onHue = { hue = it },
+                    saturation = sat, onSaturation = { sat = it },
+                    saturationColors = listOf(
                         Color(AccentMath.fromHsl(hue, 0f, 0.55f)),
                         Color(AccentMath.fromHsl(hue, 1f, 0.5f))
-                    )),
-                    thumb = Color(seed),
-                    label = "Nasycenie"
+                    ),
+                    saturationThumb = Color(seed),
+                    sideBySide = low
                 )
             }
         },
         confirmButton = { TextButton(onClick = { onSave(seed) }) { Text("Zapisz") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } }
     )
+}
+
+/** Telefon w poziomie: w oknie dialogu zostaje ok. 180 dp na treść. */
+@Composable
+internal fun lowWindow(): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+
+/** Suwaki odcienia (0-360) i nasycenia (0-1). [sideBySide] - obok siebie, bo w niskim oknie drugi chował się pod krawędzią. */
+@Composable
+internal fun ColorSliders(hue: Float, onHue: (Float) -> Unit, saturation: Float, onSaturation: (Float) -> Unit,
+    saturationColors: List<Color>, saturationThumb: Color, sideBySide: Boolean) {
+    val hueSlider = @Composable { modifier: Modifier ->
+        Column(modifier) {
+            Text("Odcień", style = MaterialTheme.typography.labelLarge)
+            GradientSlider(value = hue / 360f, onValueChange = { onHue(it * 360f) }, brush = Brush.horizontalGradient(RAINBOW),
+                thumb = Color(AccentMath.fromHsl(hue, 0.85f, 0.55f)), label = "Odcień")
+        }
+    }
+    val saturationSlider = @Composable { modifier: Modifier ->
+        Column(modifier) {
+            Text("Nasycenie", style = MaterialTheme.typography.labelLarge)
+            GradientSlider(value = saturation, onValueChange = onSaturation, brush = Brush.horizontalGradient(saturationColors),
+                thumb = saturationThumb, label = "Nasycenie")
+        }
+    }
+    if (sideBySide) Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        hueSlider(Modifier.weight(1f))
+        saturationSlider(Modifier.weight(1f))
+    } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        hueSlider(Modifier)
+        saturationSlider(Modifier)
+    }
 }
 
 /** Podgląd: karta lekcji w stylu planu (tło wyróżnienia) i przycisk w kolorze akcentu. */
@@ -196,7 +223,7 @@ private fun Preview(tones: AccentTones) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text("Następna lekcja", style = MaterialTheme.typography.titleSmall, color = tones.onContainer)
-                Text("09:50–10:35 · s. 105", style = MaterialTheme.typography.bodySmall,
+                Text("09:50-10:35 · s. 105", style = MaterialTheme.typography.bodySmall,
                     color = tones.onContainer.copy(alpha = 0.75f))
             }
         }

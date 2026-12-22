@@ -58,12 +58,14 @@ internal object ClasslessSubstitutions {
     internal fun jointClasses(ref: String?): Set<String> {
         val result = mutableSetOf<String>()
         var number = ""
-        Regex("(\\d+)|(\\p{L})").findAll(ref.orEmpty().removePrefix("#")).forEach { m ->
+        CLASS_REF_PART.findAll(ref.orEmpty().removePrefix("#")).forEach { m ->
             if (m.groupValues[1].isNotEmpty()) number = m.groupValues[1]
             else if (number.isNotEmpty()) result += number + m.groupValues[2].uppercase(Locale.ROOT)
         }
         return result
     }
+
+    private val CLASS_REF_PART = Regex("(\\d+)|(\\p{L})")
 
     private fun normalizeClass(name: String) = name.filter { !it.isWhitespace() }.uppercase(Locale.ROOT)
 
@@ -80,8 +82,8 @@ internal object ClasslessSubstitutions {
      * ("jangielski") albo ten sam początek pierwszego słowa (co najmniej 3 litery).
      */
     fun subjectMatches(pageSubject: String?, planSubject: String?): Boolean {
-        val words = normalize(pageSubject ?: return false).split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
-        val base = normalize(LessonGroups.parse(planSubject)?.base ?: return false).replace(Regex("[^a-z]"), "")
+        val words = normalize(pageSubject ?: return false).split(NOT_LETTERS).filter { it.isNotEmpty() }
+        val base = normalize(LessonGroups.parse(planSubject)?.base ?: return false).replace(NOT_LETTERS, "")
         if (words.isEmpty() || base.isEmpty()) return false
         val initials = words.joinToString("") { it.take(1) }
         val initialsAndLast = words.dropLast(1).joinToString("") { it.take(1) } + words.last()
@@ -89,16 +91,20 @@ internal object ClasslessSubstitutions {
             (base.length >= 3 && words.first().startsWith(base)) || (words.first().length >= 3 && base.startsWith(words.first()))
     }
 
+    private val NOT_LETTERS = Regex("[^a-z]+")
+    private val NAME_BREAK = Regex("[\\s.]+")
+    private val ACCENTS = Regex("\\p{M}+")
+
     /** (imię albo inicjał, nazwisko) - bez wielkości liter i polskich znaków. */
     private fun parts(name: String): Pair<String, String>? {
-        val tokens = normalize(name).split(Regex("[\\s.]+")).filter { it.isNotEmpty() }
+        val tokens = normalize(name).split(NAME_BREAK).filter { it.isNotEmpty() }
         if (tokens.size < 2) return null
         return tokens.first() to tokens.last()
     }
 
     private fun normalize(text: String): String =
         Normalizer.normalize(text.replace('ł', 'l').replace('Ł', 'L'), Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT).trim()
+            .replace(ACCENTS, "").lowercase(Locale.ROOT).trim()
 
     /**
      * Wpisy, których nie przypisał zapisany plan klasy, a plan nieobecnego nauczyciela podaje oddziały tej lekcji:
@@ -131,7 +137,8 @@ internal object ClasslessSubstitutions {
             .map { it.copy(classShortName = "", groupNumber = null) }
     }
 
-    private val ARABIC_CLASS = Regex("(?<![\\p{L}\\d.])([1-5])(\\p{L})(?![\\p{L}\\d])")
+    // Kropka przed cyfrą to zwykle data albo godzina ("10.4"), ale "kl.4A" to klasa.
+    private val ARABIC_CLASS = Regex("(?:(?<![\\p{L}\\d.])|(?<=[kK][lL]\\.))([1-5])(\\p{L})(?![\\p{L}\\d])")
     private val ROMAN_CLASS = Regex("(?<![\\p{L}\\d])(IV|V|I{1,3}) ?(\\p{Lu})(?![\\p{L}\\d])")
     private val ROMAN = mapOf("I" to 1, "II" to 2, "III" to 3, "IV" to 4, "V" to 5)
     private val UNCHANGED_AFTER = Regex("^\\s*[-–:]?\\s*(bez\\s+zmian|normalnie|zgodnie\\s+z\\s+planem|wg\\.?\\s+planu|wed[lł]ug\\s+planu)", RegexOption.IGNORE_CASE)

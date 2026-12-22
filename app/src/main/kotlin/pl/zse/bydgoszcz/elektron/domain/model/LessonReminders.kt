@@ -82,7 +82,7 @@ object LessonReminders {
             val (what, details) = describe(release.lesson, styles)
             return what to "$details · ${release.label}"
         }
-        val hours = "${lesson.number}. lekcja, ${lesson.timeFrom}–${lesson.timeTo}"
+        val hours = "${lesson.number}. lekcja, ${DateTexts.hours(lesson.timeFrom, lesson.timeTo)}"
         val what = lesson.groups.mapNotNull { SubjectStyles.displayName(it.subject, styles) }
             .distinct().joinToString(" / ").ifBlank { lesson.note ?: "lekcja" }
         // Zastępstwo jednej z kilku grup: w tytule zajęcia z planu, w szczegółach "Grupa 2: J. Nowak · s. 211".
@@ -90,7 +90,7 @@ object LessonReminders {
         val sub = lesson.substitution
         if (sub != null) {
             // Najpierw lekcja (jak w aplikacji): "fizyka (zastępstwo)" albo lekcja z uwag ("edukacja zdrowotna
-            // (zastępstwo)"); bez zastępcy - informacja szkoły ("Zajęcia Świetlicowe"). Dawniej "zastępstwo – M. Zelek".
+            // (zastępstwo)"); bez zastępcy - informacja szkoły ("Zajęcia Świetlicowe"). Dawniej "zastępstwo - M. Zelek".
             val teacher = sub.substituteTeacher?.trim()?.takeIf { it.isNotEmpty() }
             val info = if (teacher == null) SubstitutionDisplay.info(sub) else null
             val name = SubstitutionDisplay.lesson(sub) ?: info ?: what
@@ -99,9 +99,7 @@ object LessonReminders {
                     .joinToString(" · ")
         }
         val rooms = lesson.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }
-        val teacher = lesson.groups.firstOrNull()
-            ?.let { it.teacherFullName ?: it.teacherCode ?: JointGroups.describe(it.classRef, lesson.className) }
-        return what to listOfNotNull(hours, rooms?.let { Rooms.label(it) }, teacher).joinToString(" · ")
+        return what to listOfNotNull(hours, rooms?.let { Rooms.label(it) }, JointGroups.teachers(lesson)).joinToString(" · ")
     }
 
     /** Tytuł powiadomienia liczony w chwili wyświetlenia (alarm bywa opóźniony). */

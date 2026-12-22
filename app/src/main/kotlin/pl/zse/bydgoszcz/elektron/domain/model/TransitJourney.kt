@@ -35,7 +35,6 @@ data class TransitJourney(val rides: List<TransitRide>, val walkMinutes: Int, va
     val transfers get() = rides.size - 1
     // One departure can appear in several direct/transfer variants from the planner.
     val key = rides.first().let { "${it.line}:${it.fromId}:${it.departureMs}" }
-    fun reachable(nowMs: Long) = departureMs >= nowMs + (walkMinutes + SchoolTransit.BUFFER_MINUTES) * 60_000L
     /** Ze szkoły: kiedy najpóźniej wyjść, żeby spokojnie zdążyć (dojście i zapas); [departure] - odjazd z opóźnieniem. */
     fun leaveSchoolMs(departure: Long = departureMs) = departure - (walkMinutes + SchoolTransit.BUFFER_MINUTES) * 60_000L
 }

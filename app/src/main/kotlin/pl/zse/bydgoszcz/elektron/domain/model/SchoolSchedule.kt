@@ -113,15 +113,17 @@ object ScheduleSubstitutions {
 /** Pozycja listy sal: numer (albo krótka nazwa) i reszta nazwy ze strony planu. */
 object SchoolRoomNames {
     private val GUARDIANS = Regex("\\s+-\\s*(\\p{L}{1,3}(?:\\s*,\\s*\\p{L}{1,3})*)\\s*$")
+    private val SPACES = Regex("\\s+")
+    private val COMMA = Regex("\\s*,\\s*")
 
     data class Parts(val label: String, val description: String?, val guardians: String?)
 
     /** "104 niemiecki - Ab, Cd" -> 104 / niemiecki / Ab, Cd; "Hala2 Hala Fit2" -> Hala2 / Hala Fit2. */
     fun parts(name: String): Parts {
-        val trimmed = name.trim().replace(Regex("\\s+"), " ")
+        val trimmed = name.trim().replace(SPACES, " ")
         val guardians = GUARDIANS.find(trimmed)
         val main = if (guardians != null) trimmed.substring(0, guardians.range.first).trim() else trimmed
         val label = main.substringBefore(' ')
-        return Parts(label, main.substringAfter(' ', "").trim().ifEmpty { null }, guardians?.groupValues?.get(1)?.replace(Regex("\\s*,\\s*"), ", "))
+        return Parts(label, main.substringAfter(' ', "").trim().ifEmpty { null }, guardians?.groupValues?.get(1)?.replace(COMMA, ", "))
     }
 }

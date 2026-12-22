@@ -99,4 +99,36 @@ class ZastepstwaParserTest {
         assertNull(third.groupNumber)
         assertEquals("218", third.roomOrInfo)
     }
+
+    private fun entries(vararg descriptions: String) = ZastepstwaParser.parseDetailed(Jsoup.parse(
+        "<table><tr><td>Zastępstwa w dniu 12.01.2027 wtorek</td></tr><tr><td>Anna Wzorowa</td></tr>" +
+            descriptions.joinToString("") { "<tr><td>2</td><td>$it</td><td>&nbsp;</td><td>&nbsp;</td></tr>" } + "</table>"))
+
+    /** Kilka klas w jednym opisie: osobny wpis dla każdej, z grupą z nawiasu albo z etykiety planu. */
+    @Test
+    fun severalClassesInOneDescription() {
+        fun read(text: String) = entries(text).items.map { Triple(it.classShortName, it.groupNumber, it.roomOrInfo) }
+        assertEquals(listOf(Triple("4I", 2, "Uczniowie przychodzą później"), Triple("4D", 2, "Uczniowie przychodzą później")),
+            read("4I-j2,4D-j2 - Uczniowie przychodzą później"))
+        assertEquals(listOf(Triple("1A", 1, "216"), Triple("1F", 2, "216")), read("1 A(1), 1 F(2) - 216"))
+        assertEquals(listOf(Triple("2B", 1, "Zajęcia Świetlicowe")), read("2B-1/2 - Zajęcia Świetlicowe"))
+        // Zwykłe zapisy bez zmian, także sala z literami i informacja z przecinkiem.
+        assertEquals(listOf(Triple("4I", null, "105")), read("4I - 105"))
+        assertEquals(listOf(Triple("4I", null, "105")), read("4I-105"))
+        assertEquals(listOf(Triple("4I", 2, "pc4")), read("4 I(2) - pc4"))
+        assertEquals(listOf(Triple("4I", null, "j2")), read("4I - j2"))
+        assertEquals(listOf(Triple("4I", null, "aula, 4D - razem")), read("4I - aula, 4D - razem"))
+    }
+
+    /** Wiersz dla dwóch klas nie może zasłonić innego, nieczytelnego wiersza tego dnia. */
+    @Test
+    fun jointEntryDoesNotHideAnUnreadRow() {
+        val ok = entries("4I-j2,4D-j2 - Zajęcia Świetlicowe", "2B - 105")
+        assertEquals(emptySet<String>(), ok.incompleteDates)
+        assertEquals(3, ok.items.size)
+        val html = "<table><tr><td>Zastępstwa w dniu 12.01.2027 wtorek</td></tr>" +
+            "<tr><td>2</td><td>2B - 105</td><td>&nbsp;</td><td>&nbsp;</td></tr>" +       // bez nauczyciela nad wpisem
+            "<tr><td>Anna Wzorowa</td></tr><tr><td>2</td><td>4I-j2,4D-j2 - Zajęcia Świetlicowe</td><td>&nbsp;</td><td>&nbsp;</td></tr></table>"
+        assertEquals(setOf("12.01.2027"), ZastepstwaParser.parseDetailed(Jsoup.parse(html)).incompleteDates)
+    }
 }

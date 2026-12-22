@@ -107,8 +107,11 @@ class AnnouncementsRepositoryImpl @Inject constructor(
                 val existingById = dao.getByIds(freshEntities.map { it.id }).associateBy { it.id }
                 val entities = freshEntities.map { fresh ->
                     val existing = existingById[fresh.id]
-                    if (existing == null) fresh
-                    else fresh.copy(fullHtml = existing.fullHtml ?: fresh.fullHtml, isFavorite = existing.isFavorite)
+                    if (existing == null) return@map fresh
+                    // Zmieniony tytuł albo zapowiedź = szkoła poprawiła wpis. Dawniej raz otwarte ogłoszenie zostawało na zawsze w starej wersji.
+                    val edited = existing.title != fresh.title || existing.excerpt != fresh.excerpt
+                    val saved = existing.fullHtml?.let { if (edited && ArticleContent.isCurrent(it)) ArticleContent.outdated(it) else it }
+                    fresh.copy(fullHtml = saved ?: fresh.fullHtml, isFavorite = existing.isFavorite)
                 }
                 dao.upsertAll(entities.filter { existingById[it.id] != it })
                 dao.deleteDevEntries()

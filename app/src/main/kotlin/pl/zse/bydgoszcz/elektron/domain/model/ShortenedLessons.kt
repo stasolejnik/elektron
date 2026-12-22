@@ -186,26 +186,34 @@ object ShortenedLessons {
     private fun looksLikeTime(hour: String, minute: String): Boolean =
         hour.toInt() in 6..20 && minute.length == 2 && minute.toInt() % 5 == 0
 
+    private val HOUR_ABBREVIATION = Regex("""(?i)\bgodz\.\s*(?=\d)""")
+    private val DAY_ABBREVIATION = Regex("""(?i)\bdn\.\s*(?=\d)""")
+    private val YEAR_ABBREVIATION = Regex("""(?<=[\d\s])(b?r)\.(?=\s+\p{Ll})""")
+    private val LESSON_ORDINAL = Regex("""(?i)\b(\d{1,2})\.(?=\s+(?:lekcj|godz\p{L}*\s+lekcyjn|h\b))""")
+    private val SENTENCE_END = Regex("[.!?\\n]+(?=\\s|$)|\\n")
+    private val SHORTENED_WORD = Regex("(?i)skr[oó]con\\p{L}*")
+    private val LESSON_HOUR = Regex("(?i)(\\d{1,2})\\s*h\\b")
+
     /** [date] - dzień, pod którym jest informacja; zdania o innym dniu są pomijane. */
     fun detect(text: String?, date: LocalDate? = null): Day? {
         val raw = text?.takeIf { it.isNotBlank() } ?: return null
-        val sentences = raw.replace(Regex("""(?i)\bgodz\.\s*(?=\d)"""), "godz ")
+        val sentences = raw.replace(HOUR_ABBREVIATION, "godz ")
             // "Dn. 20.11", "20.11.2026 r. zajęcia", "20 listopada br. zajęcia": kropka skrótu nie kończy zdania.
-            .replace(Regex("""(?i)\bdn\.\s*(?=\d)"""), "dnia ").replace(Regex("""(?<=[\d\s])(b?r)\.(?=\s+\p{Ll})"""), "$1")
-            .replace(Regex("""(?i)\b(\d{1,2})\.(?=\s+(?:lekcj|godz\p{L}*\s+lekcyjn|h\b))"""), "$1")
-            .split(Regex("[.!?\\n]+(?=\\s|$)|\\n")).map { it.trim() }.filter { it.isNotEmpty() }
+            .replace(DAY_ABBREVIATION, "dnia ").replace(YEAR_ABBREVIATION, "$1")
+            .replace(LESSON_ORDINAL, "$1")
+            .split(SENTENCE_END).map { it.trim() }.filter { it.isNotEmpty() }
             .filterNot { aboutOtherDay(it, date) }
         // Zaprzeczenie liczy się tylko w zdaniach o tym dniu: "W piątek lekcje nie będą skrócone" pod datą czwartku
         // nie kasuje skrócenia czwartku.
         val negated = sentences.any { NEGATION.containsMatchIn(it.lowercase()) }
         val shortSentences = if (negated) emptyList() else sentences.filter { SHORT.containsMatchIn(it.lowercase()) }
         val shortened = shortSentences.isNotEmpty()
-        val partial = shortSentences.any { mentionsPart(it.replace(Regex("(?i)skr[oó]con\\p{L}*"), "")) }
+        val partial = shortSentences.any { mentionsPart(it.replace(SHORTENED_WORD, "")) }
 
         val suspended = sentences.firstNotNullOfOrNull { s ->
             val l = s.lowercase()
             if (NOT_SUSPENDED.containsMatchIn(l)) return@firstNotNullOfOrNull null
-            if (mentionsPart(s.replace(Regex("(?i)(\\d{1,2})\\s*h\\b"), ""))) return@firstNotNullOfOrNull null
+            if (mentionsPart(s.replace(LESSON_HOUR, ""))) return@firstNotNullOfOrNull null
             findForEveryone(SUSPENDED, s)?.groupValues?.get(3)?.toIntOrNull()
                 ?: findForEveryone(UNTIL, s)?.groupValues?.get(2)?.toIntOrNull()?.plus(1)
                 ?: findForEveryone(DISMISSED_AFTER, s)?.groupValues?.get(1)?.toIntOrNull()?.plus(1)
@@ -270,10 +278,10 @@ object ShortenedLessons {
         }
     }
 
-    /** Dopisek w wierszu planu (wyjaśnienie jest w nagłówku dnia): "skrócona · zwykle 08:55–09:40", "zawieszona". */
+    /** Dopisek w wierszu planu (wyjaśnienie jest w nagłówku dnia): "skrócona · zwykle 08:55-09:40", "zawieszona". */
     fun rowLabel(s: Lesson.Shortened): String? = when {
         s.suspended -> "zawieszona"
-        s.timesChanged -> "skrócona · zwykle ${s.regularFrom}–${s.regularTo}"
+        s.timesChanged -> "skrócona · zwykle ${DateTexts.hours(s.regularFrom, s.regularTo)}"
         else -> null
     }
 

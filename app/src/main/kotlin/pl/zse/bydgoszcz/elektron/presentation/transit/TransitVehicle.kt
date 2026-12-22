@@ -65,15 +65,14 @@ internal fun VehicleSheet(viewModel: TransitViewModel) {
             if (context.findActivity()?.isChangingConfigurations == true) viewModel.pauseVehicle() else viewModel.closeVehicle()
         }
     }
-    // Okno dialogu nie dostaje wcięcia paska nawigacji - bierzemy je z okna aplikacji (dół mapy nad paskiem gestów).
-    val navBottom = with(LocalDensity.current) {
-        WindowInsets.navigationBars.getBottom(this).toDp()
-    }
+    // Okno dialogu nie dostaje wcięcia paska nawigacji - bierzemy je z okna aplikacji: dół mapy nad paskiem gestów,
+    // a poziomo także boki (pasek z przyciskami i wycięcie aparatu zasłaniały "Zamknij").
+    val bars = WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues()
     Dialog(onDismissRequest = viewModel::closeVehicle,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
       EdgeToEdgeDialogWindow()
       Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = navBottom).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
+        Column(Modifier.fillMaxSize().statusBarsPadding().padding(bars).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val track = current.track
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -99,6 +98,8 @@ internal fun VehicleSheet(viewModel: TransitViewModel) {
                 track == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else -> {
                     Text(summary(track, current.platformId), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    if (current.failed) Text("Brak nowych danych. Pozycja z ${formatTransitTime(track.fetchedAtMs)}.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Box(Modifier.fillMaxWidth().weight(1f)) { VehicleMap(track, current.platformId, current.shape) }
                 }
             }

@@ -27,11 +27,13 @@ object PossibleSubstitutions {
         return a.surname == b.surname && (a.initial == null || b.initial == null || a.initial == b.initial)
     }
 
+    private val WORD_BREAK = Regex("[\\s.]+")
+
     private data class Name(val initial: Char?, val surname: String)
 
     /** "Izabela Kowalska", "I. Kowalska", "I.Kowalska" -> (i, kowalska); samo nazwisko - bez inicjału. */
     private fun parts(name: String): Name? {
-        val words = name.trim().lowercase().split(Regex("[\\s.]+")).filter { it.isNotEmpty() }
+        val words = name.trim().lowercase().split(WORD_BREAK).filter { it.isNotEmpty() }
         if (words.isEmpty()) return null
         return Name(words.first().first().takeIf { words.size > 1 }, words.last())
     }

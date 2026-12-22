@@ -23,7 +23,6 @@ import pl.zse.bydgoszcz.elektron.domain.model.LessonLinks
 import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import java.time.temporal.ChronoUnit
-import java.util.Objects
 
 /**
  * Widżet Plan dnia bez Glance - na Androidzie 17+. Lista lekcji Glance (`LazyColumn`, wiersze dołączone do widoku
@@ -156,8 +155,7 @@ internal object DayPlanClassic {
         val rows = visible.mapIndexed { i, lesson ->
             row(context, palette, ready, lesson, WidgetTargets.lesson(ready, offset + i),
                 WidgetNoteLayout.dayPlanLines(height, visible.size, lesson.note != null, scale),
-                dayPlanRowId(lesson.number, Objects.hash(ready.date, lesson, palette, lesson.number == ready.focus.number,
-                    ready.isToday && lesson.timeTo <= now, now.takeIf { ready.isToday && lesson.number == ready.focus.number }, scale, height)))
+                dayPlanRowId(lesson.number, dayPlanRowHash(ready, lesson, visible.size, now, palette, scale, height)))
         }
         // Zapis przed wysłaniem widoku: usługa działa w procesie aplikacji i od razu widzi nowe wiersze.
         DayPlanRowStore.save(context, id, rows)

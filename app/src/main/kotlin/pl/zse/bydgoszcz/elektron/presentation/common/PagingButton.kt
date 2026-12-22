@@ -14,20 +14,22 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Tekst i rozmiar zostają na miejscu podczas doładowania. Zmienia się tylko ikona. */
+/**
+ * Lekki przycisk przy liście: sama ikona i napis, bez wypełnienia - ma nie konkurować z kartami. Obszar dotyku 48 dp.
+ * Tekst i rozmiar zostają na miejscu podczas doładowania. Zmienia się tylko ikona.
+ */
 @Composable
 internal fun PagingButton(
     label: String, loading: Boolean = false, enabled: Boolean = true,
     earlier: Boolean = false, retry: Boolean = false, onClick: () -> Unit
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        FilledTonalButton(
+        TextButton(
             onClick = onClick, enabled = enabled && !loading,
-            modifier = Modifier.semantics {
+            modifier = Modifier.heightIn(min = 48.dp).semantics {
                 if (loading) stateDescription = "Wczytywanie"
             },
-            shape = MaterialTheme.shapes.medium,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
         ) {
             if (loading) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -38,7 +40,7 @@ internal fun PagingButton(
                     else -> Icons.Outlined.ExpandMore
                 }, null, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(6.dp))
             Text(label, textAlign = TextAlign.Center)
         }
     }

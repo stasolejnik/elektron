@@ -1,6 +1,9 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
 
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
@@ -191,7 +194,13 @@ fun SettingsScreen(
                                         onClick = { viewModel.setTheme(mode) },
                                         shape = SegmentedButtonDefaults.itemShape(i, options.size),
                                         icon = {}
-                                    ) { Text(label) }
+                                    ) {
+                                        // Przy dużych literach nazwa maleje zamiast dzielić się na dwie linie ("Ciem-ny").
+                                        val size = LocalTextStyle.current.fontSize
+                                        Text(label, maxLines = 1, autoSize = remember(size) {
+                                            TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = size, stepSize = 0.5.sp)
+                                        })
+                                    }
                                 }
                             }
                             // Kolory akcentu i wyglądy zawsze widoczne. Przy kolorach z tapety żaden nie jest

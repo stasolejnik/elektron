@@ -173,6 +173,9 @@ godziny i słowa pomocnicze. Test `everyArchivedPublicationMarkerIsNotContent` z
 z archiwum watchera. Powiadomienie o informacji szkoły pojawia się tylko przy zmianie treści bez różnic
 w wielkości liter i odstępach (`SchoolNotices.comparable`).
 
+**Wpis dla kilku klas** („1A-j2,1B-j2 - …”) parser i watcher rozdzielają na osobne wpisy z klasą i grupą
+(`JOINT_RE` w obu miejscach - zmieniaj razem).
+
 **Zastępstwa bez przypisanej klasy** (zajęcia łączone) są zapisywane z pustą klasą. `ClasslessSubstitutions`
 robi kopie dla klas wymienionych w uwagach szkoły (sufiks identyfikatora `|uwagi`, pomija klasy z dopiskiem
 „bez zmian”), a `PossibleSubstitutions` dopasowuje pozostałe do lekcji ucznia po dniu, numerze lekcji
@@ -294,7 +297,8 @@ w odmianie binarnej (Protobuf). Wszystkie adresy zaczynają się od `https://api
   w ostatnich 14 dniach, bez dalszych z samymi liniami bliższych. Gdy skrócone sprawdzenie nic nie znajdzie, od razu
   dochodzą pozostałe (`TransitSmartQueriesTest`).
 - **Widżet Przejazdy** pyta planer sam tylko w dni z lekcjami (`TransitWidgetRefresher`, limity 5 i 15 minut) - przy zmianie
-  tych zasad zaktualizuj [PRYWATNOSC.md](PRYWATNOSC.md).
+  tych zasad zaktualizuj [PRYWATNOSC.md](PRYWATNOSC.md). Pobiera `TransitWidgetWorker`, a nie odbiornik widżetu:
+  Android 15 odcina sieć procesowi w tle bez zadania. Dotknięcie odświeżania to praca przyspieszona (od Androida 12).
 - **Gdy API się zmieni:** zapisz nowe odpowiedzi jako dane testowe (`app/src/test/resources/transit/`), popraw
   funkcje `parse…` w repozytoriach i testy `Transit*Test`. `BusearchProtoTest` porównuje odpowiedzi binarne z tymi
   samymi odpowiedziami w JSON (`v2_compare_*.pb` i `.json`, pobrane w tej samej chwili); testy z odpowiedziami

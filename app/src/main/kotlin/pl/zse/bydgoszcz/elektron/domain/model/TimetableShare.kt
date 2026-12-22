@@ -26,7 +26,7 @@ object TimetableShare {
         return Rooms.plain(buildString {
             append("Plan tygodnia")
             week.firstOrNull()?.className?.let { append(" · $it") }
-            append("\n${monday.format(shortDateFormat)}–${monday.plusDays(4).format(shortDateFormat)}\n")
+            append("\n${monday.format(shortDateFormat)}-${monday.plusDays(4).format(shortDateFormat)}\n")
             (0L..4L).forEach { offset ->
                 val date = monday.plusDays(offset)
                 append("\n${date.format(dateFormat)}\n")
@@ -54,7 +54,7 @@ object TimetableShare {
                 append("\n${lesson.number}. Zajęcia zawieszone\n")
                 return@forEach
             }
-            append("\n${lesson.number}. ${lesson.timeFrom}–${lesson.timeTo}\n")
+            append("\n${lesson.number}. ${lesson.timeFrom}-${lesson.timeTo}\n")
             lesson.groups.forEach { group ->
                 append(SubjectStyles.displayName(group.subject, styles) ?: "Lekcja")
                 LessonGroups.parse(group.subject)?.label?.let { append(" · ${LessonGroups.displayLabel(it)}") }

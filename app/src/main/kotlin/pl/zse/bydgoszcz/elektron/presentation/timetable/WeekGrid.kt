@@ -1,7 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
 import androidx.compose.foundation.text.TextAutoSize
-import pl.zse.bydgoszcz.elektron.domain.model.Rooms
+import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 
 import androidx.compose.foundation.background
@@ -238,6 +238,11 @@ private fun DayGridColumn(
             LessonTile(
                 lesson = lesson,
                 lengthMin = length,
+                state = when {
+                    off -> "dzień wolny"
+                    lesson.shortened?.suspended == true -> "zajęcia zawieszone"
+                    else -> null
+                },
                 ongoing = !off && nowMinute != null && LessonClock.isOngoing(lesson, nowTime),
                 modifier = Modifier.offset(y = from * perMinute).height(length * perMinute).fillMaxWidth()
                     .then(if (off || lesson.hidden || lesson.shortened?.suspended == true) Modifier.graphicsLayer { alpha = 0.65f } else Modifier)
@@ -259,7 +264,9 @@ private fun DayGridColumn(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifier: Modifier, hasNote: Boolean, onLongClick: (() -> Unit)?, onClick: () -> Unit) {
+private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifier: Modifier, hasNote: Boolean, onLongClick: (() -> Unit)?,
+    /** Dlaczego kafelek jest przygaszony - na ekranie widać to z nagłówka dnia, czytnik ekranu potrzebuje słów. */
+    state: String? = null, onClick: () -> Unit) {
     // Ile linii nazwy mieści kafelek (14 sp na linię, 6 dp marginesów) - wielokropek działa
     // tylko z limitem linii, a nie z ograniczoną wysokością.
     val fontScale = LocalDensity.current.fontScale   // większa czcionka systemowa = wyższe linie
@@ -294,8 +301,9 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
         else -> subjectColor ?: scheme.primary
     }
     val description = buildString {
-        append("${lesson.number}. lekcja, ${lesson.timeFrom}–${lesson.timeTo}, ")
+        append("${lesson.number}. lekcja, ${DateTexts.hours(lesson.timeFrom, lesson.timeTo)}, ")
         append(names.joinToString(" / ").ifBlank { name })
+        state?.let { append(", $it") }
         if (lesson.hidden) append(", ukryta")
         if (hasNote) append(", zapisana notatka")
         if (sub != null) append(", zastępstwo${group?.let { ", grupa $it" }.orEmpty()}: ${SubstitutionDisplay.headline(sub)}")
@@ -309,9 +317,9 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
         Box(Modifier.width(3.dp).fillMaxHeight().background(bar))
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp)) {
             // Zastępstwo: zamiast samej strzałki - przedmiot i co się dzieje (zastępca albo informacja
-            // szkoły) z salą. Sam numer sali bez zastępcy jako "s. 12", nie gołe "12".
+            // szkoły) z salą.
             val change = if (sub != null) {
-                val headline = SubstitutionDisplay.headline(sub).let { if (SubstitutionDisplay.isRoom(it)) Rooms.label(it) else it }
+                val headline = SubstitutionDisplay.headline(sub)
                 // Lekcja z uwag ("edukacja zdrowotna") zastępuje przedmiot z planu - jak w widoku dnia; inaczej przedmiot i zmiana.
                 val groupText = group?.let { "gr. $it" }
                 if (SubstitutionDisplay.lesson(sub) != null) listOfNotNull(headline, groupText, SubstitutionDisplay.place(sub)).joinToString(" · ")
@@ -324,9 +332,9 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
             val baseStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)
             val available = constraints.maxWidth
             // Pierwsza nazwa w kafelku: lekcja z zastępstwa albo przedmiot z planu (nazwiska mogą się uciąć).
-            val lead = sub?.let(SubstitutionDisplay::lesson) ?: name
+            val lead = breakableName(sub?.let(SubstitutionDisplay::lesson) ?: name)
             val fontSize = remember(lead, available, baseStyle, fontScale) {
-                val widest = lead.split(' ', '/').filter { it.isNotBlank() }
+                val widest = lead.split(' ', '/', ZERO_WIDTH_SPACE).filter { it.isNotBlank() }
                     .maxOfOrNull { measurer.measure(it, baseStyle, maxLines = 1, softWrap = false).size.width } ?: 0
                 // 4% zapasu: słowo mierzone "na styk" bywało i tak łamane przy układzie ("Zaj.Prakt_ / 1").
                 val room = available * 0.96f
@@ -338,7 +346,7 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
             // kolumnie nie mieściło się nawet przy 9 sp i dzieliło się na "✎ matematy-ka". Nazwa ma wtedy linię mniej.
             val corner = listOfNotNull(if (hasNote) "✎" else null, more?.let { "+$it" }).joinToString(" ").ifEmpty { null }
             Text(
-                tileText,
+                breakableName(tileText),
                 color = fg,
                 fontSize = fontSize.sp,
                 lineHeight = (fontSize + 2f).sp,
@@ -356,3 +364,12 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
         }
     }
 }
+
+private const val ZERO_WIDTH_SPACE = '\u200B'
+private val ABBREVIATION_END = Regex("(?<=\\p{L}{3}[._])(?=\\p{L}{2})")
+
+/**
+ * Nazwy bez spacji ze strony szkoły ("Zaj.Prakt_ElUP") mogą przejść do nowej linii po kropce albo podkreśleniu -
+ * inaczej w wąskiej kolumnie dzieliły się w środku słowa. Krótkie początki ("j.polski", "e_zdrowotna") zostają razem.
+ */
+internal fun breakableName(name: String): String = name.replace(ABBREVIATION_END, ZERO_WIDTH_SPACE.toString())

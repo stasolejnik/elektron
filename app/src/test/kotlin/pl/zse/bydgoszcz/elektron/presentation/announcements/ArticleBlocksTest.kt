@@ -172,4 +172,18 @@ class ArticleBlocksTest {
         assertEquals(listOf("https://abc.zse.bydgoszcz.pl/img.jpg", "https://xyz.zse.edu.bydgoszcz.pl/alt.jpg"),
             ArticleBlocks.images(parse(html)).map { it.src })
     }
+
+    /** Wąska kolumna z numerem i szeroka z długim słowem; bardzo długi adres nie zabiera miejsca reszcie. */
+    @Test fun tableColumnsFollowTheirLongestWord() {
+        val weights = columnWeights(listOf(listOf("Lp.", "Uczeń", "Przedmiot"), listOf("1.", "Jan Przykładowy", "Przedsiębiorczość")))
+        assertTrue(weights[0] < weights[1] && weights[1] < weights[2])
+        // Kolumna o szerokości 328 dp / suma: "Przedsiębiorczość" (17 znaków po ok. 8 dp i 20 dp odstępów) ma się zmieścić.
+        assertTrue(328 * weights[2] / weights.sum() >= 17 * 8 + 20)
+        assertTrue(328 * weights[0] / weights.sum() >= 3 * 8 + 20)
+        assertEquals(columnWeights(listOf(listOf("a", "b"))).toSet().size, 1)
+        val link = columnWeights(listOf(listOf("Termin", "https://example.org/" + "a".repeat(200))))
+        assertTrue(link[1] < 4 * link[0])
+        // Wiersz krótszy od innych.
+        assertEquals(2, columnWeights(listOf(listOf("a"), listOf("a", "b"))).size)
+    }
 }

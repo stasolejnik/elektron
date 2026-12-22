@@ -31,7 +31,8 @@ object SubstitutionDisplay {
         lesson(sub)
             ?: (if (infoFirst) info(sub) else null)
             ?: sub.substituteTeacher?.trim()?.takeIf { it.isNotEmpty() }
-            ?: sub.roomOrInfo.trim().takeIf { it.isNotEmpty() }
+            // Sama sala bez zastępcy jako "s. 216", nie gołe "216". Nazwa lekcji z uwag ("fizyka") to nie sala.
+            ?: where(sub)
             ?: "Zastępstwo"
 
     /** Sama sala albo informacja szkoły ("s. 111", "Zajęcia Świetlicowe") - pole "Gdzie" obok osobno podanego zastępcy. */
@@ -46,13 +47,16 @@ object SubstitutionDisplay {
         return where(sub)
     }
 
+    private val DOUBLE_SEPARATOR = Regex("\\s*[;,]\\s*[;,]\\s*")
+
     fun notes(sub: Substitution): String? {
         val text = sub.notes?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val (segment, lesson) = lessonSegment(sub) ?: return text
         // Fragment z dopiskiem ("j. angielski z 0 h lek. sala 204") zostaje w całości - dopisek jest ważny.
-        if (segment != lesson) return text
+        // Sama kropka na końcu ("syst.oper.") to nie dopisek.
+        if (segment.trimEnd('.', ':') != lesson) return text
         // Bez powtórzonej nazwy lekcji (jest w nagłówku): "za nieobecny oddział; matematyka" -> "za nieobecny oddział".
-        return text.replaceFirst(segment, "").replace(Regex("\\s*[;,]\\s*[;,]\\s*"), "; ")
+        return text.replaceFirst(segment, "").replace(DOUBLE_SEPARATOR, "; ")
             .trim().trim(';', ',').trim().takeIf { it.isNotEmpty() }
     }
 
@@ -72,11 +76,13 @@ object SubstitutionDisplay {
     }
 
     private val SEPARATORS = Regex("\\s*[;,]\\s*")
-    /** Dopiski po nazwie lekcji: " - teoria", " (zabrać zeszyty)", " z 0 h lek.", " sala 204", " na 8 h lek.". */
-    private val LESSON_TAIL = Regex("\\s+-\\s+.*$|\\s*-\\s+.*$|\\s*\\(.*$|\\s+z\\s+\\d+\\s*(h|lek|godz).*$|\\s+sala\\s+.*$|\\s+na\\s+\\d+\\s*h.*$",
+    /** Dopiski po nazwie lekcji: " - teoria", " (zabrać zeszyty)", " z 0 h lek.", " z p. Nowak", " sala 204", " na 8 h lek.". */
+    private val LESSON_TAIL = Regex("\\s+-\\s+.*$|\\s*-\\s+.*$|\\s*\\(.*$|\\s+z\\s+\\d+\\s*(h|lek|godz).*$|\\s+z\\s+p\\.\\s.*$|\\s+sala\\s+.*$|\\s+na\\s+\\d+\\s*h.*$",
         RegexOption.IGNORE_CASE)
-    /** Uwagi organizacyjne, nie nazwa lekcji. */
-    private val NOT_LESSON = Regex("oddzia|lekcj|przenies|przeło[zż]|zaj[eę]ci|grup|osob|zwoln|przychodz|[sś]wietlic|uczni|^za\\s|\\d",
+    /** "cała klasa j.angielski", "j.niemiecki -cała klasa" - dopisek o klasie, nie część nazwy. */
+    private val WHOLE_CLASS = Regex("\\s*-?\\s*ca[lł]a\\s+klasa\\s*[-:]?\\s*", RegexOption.IGNORE_CASE)
+    /** Uwagi organizacyjne, nie nazwa lekcji. "z piątu" (z piątku) to skąd przeniesiono lekcję. */
+    private val NOT_LESSON = Regex("oddzia|lekcj|przenies|przeło[zż]|zaj[eę]ci|grup|osob|zwoln|przychodz|[sś]wietlic|uczni|^za\\s|^ze?\\s|\\d",
         RegexOption.IGNORE_CASE)
     /** Uwagi dotyczące części klasy ("grupa 1/2 zwolniona do domu") - lekcja nie dla wszystkich, bez nagłówka z lekcji. */
     private val PARTIAL = Regex("grup|osob|zwoln|przychodz|[sś]wietlic|uczni", RegexOption.IGNORE_CASE)
@@ -87,7 +93,7 @@ object SubstitutionDisplay {
         val text = sub.notes?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         if (PARTIAL.containsMatchIn(text)) return null
         return SEPARATORS.split(text).asSequence().map { it.trim() }.mapNotNull { segment ->
-            val name = segment.replace(LESSON_TAIL, "").trim().trimEnd('.', ':')
+            val name = segment.replace(WHOLE_CLASS, " ").trim().replace(LESSON_TAIL, "").trim().trimEnd('.', ':')
             name.takeIf { it.length in 2..40 && it.any(Char::isLetter) && !NOT_LESSON.containsMatchIn(it) }?.let { segment to it }
         }.firstOrNull()
     }
@@ -201,8 +207,7 @@ object SubstitutionDisplay {
         val hasTeacher = !sub.substituteTeacher.isNullOrBlank()
         val shown = if (hasTeacher && !showRoom && isRoom(sub.roomOrInfo)) sub.copy(roomOrInfo = "") else sub
         val change = if (hasTeacher && !showTeacher) listOf(lesson(shown) ?: "zastępstwo", where(shown)) else {
-            // Bez zastępcy szkoła bywa, że podaje samą salę ("216").
-            listOf(headline(shown).let { if (!hasTeacher && isRoom(it)) Rooms.label(it) else it }, place(shown))
+            listOf(headline(shown), place(shown))
         }
         return "Grupa ${sub.groupNumber}: " + (change + notes(shown)).filterNotNull().joinToString(" · ")
     }

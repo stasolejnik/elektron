@@ -208,6 +208,7 @@ internal object ArticleBlockViews {
         val wide = columns > 3
         val border = colors.outlineVariant
         val cellFontSize = MaterialTheme.typography.bodyMedium.fontSize
+        val weights = remember(table) { columnWeights(table.rows.map { row -> row.map { cell -> cell.joinToString("") { it.text } } }) }
         Box(Modifier.fillMaxWidth().then(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
             Column(Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, border, RoundedCornerShape(10.dp))) {
                 table.rows.forEachIndexed { rowIndex, row ->
@@ -215,9 +216,10 @@ internal object ArticleBlockViews {
                     Row(Modifier.height(IntrinsicSize.Min)) {
                         (0 until columns).forEach { column ->
                             if (column > 0) VerticalDivider(color = border)
-                            val text = annotated(row.getOrNull(column).orEmpty(), cellFontSize, colors.primary, onLink)
+                            val cell = row.getOrNull(column).orEmpty()
+                            val text = remember(cell, cellFontSize, colors.primary) { annotated(cell, cellFontSize, colors.primary, onLink) }
                             Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface,
-                                modifier = (if (wide) Modifier.width(140.dp) else Modifier.weight(1f))
+                                modifier = (if (wide) Modifier.width(140.dp) else Modifier.weight(weights[column]))
                                     .padding(horizontal = 10.dp, vertical = 8.dp))
                         }
                     }
@@ -226,6 +228,20 @@ internal object ArticleBlockViews {
         }
     }
 }
+
+/**
+ * Udział kolumn w szerokości tabeli: najdłuższe słowo (ma się zmieścić bez dzielenia) i trochę miejsca za długość tekstu.
+ * Przy równych kolumnach "Lp." zajmowało tyle co nazwisko, a długie słowa łamały się w środku.
+ */
+internal fun columnWeights(rows: List<List<String>>): List<Float> = List(rows.maxOfOrNull { it.size } ?: 0) { column ->
+    val cells = rows.mapNotNull { it.getOrNull(column) }
+    val word = cells.maxOfOrNull { cell -> cell.split(WHITESPACE).maxOf { it.length } } ?: 0
+    val length = cells.maxOfOrNull { it.trim().length } ?: 0
+    // 3 znaki to odstępy po bokach komórki; adresy i inne bardzo długie ciągi nie zabierają miejsca reszcie.
+    3f + word.coerceIn(3, 20) + length.coerceAtMost(80) / 8f
+}
+
+private val WHITESPACE = Regex("\\s+")
 
 /** Pełny ekran: przewijanie między zdjęciami ogłoszenia, przybliżanie dwoma palcami lub podwójnym dotknięciem. */
 @Composable

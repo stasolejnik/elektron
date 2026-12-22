@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -37,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.semantics.Role
@@ -138,21 +139,18 @@ private fun CustomLookDialog(initial: LookSetting, accent: AccentSetting, onSave
     var hue by rememberSaveable { mutableFloatStateOf(initial.hue) }
     var tint by rememberSaveable { mutableFloatStateOf(initial.tint) }
     val setting = LookSetting(BaseLook.CUSTOM, hue, tint)
+    val low = lowWindow()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Własny kolor tła") },
         text = {
-            Column {
+            // W poziomie treść jest wyższa niż okno - bez przewijania drugi suwak ściskał się do kreski.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 LookSample(accent, setting)
                 Spacer(Modifier.height(18.dp))
-                Text("Odcień", style = MaterialTheme.typography.labelLarge)
-                GradientSlider(value = hue / 360f, onValueChange = { hue = it * 360f },
-                    brush = Brush.horizontalGradient(RAINBOW), thumb = Color(AccentMath.fromHsl(hue, 0.85f, 0.55f)), label = "Odcień")
-                Spacer(Modifier.height(8.dp))
-                Text("Nasycenie", style = MaterialTheme.typography.labelLarge)
-                GradientSlider(value = tint, onValueChange = { tint = it },
-                    brush = Brush.horizontalGradient(listOf(Color(AccentMath.fromHsl(hue, 0f, 0.85f)), Color(AccentMath.fromHsl(hue, 0.6f, 0.75f)))),
-                    thumb = Color(AccentMath.fromHsl(hue, 0.6f * tint, 0.8f)), label = "Nasycenie")
+                ColorSliders(hue = hue, onHue = { hue = it }, saturation = tint, onSaturation = { tint = it },
+                    saturationColors = listOf(Color(AccentMath.fromHsl(hue, 0f, 0.85f)), Color(AccentMath.fromHsl(hue, 0.6f, 0.75f))),
+                    saturationThumb = Color(AccentMath.fromHsl(hue, 0.6f * tint, 0.8f)), sideBySide = low)
             }
         },
         confirmButton = { TextButton(onClick = { onSave(setting) }) { Text("Zapisz") } },

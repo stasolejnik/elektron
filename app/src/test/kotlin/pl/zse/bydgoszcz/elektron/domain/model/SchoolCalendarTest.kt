@@ -121,4 +121,14 @@ class SchoolCalendarTest {
             assertNull(SchoolDayEnd.of(listOf(lesson(day)), day.atTime(8, 10)))
         } finally { SchoolCalendar.enabled = before }
     }
+
+    /** Art. 74 Karty Nauczyciela: 14 października jest dniem wolnym od zajęć lekcyjnych (nie świętem ustawowym). */
+    @Test fun nationalEducationDayHasNoLessons() {
+        assertEquals("Dzień Edukacji Narodowej", SchoolCalendar.dayOff(d(2026, 10, 14)))
+        assertEquals("Dzień Edukacji Narodowej", SchoolCalendar.dayOff(d(2027, 10, 14)))
+        assertNull(SchoolCalendar.holiday(d(2026, 10, 14)))
+        assertNull(SchoolCalendar.dayOff(d(2026, 10, 13)))
+        assertNull(SchoolCalendar.dayOff(d(2026, 10, 15)))
+        assertNull(SchoolCalendar.dayOff(d(2028, 10, 14)))           // sobota - weekend
+    }
 }

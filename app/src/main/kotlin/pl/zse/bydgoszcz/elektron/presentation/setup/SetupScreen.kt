@@ -70,7 +70,7 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
                 }
             }
             when {
-                loading -> item {
+                loading && classes.isEmpty() -> item {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator()
                         Spacer(Modifier.height(8.dp))
@@ -83,7 +83,7 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
                         if (error != null) {
                             Text("Nie udało się pobrać listy klas.", color = MaterialTheme.colorScheme.error,
                                 textAlign = TextAlign.Center)
-                            Text(error.orEmpty(), style = MaterialTheme.typography.labelSmall,
+                            Text(error.orEmpty(), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             Text("Brak klas do wyświetlenia.", style = MaterialTheme.typography.bodyLarge)
@@ -93,11 +93,11 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
                     }
                 }
                 else -> {
-                    if (error != null) item {
+                    if (error != null && !loading) item {
                         Text("Nie udało się odświeżyć listy klas. Wyświetlam zapisaną listę.",
                             color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                     }
-                    item { PagingButton("Odśwież listę", retry = true, onClick = viewModel::refresh) }
+                    item { PagingButton("Odśwież listę", loading = loading, retry = true, onClick = viewModel::refresh) }
                     items(classes, key = { it.id }) { c ->
                         ElektronCard(onClick = { viewModel.selectClass(c.id) }) {
                             Text(c.fullName, Modifier.padding(horizontal = 18.dp, vertical = 16.dp),

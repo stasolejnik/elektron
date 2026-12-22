@@ -37,17 +37,20 @@ object SchoolNotices {
      * aktualizacji ani same obrazki - nie). Najwyżej 3, od najbliższego dnia.
      */
     fun toNotify(before: Map<LocalDate, SchoolNotice>, after: Map<LocalDate, SchoolNotice>, today: LocalDate): List<Pair<LocalDate, SchoolNotice>> =
-        after.filter { (day, notice) -> !day.isBefore(today) && notice.text.isNotBlank() &&
-            before[day]?.text?.let(::comparable) != comparable(notice.text) }
+        after.filter { (day, notice) ->
+            val text = comparable(notice.text)
+            !day.isBefore(today) && text.isNotEmpty() && before[day]?.text?.let(::comparable) != text
+        }
             .toList().sortedBy { it.first }.take(3)
 
     /**
-     * Tekst do porównania: bez różnic w wielkości liter, odstępach i podziale linii. Szkoła poprawia czasem sam zapis
-     * ("Uwaga:" w osobnej linii, potem "UWAGA: …" w jednej) - dawniej każda taka poprawka dawała kolejne powiadomienie
+     * Tekst do porównania: same litery i cyfry, bez różnic w wielkości liter, odstępach, podziale linii i znakach. Szkoła poprawia czasem sam zapis
+     * ("Uwaga:" w osobnej linii, potem "UWAGA: …" w jednej, samotny ">" na końcu) - dawniej każda taka poprawka dawała kolejne powiadomienie
      * "Informacja szkoły" z tą samą treścią.
      */
-    internal fun comparable(text: String): String = text.lowercase().replace(Regex("\\s+"), " ").trim()
+    internal fun comparable(text: String): String = text.lowercase().replace(NOT_TEXT, " ").trim()
 
+    private val NOT_TEXT = Regex("[^\\p{L}\\d]+")
 
     /**
      * Informacja dla dnia, który pokazuje strona główna: dziś, a po dzisiejszych lekcjach następny dzień

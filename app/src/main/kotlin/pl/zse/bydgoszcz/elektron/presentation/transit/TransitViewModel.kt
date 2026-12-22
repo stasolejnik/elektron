@@ -273,9 +273,13 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
      * [VEHICLE_REFRESH_MS], dopóki okno jest otwarte; po zamknięciu nic nie jest pobierane.
      */
     data class VehicleView(val vehicleId: String?, val platformId: String, val line: String,
-        val track: VehicleTrack? = null, val loading: Boolean = false, val failed: Boolean = false,
+        val track: VehicleTrack? = null, val loading: Boolean = false,
+        /** Bez [track] - pozycji nie udało się pobrać; z [track] - to ostatnia znana, dwa odświeżenia z rzędu się nie udały. */
+        val failed: Boolean = false,
         /** Przebieg trasy pojazdu po ulicach (lat, lon); null - jeszcze nie ma albo BUSearch go nie zna. */
-        val shape: List<Pair<Double, Double>>? = null)
+        val shape: List<Pair<Double, Double>>? = null,
+        /** Kurs z listy - gdy BUSearch zacznie go śledzić przy otwartym oknie, pojawia się pozycja. */
+        val tripKey: String? = null)
     val vehicle = MutableStateFlow<VehicleView?>(null)
     private var vehicleJob: Job? = null
     fun openVehicle(trip: TransitJourney) {
@@ -283,23 +287,27 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
         val id = live.value[trip.key]?.vehicleId
         vehicleJob?.cancel()
         vehicleJob = null
-        vehicle.value = VehicleView(id, ride.fromId, ride.line, loading = id != null && liveRepository != null)
+        vehicle.value = VehicleView(id, ride.fromId, ride.line, loading = id != null && liveRepository != null, tripKey = trip.key)
         resumeVehicle()
     }
 
     /** Odświeżanie pozycji otwartego okna (po otwarciu i po powrocie aplikacji na ekran). */
     fun resumeVehicle() {
         val view = vehicle.value ?: return
-        val id = view.vehicleId ?: return
+        if (view.vehicleId == null && view.tripKey == null) return
         val repository = liveRepository ?: return
         if (vehicleJob?.isActive == true) return
         vehicleJob = viewModelScope.launch {
+            val id = view.vehicleId ?: live.mapNotNull { it[view.tripKey]?.vehicleId }.first()
+                .also { found -> vehicle.update { it?.copy(vehicleId = found, loading = true) } }
+            var misses = 0
             // Przebieg trasy: raz na otwarcie i ponownie, gdy pojazd przejdzie na inny wariant trasy (np. na pętli).
             var routeJob: Job? = null
             var shapeFor: String? = if (view.shape != null) view.track?.position?.routeVariantId.orEmpty() else null
             while (true) {
                 runCatchingCancellable { repository.vehicle(id) }
                     .onSuccess { track ->
+                        misses = 0
                         vehicle.update { it?.copy(track = track, loading = false, failed = false) }
                         val variant = track.position.routeVariantId.orEmpty()
                         if (shapeFor != variant) {
@@ -314,7 +322,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
                             }
                         }
                     }
-                    .onFailure { vehicle.update { it?.copy(loading = false, failed = it.track == null) } }
+                    .onFailure { misses++; vehicle.update { it?.copy(loading = false, failed = it.track == null || misses > 1) } }
                 delay(VEHICLE_REFRESH_MS)
             }
         }

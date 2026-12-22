@@ -254,7 +254,6 @@ class NextLessonWidget internal constructor(private val tickState: WidgetSnapsho
     }
 
     companion object {
-        val SMALL = DpSize(110.dp, 110.dp)
         val WIDE = DpSize(250.dp, 110.dp)
     }
 }

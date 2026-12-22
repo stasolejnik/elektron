@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.groups
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
@@ -90,7 +91,7 @@ fun GroupsScreen(
     val saveError by viewModel.saveError.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     LaunchedEffect(state.classId) { viewModel.startEditing(state.classId) }
-    var confirmDiscard by remember { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val leave: () -> Unit = { if (state.hasChanges) { confirmDiscard = true } else { viewModel.cancel(onClose) } }
     BackHandler(enabled = !asSetupStep) { leave() }
     if (confirmDiscard) {
@@ -99,7 +100,7 @@ fun GroupsScreen(
             title = { Text("Odrzucić zmiany?") },
             text = { Text("Wybrane grupy nie zostały zapisane.") },
             confirmButton = {
-                TextButton(onClick = { confirmDiscard = false; viewModel.cancel(onClose) }) { Text("Odrzuć") }
+                TextButton(onClick = { confirmDiscard = false; viewModel.cancel(onClose) }) { Text("Odrzuć", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Wróć do edycji") } }
         )
@@ -368,10 +369,9 @@ private fun CenterMessage(
 private fun SectionLabel(text: String) {
     Text(text.uppercase(), style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp).semantics { heading() })
 }
 
-/** Jeden typ podziału (np. "Podział na 2 grupy": Wszystkie · 1/2 · 2/2) dla wszystkich jego przedmiotów. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReligionCard(attending: Boolean?, onSelect: (Boolean) -> Unit) {
@@ -389,6 +389,7 @@ private fun ReligionCard(attending: Boolean?, onSelect: (Boolean) -> Unit) {
     }
 }
 
+/** Jeden typ podziału (np. "Podział na 2 grupy": Wszystkie · 1/2 · 2/2) dla wszystkich jego przedmiotów. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DivisionCard(division: LessonGroups.Division, selected: String?, onSelect: (String?) -> Unit) {

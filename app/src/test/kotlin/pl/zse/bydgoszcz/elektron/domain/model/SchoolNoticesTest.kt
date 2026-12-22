@@ -83,4 +83,13 @@ class SchoolNoticesTest {
         // Bez wybranej klasy - całość.
         assertEquals(notice, SchoolNotices.forClass(notice, null, mentioned))
     }
+
+    /** 30.11.2026 szkoła dopisała samotny znak ">" w osobnej linii - ta sama treść, bez drugiego powiadomienia. */
+    @Test fun punctuationAloneIsNotANewNotice() {
+        val today = LocalDate.of(2026, 11, 30)
+        val before = mapOf(today to SchoolNotice("Klasy pierwsze: zbiórka o godz. 10:30 w auli"))
+        assertTrue(SchoolNotices.toNotify(before, mapOf(today to SchoolNotice("Klasy pierwsze: zbiórka o godz. 10.30 w auli.\n>")), today).isEmpty())
+        assertEquals(1, SchoolNotices.toNotify(before, mapOf(today to SchoolNotice("Klasy pierwsze: zbiórka o godz. 10:45 w auli")), today).size)
+        assertTrue(SchoolNotices.toNotify(emptyMap(), mapOf(today to SchoolNotice(">")), today).isEmpty())
+    }
 }

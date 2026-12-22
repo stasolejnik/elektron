@@ -375,6 +375,68 @@ class TransitViewModelTest {
         }
     }
 
+    /**
+     * Okno pojazdu: otwarte, zanim BUSearch zaczął śledzić kurs, samo pokazuje pozycję, gdy śledzenie ruszy. Po utracie
+     * sieci zostaje ostatnia pozycja, ale z informacją (dawniej wyglądała na bieżącą), a po powrocie sieci informacja znika.
+     */
+    @Test fun vehicleWindowWaitsForTrackingAndTellsWhenThePositionIsOld() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val directory = File(app.cacheDir, "transit-vehicle-${System.nanoTime()}").apply { mkdirs() }
+        val context = object : ContextWrapper(app) { override fun getCacheDir() = directory }
+        val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val prefs = TransitPreferencesRepository(PreferenceDataStoreFactory.create(scope = ioScope, produceFile = { File(directory, "settings.preferences_pb") }))
+        val departure = System.currentTimeMillis() + 10 * 60_000L
+        val tracked = java.util.concurrent.atomic.AtomicBoolean(false)
+        val online = java.util.concurrent.atomic.AtomicBoolean(true)
+        val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { chain ->
+            val path = chain.request().url.encodedPath
+            val body = when {
+                !online.get() -> throw IOException("Offline")
+                path.endsWith("/departures") -> if (tracked.get()) """{"departures":[{"line":"6","atMs":$departure,"source":"live","delayMinutes":0,"vehicleId":"ISKA1"}]}""" else """{"departures":[]}"""
+                path.endsWith("/vehicles/ISKA1") -> """{"vehicle":{"vehicleId":"ISKA1","line":"6","type":"TRAM","lat":53.12,"lon":18.02,"positionSource":"board"}}"""
+                else -> throw IOException("Brak w teście: $path")
+            }
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(body.toResponseBody()).build()
+        }.build()
+        val catalog = TransitStopCatalog(context, client)
+        val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), liveRepository = TransitLiveRepository(client))
+        val owner = ViewModelStore().apply { put("transit", vm) }
+        val consumer = Any()
+        /** Zapytania idą na wątkach IO, odświeżanie na zegarze testu: popychamy oba, aż stan się zgodzi. */
+        suspend fun until(what: String, stepMs: Long, check: (TransitViewModel.VehicleView?) -> Boolean) {
+            repeat(200) {
+                if (check(vm.vehicle.value)) return
+                advanceTimeBy(stepMs); runCurrent()
+                withContext(Dispatchers.IO) { Thread.sleep(10) }
+            }
+            fail("$what: ${vm.vehicle.value}")
+        }
+        try {
+            prefs.select(TransitDestination("Cel", listOf("26"), 53.1236, 18.007)); prefs.setEnabled(true)
+            vm.settings.first { it.preferences.visible }
+            val trip = TransitJourney(listOf(TransitRide("6", "Bielawy", "24", "Start", "26", "Cel", departure, departure + 300_000)), 2, 100.0)
+            val result = TransitJourneyRepository.Result("26", listOf(trip), System.currentTimeMillis())
+            preset(vm, result)
+            vm.startJourneySession(consumer, 1)
+            vm.openVehicle(trip)
+            assertNull(vm.vehicle.value!!.vehicleId)
+            tracked.set(true)
+            until("pozycja po rozpoczęciu śledzenia", 5_000) { vm.journeys.value = vm.journeys.value ?: result; it?.track != null }
+            assertEquals("ISKA1", vm.vehicle.value!!.vehicleId); assertFalse(vm.vehicle.value!!.failed)
+            online.set(false)
+            until("informacja o starej pozycji", 1_000) { it?.failed == true }
+            assertNotNull(vm.vehicle.value!!.track)
+            online.set(true)
+            until("nowa pozycja", 1_000) { it?.failed == false }
+        } finally {
+            vm.stopJourneySession(consumer); vm.closeVehicle()
+            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
+            Dispatchers.resetMain(); directory.deleteRecursively()
+        }
+    }
+
     @Test fun transferWriteDoesNotDisableOtherControlsAndFastChangesAreNotDropped() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val context = ApplicationProvider.getApplicationContext<Context>()

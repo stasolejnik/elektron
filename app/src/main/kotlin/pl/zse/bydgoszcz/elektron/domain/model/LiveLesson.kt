@@ -223,7 +223,7 @@ object LiveLesson {
         val l = shown(lesson)
         val sub = l.substitution
         val who = if (sub != null) sub.substituteTeacher?.trim()?.takeIf { it.isNotEmpty() } ?: SubstitutionDisplay.info(sub)
-            else l.groups.firstOrNull()?.let { it.teacherFullName ?: it.teacherCode ?: JointGroups.describe(it.classRef, l.className) }
+            else JointGroups.teachers(l)
         val roomText = room(l)?.let { Rooms.label(it) }
         val parts = listOfNotNull(if (withSubject) "${l.number}. ${subject(l, styles)}" else null,
             *(if (sub != null) arrayOf(who, roomText) else arrayOf(roomText, who)))
@@ -262,8 +262,10 @@ object LiveLesson {
         return "$prefix: " + parts.joinToString(" · ")
     }
 
+    private val SPACES = Regex("\\s+")
+
     private fun preview(text: String): String {
-        val oneLine = text.replace(Regex("\\s+"), " ").trim()
+        val oneLine = text.replace(SPACES, " ").trim()
         return if (oneLine.length <= NOTE_PREVIEW) oneLine else oneLine.take(NOTE_PREVIEW - 1).trimEnd() + "…"
     }
 }

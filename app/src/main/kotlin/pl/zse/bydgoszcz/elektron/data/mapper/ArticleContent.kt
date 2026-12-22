@@ -13,6 +13,9 @@ internal object ArticleContent {
 
     fun mark(html: String): String = "<!--eLektron-article:$VERSION-->" + strip(html)
 
+    /** Szkoła zmieniła wpis: treść zostaje do czytania offline, a przy następnym otwarciu pobiera się nowa. */
+    fun outdated(stored: String): String = "<!--eLektron-article:0-->" + strip(stored)
+
     fun isCurrent(stored: String?): Boolean =
         stored != null && MARKER.find(stored)?.groupValues?.get(1)?.toIntOrNull() == VERSION
 

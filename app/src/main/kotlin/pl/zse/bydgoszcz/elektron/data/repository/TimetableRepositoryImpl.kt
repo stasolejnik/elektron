@@ -218,7 +218,7 @@ class TimetableRepositoryImpl @Inject constructor(
         }
 
     override fun observeClasses(): Flow<List<SchoolClass>> =
-        classDao.observeAll().map { list -> list.map(SidebarMapper::classToDomain).sortedWith(CLASS_COMPARATOR) }
+        classDao.observeAll().map { list -> sortedClasses(list.map(SidebarMapper::classToDomain)) }
 
     override fun observeTeachers(): Flow<List<Teacher>> =
         teacherDao.observeAll().map { list -> list.map(SidebarMapper::teacherToDomain) }
@@ -325,18 +325,21 @@ class TimetableRepositoryImpl @Inject constructor(
         private const val WEEKS_AHEAD = 4
         /** Ile tygodni wstecz trzymamy plan (przeglądanie poprzednich tygodni w planie). */
         private const val KEEP_PAST_WEEKS = 8L
-        private val CLASS_COMPARATOR = Comparator<SchoolClass> { a, b ->
-            val (na, la, ra) = classKey(a.fullName)
-            val (nb, lb, rb) = classKey(b.fullName)
-            when {
-                na != nb -> na.compareTo(nb)
-                la != lb -> la.compareTo(lb)
-                else -> ra.compareTo(rb, ignoreCase = true).takeIf { it != 0 }
-                    ?: a.fullName.compareTo(b.fullName, ignoreCase = true)
-            }
-        }
+
+        /** 1A, 1B, 2A… Klucz każdej klasy liczony raz, a nie przy każdym porównaniu. */
+        internal fun sortedClasses(classes: List<SchoolClass>): List<SchoolClass> =
+            classes.map { it to classKey(it.fullName) }.sortedWith { (a, ka), (b, kb) ->
+                when {
+                    ka.first != kb.first -> ka.first.compareTo(kb.first)
+                    ka.second != kb.second -> ka.second.compareTo(kb.second)
+                    else -> ka.third.compareTo(kb.third, ignoreCase = true).takeIf { it != 0 }
+                        ?: a.fullName.compareTo(b.fullName, ignoreCase = true)
+                }
+            }.map { it.first }
+
+        private val CLASS_NAME = Regex("^(\\d+)\\s*([A-Za-z])?(?:\\s+(.+))?$")
         private fun classKey(name: String): Triple<Int, Char, String> {
-            val m = Regex("^(\\d+)\\s*([A-Za-z])?(?:\\s+(.+))?$").find(name) ?: return Triple(999, 'Z', name)
+            val m = CLASS_NAME.find(name) ?: return Triple(999, 'Z', name)
             val n = m.groupValues[1].toIntOrNull() ?: 999
             val l = m.groupValues[2].uppercase().firstOrNull() ?: 'Z'
             val r = m.groupValues[3]

@@ -23,6 +23,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonField
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonNotice
+import pl.zse.bydgoszcz.elektron.presentation.common.LessonNoticeNote
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonPanel
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonSheet
 import java.time.LocalDate
@@ -51,14 +52,15 @@ internal fun ScheduleLessonSheet(
             changes.forEach { sub ->
                 LessonNotice(Icons.Outlined.SwapHoriz,
                     if (SubstitutionDisplay.freesLesson(sub)) "Lekcja się nie odbywa" else "Zastępstwo") {
-                    Text(listOfNotNull(classOf(sub).takeIf { lesson.classes.size > 1 },
-                        SubstitutionDisplay.headline(sub), SubstitutionDisplay.place(sub),
-                        SubstitutionDisplay.notes(sub)).joinToString(" · "), style = MaterialTheme.typography.bodyLarge)
+                    Text(listOfNotNull(classOf(sub).takeIf { lesson.classes.size > 1 }, SubstitutionDisplay.headline(sub))
+                        .joinToString(" · "), style = MaterialTheme.typography.titleLarge)
+                    SubstitutionDisplay.place(sub)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                    LessonNoticeNote(SubstitutionDisplay.notes(sub))
                 }
             }
             LessonPanel {
                 if (changes.isNotEmpty()) Text("Pierwotny plan", style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(start = 16.dp, top = 10.dp))
+                    modifier = Modifier.padding(start = 16.dp, top = 10.dp).semantics { heading() })
                 if (lesson.classes.isNotEmpty()) LessonField(Icons.Outlined.Group,
                     if (lesson.classes.size > 1) "Oddziały" else "Oddział", lesson.classes.joinToString(", "))
                 if (schedule.kind == SchoolSchedule.Kind.ROOM) LessonField(Icons.Outlined.MeetingRoom, "Sala", owner)

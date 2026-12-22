@@ -13,6 +13,14 @@ object JointGroups {
     private val CLASS_LIST = Regex("^\\d\\p{L}{1,2}(,\\d\\p{L}{1,2})+$")
 
     /**
+     * Nauczyciele zajęć do jednej linii: przy kilku grupach wszyscy, w kolejności sal ("J. Kowalski, A. Nowak") -
+     * dawniej obok dwóch sal stało nazwisko tylko z pierwszej grupy. Bez nauczyciela - opis zajęć łączonych.
+     */
+    fun teachers(lesson: Lesson, name: (LessonGroup) -> String? = { it.teacherFullName ?: it.teacherCode }): String? =
+        lesson.groups.mapNotNull(name).filter { it.isNotBlank() }.distinct().joinToString(", ").ifBlank { null }
+            ?: lesson.groups.firstNotNullOfOrNull { describe(it.classRef, lesson.className) }
+
+    /**
      * Opis do planu: "łączona z 1A" (bez własnego oddziału), "grupa łączona" dla kodów
      * nie do rozszyfrowania, null - to nie są zajęcia łączone.
      * [ownClass] - nazwa oddziału użytkownika, np. "1F Woj" (liczy się pierwsze słowo).

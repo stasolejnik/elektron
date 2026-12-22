@@ -86,7 +86,7 @@ class LessonRemindersTest {
             groups = listOf(LessonGroup("wf-j1", "Ko", null, "J. Kowalski", "sg", null, null, null)))
         val (what, body) = LessonReminders.describe(l, mapOf("wf" to SubjectStyle(name = "WF")))
         assertEquals("WF", what)
-        assertEquals("1. lekcja, 08:00–08:45 · s.\u2060\u00A0\u2060sg · J. Kowalski", body)
+        assertEquals("1. lekcja, 08:00-\u206008:45 · s.\u2060\u00A0\u2060sg · J. Kowalski", body)
     }
 
     @Test fun substitutionPutsTheLessonInTheTitle() {
@@ -95,16 +95,16 @@ class LessonRemindersTest {
         fun sub(info: String, teacher: String?, notes: String? = null) =
             Substitution("s", mon, 6, "1D", null, info, teacher, notes, "Dagmara Wróblewska")
         // Prawdziwy wpis z 03.11.2026: lekcja z uwag.
-        assertEquals("edukacja zdrowotna (zastępstwo)" to "6. lekcja, 12:45–13:30 · D. Musierowicz · s.\u2060\u00A0\u2060111",
+        assertEquals("edukacja zdrowotna (zastępstwo)" to "6. lekcja, 12:45-\u206013:30 · D. Musierowicz · s.\u2060\u00A0\u2060111",
             LessonReminders.describe(l.copy(substitution = sub("111", "D. Musierowicz", "edukacja zdrowotna")), emptyMap()))
         // Zwykłe zastępstwo - przedmiot z planu, nie "zastępstwo – M. Zelek".
-        assertEquals("j.polski (zastępstwo)" to "6. lekcja, 12:45–13:30 · M. Zelek · s.\u2060\u00A0\u2060211 · za nieobecny oddział",
+        assertEquals("j.polski (zastępstwo)" to "6. lekcja, 12:45-\u206013:30 · M. Zelek · s.\u2060\u00A0\u2060211 · za nieobecny oddział",
             LessonReminders.describe(l.copy(substitution = sub("211", "M. Zelek", "za nieobecny oddział")), emptyMap()))
         // Bez zastępcy - informacja szkoły zamiast lekcji, która się nie odbędzie.
-        assertEquals("Zajęcia Świetlicowe" to "6. lekcja, 12:45–13:30",
+        assertEquals("Zajęcia Świetlicowe" to "6. lekcja, 12:45-\u206013:30",
             LessonReminders.describe(l.copy(substitution = sub("Zajęcia Świetlicowe", null)), emptyMap()))
         // Bez zastępcy, ale z salą (lekcja przeniesiona tutaj) - przedmiot z planu i sala z zastępstwa.
-        assertEquals("j.polski" to "6. lekcja, 12:45–13:30 · s.\u2060\u00A0\u2060213 · przeniesione z 1h lek.",
+        assertEquals("j.polski" to "6. lekcja, 12:45-\u206013:30 · s.\u2060\u00A0\u2060213 · przeniesione z 1h lek.",
             LessonReminders.describe(l.copy(substitution = sub("213", null, "przeniesione z 1h lek.")), emptyMap()))
     }
 
@@ -142,5 +142,17 @@ class LessonRemindersTest {
         assertNull(LessonReminders.due(hidden, 1, at(mon, "08:00"), at(mon, "07:50"), s))
         assertNull(LiveLesson.window(hidden, mon))
         assertEquals(mon, LessonReminders.next(lessons, at(mon, "06:00"), s)!!.lesson.date)
+    }
+
+    /** Lekcja z podziałem bez wybranej grupy: przy dwóch salach dwa nazwiska, nie tylko z pierwszej grupy. */
+    @Test fun bothTeachersStandNextToBothRooms() {
+        fun group(n: Int, teacher: String?, room: String, ref: String? = null) =
+            LessonGroup("j.ang-$n/2", null, null, teacher, room, null, null, ref)
+        val l = lesson(mon, 2, "08:55", "09:40").copy(groups = listOf(group(1, "J. Kowalski", "12"), group(2, "A. Nowak", "14")))
+        assertEquals("2. lekcja, 08:55-09:40 · s. 12, 14 · J. Kowalski, A. Nowak", Rooms.plain(LessonReminders.describe(l, emptyMap()).second))
+        assertEquals("J. Kowalski", JointGroups.teachers(l.copy(groups = listOf(group(1, "J. Kowalski", "12"), group(2, "J. Kowalski", "12")))))
+        assertEquals("J. Kowalski", JointGroups.teachers(l.copy(groups = listOf(group(1, null, "12", "#1AF"), group(2, "J. Kowalski", "14")))))
+        assertEquals("grupa łączona", JointGroups.teachers(l.copy(groups = listOf(group(1, null, "12", "#RHJ")))))
+        assertNull(JointGroups.teachers(l.copy(groups = emptyList())))
     }
 }

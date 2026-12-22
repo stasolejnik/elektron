@@ -85,14 +85,14 @@ class TimetableViewModel @Inject constructor(
     /** Tryb Dzień/Tydzień - ekran czyta go wprost (bez opóźnienia łączonego stanu). */
     val viewMode: StateFlow<ViewMode> get() = mode
 
+    /** Tryb do pierwszej klatki, zanim ekran zacznie odbierać [viewMode]; niczego nie zmienia. */
+    fun modeForOpening(weekView: Boolean): ViewMode =
+        if (modeInitialized) mode.value else if (weekView) ViewMode.WEEK else ViewMode.DAY
+
     /**
      * Zapamiętany tryb z personalizacji (wczytanej przed pokazaniem aplikacji) - ekran woła
      * to przy pierwszym wyświetleniu, więc tydzień jest od pierwszej klatki, bez mignięcia dnia.
      */
-    /** Initial UI value before the lifecycle collector starts; does not mutate state. */
-    fun modeForOpening(weekView: Boolean): ViewMode =
-        if (modeInitialized) mode.value else if (weekView) ViewMode.WEEK else ViewMode.DAY
-
     fun initSavedMode(weekView: Boolean) {
         if (modeInitialized) return
         modeInitialized = true
@@ -387,6 +387,19 @@ class TimetableViewModel @Inject constructor(
         val away = leftAppAt != 0L && System.currentTimeMillis() - leftAppAt >= RETURN_RESET_MS
         leftAppAt = 0L
         if (away) applyOpeningDay()
+    }
+
+    private var seenDay = AppClock.today()
+
+    /**
+     * Data na ekranie planu. Po zmianie dnia - dzień startowy od nowa (dziś, a po lekcjach następny), chyba że właśnie
+     * otwarto inny dzień. Dawniej ekran zawsze wracał do "dziś": aplikacja zostawiona na noc na stronie głównej
+     * otwierała z karty "Następna lekcja · Jutro" bieżący dzień.
+     */
+    fun onToday(today: LocalDate) {
+        if (today == seenDay) return
+        seenDay = today
+        applyOpeningDay()
     }
 
     /** Wybór dnia startowego nie zmienia numeracji stron ani daty wskazanej w powiadomieniu. */

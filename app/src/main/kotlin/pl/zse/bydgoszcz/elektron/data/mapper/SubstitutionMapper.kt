@@ -16,6 +16,7 @@ object SubstitutionMapper {
             Log.w(TAG, "Nieczytelna data zastępstwa")
             return null
         }
+        // Ten sam wzór ma watch.py (elektron-push-watcher) - zmieniaj oba naraz, patrz WatcherIdCompatibilityTest.
         val subjectKey = if (dto.classShortName.isBlank()) "|${dto.subject.orEmpty()}" else ""
         val roomHash = (dto.roomOrInfo + "|" + (dto.substituteTeacher ?: "") + subjectKey).hashCode().toUInt().toString(16)
         val id = "${date.toEpochDay()}|${dto.originalTeacher}|${dto.lessonNumber}|${dto.classShortName}|${dto.groupNumber ?: 0}|$roomHash" +

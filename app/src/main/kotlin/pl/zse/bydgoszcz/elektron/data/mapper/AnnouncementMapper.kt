@@ -55,7 +55,6 @@ object AnnouncementMapper {
             .getOrDefault(AnnouncementSource.RSS_NEWS)
     )
 
-    /** Zamienia http:// → https:// tylko dla hostów ZSE. */
     /**
      * Miniatura tylko z serwerów szkoły, zawsze przez https; adres spoza szkoły - brak miniatury.
      * Dawniej lista ogłoszeń pobierała obrazek z dowolnego serwera wskazanego w RSS (ujawniając mu

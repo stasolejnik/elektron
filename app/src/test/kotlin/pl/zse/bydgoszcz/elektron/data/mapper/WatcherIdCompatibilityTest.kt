@@ -3,6 +3,7 @@ package pl.zse.bydgoszcz.elektron.data.mapper
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto
 import pl.zse.bydgoszcz.elektron.data.remote.parser.ZastepstwaParser
 
 /**
@@ -23,5 +24,14 @@ class WatcherIdCompatibilityTest {
             .use { it.readBytes().toString(Charsets.UTF_8) }.lines().filter { it.isNotBlank() }
         assertEquals(32, watcherIds.size)
         assertEquals(watcherIds, appIds)
+    }
+
+    /** Wpisy bez klasy: przedmiot jest częścią skrótu. Te same wartości sprawdza tests/test_ids.py w watcherze. */
+    @Test
+    fun classlessIdsMatchPushWatcherIds() {
+        val ids = listOf("Wychowanie fizyczne", "Religia", "").map { subject ->
+            SubstitutionMapper.toEntity(SubstitutionDto("12.01.2027", "Anna Wzorowa", 4, "", null, "Zajęcia Świetlicowe", null, null, subject))!!.id
+        }
+        assertEquals(listOf("89a808e1", "7dca0cd8", "e44c45f7").map { "20830|Anna Wzorowa|4||0|$it" }, ids)
     }
 }

@@ -30,7 +30,7 @@ import java.text.Normalizer
 
 internal val PL: Locale = Locale.forLanguageTag("pl-PL")
 
-internal val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm")
+internal val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 private val combiningMarks = Regex("\\p{M}+")
 

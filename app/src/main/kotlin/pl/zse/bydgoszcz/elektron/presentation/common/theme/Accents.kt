@@ -71,14 +71,18 @@ object Accents {
 object Looks {
     fun apply(base: ColorScheme, tones: BaseLooks.Tones): ColorScheme {
         val card = Color(tones.card)
+        val dark = base.background.luminance() < 0.5f
         return base.copy(
+            // Karty kolorowych ciemnych wyglądów są jaśniejsze niż w klasycznym - zwykła czerwień miała na nich 3,8:1.
+            error = if (dark) Color(0xFFFF6961) else base.error,
+            onError = if (dark) Color(0xFF3B0A08) else base.onError,
             background = Color(tones.background),
             surface = Color(tones.background),
             onBackground = Color(tones.onSurface),
             onSurface = Color(tones.onSurface),
             surfaceVariant = Color(tones.surfaceVariant),
             onSurfaceVariant = Color(tones.onSurfaceVariant),
-            surfaceContainerLowest = if (base.background.luminance() < 0.5f) Color(tones.background) else card,
+            surfaceContainerLowest = if (dark) Color(tones.background) else card,
             surfaceContainerLow = card,
             surfaceContainer = Color(tones.cardMuted),
             surfaceContainerHigh = card,

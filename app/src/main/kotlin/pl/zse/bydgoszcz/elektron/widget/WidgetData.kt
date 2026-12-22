@@ -37,6 +37,7 @@ import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.util.Objects
 import pl.zse.bydgoszcz.elektron.data.repository.TransitJourneyRepository
 import pl.zse.bydgoszcz.elektron.data.repository.TransitPreferencesRepository
 import pl.zse.bydgoszcz.elektron.data.repository.TransitSchoolDay
@@ -84,7 +85,7 @@ data class WidgetLesson(
     val userNote: String? = null,
     val originalSubject: String? = null
 ) {
-    val timeRange: String get() = "$timeFrom–$timeTo"
+    val timeRange: String get() = DateTexts.hours(timeFrom, timeTo)
     val changeDetail: String? get() = detail?.takeIf { isSubstitution }
 
     fun dayPlanMeta(remaining: String?): String =
@@ -400,13 +401,10 @@ object WidgetDataLoader {
         // Nazwa bez sufiksu grupy ("zaj.prakt-2/3" -> "zaj.prakt") albo własna z Ustawień.
         val title = l.groups.mapNotNull { g -> SubjectStyles.displayName(g.subject, styles) }
             .distinct().joinToString(" / ").ifBlank { l.note ?: "Lekcja" }
-        val teacher = l.groups.firstOrNull()
-            ?.let { it.teacherFullName ?: it.teacherCode ?: JointGroups.describe(it.classRef, l.className) }
-            ?.takeIf { look.showTeacher }
         return WidgetLesson(
             number = l.number,
             title = title,
-            detail = teacher,
+            detail = if (look.showTeacher) JointGroups.teachers(l) else null,
             room = l.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }?.takeIf { look.showRoom },
             timeFrom = l.timeFrom, timeTo = l.timeTo,
             isSubstitution = false,
@@ -480,6 +478,16 @@ internal fun nextSubstitutionChange(now: LocalDateTime, targets: List<LessonTarg
 /** Identyfikator wiersza listy Plan dnia: numer lekcji (8 bitów) i skrót treści - zawsze nieujemny. */
 internal fun dayPlanRowId(number: Int, contentHash: Int): Long =
     ((contentHash.toLong() and 0xFFFFFFFFL) shl 8) or (number.toLong() and 0xFFL)
+
+/**
+ * Skrót tego, co wiersz Planu dnia pokazuje i otwiera: także etykieta dnia ("jutro" -> "dziś" po północy) i liczba wierszy
+ * (od niej zależy miejsce na notatkę) - bez nich launcher zostawiał stary wiersz. [extra] - wygląd zależny od widżetu.
+ */
+internal fun dayPlanRowHash(state: WidgetState.Ready, lesson: WidgetLesson, visible: Int, now: LocalTime, vararg extra: Any?): Int {
+    val highlighted = lesson.number == state.focus.number
+    return Objects.hash(state.date, state.dayLabel, visible, lesson, highlighted, state.isToday && lesson.timeTo <= now,
+        now.takeIf { state.isToday && highlighted }, extra.asList())
+}
 
 /** Zachowaj ostatni odczyt w otwartej sesji, ale nie przedstawiaj go jako świeżych danych. */
 internal fun retainWidgetData(previous: WidgetState, fresh: WidgetState): WidgetState =

@@ -67,6 +67,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 
+internal fun openedFromRecents(intent: Intent?): Boolean =
+    intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+
 @AndroidEntryPoint
 class ElektronActivity : ComponentActivity() {
 
@@ -90,7 +93,9 @@ class ElektronActivity : ComponentActivity() {
         // intent jest ten sam — dawniej deep link wykonywał się ponownie (dla linku http:
         // ponowne otwarcie przeglądarki), a prośba o uprawnienie pojawiała się od nowa.
         Log.i(TAG, "onCreate (odtworzenie: ${savedInstanceState != null})")
-        if (savedInstanceState == null) {
+        // Z listy ostatnich aplikacji system podaje pierwszy intent zadania (np. sprzed kilku dni, z powiadomienia) -
+        // to zwykłe otwarcie, a nie drugie dotknięcie tego odnośnika.
+        if (savedInstanceState == null && !openedFromRecents(intent)) {
             pendingDeepLink.value = resolveDeepLink(intent)
         }
 
@@ -241,6 +246,7 @@ class ElektronActivity : ComponentActivity() {
     }
 
     private fun resolveDeepLink(intent: Intent?): String? {
+        LocalNotificationSink.dismissOpened(this, intent)
         val link = resolveDeepLinkInner(intent)
         Log.i(TAG, if (link == null) "Zwykłe otwarcie" else "Otwarcie z odnośnika")
         return link

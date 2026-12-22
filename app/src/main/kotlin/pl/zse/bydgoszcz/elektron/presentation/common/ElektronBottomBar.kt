@@ -267,8 +267,10 @@ private fun rememberLabelStyle(captions: List<String>, cellWidth: Dp): TextStyle
     val widthPx = with(density) { (cellWidth - 8.dp).toPx() }
     return remember(captions, widthPx, base, density) {
         val widest = captions.maxOfOrNull { measurer.measure(it, base, maxLines = 1, softWrap = false).size.width } ?: 0
-        // Najwyżej do 50%; 3% zapasu - pomiar "na styk" kończył się wielokropkiem.
-        val scale = if (widest <= 0 || widest <= widthPx * 0.97f) 1f else (widthPx * 0.97f / widest).coerceAtLeast(0.5f)
+        // Najwyżej do 50%, a przy literach powiększonych w telefonie do ok. 80% zwykłej wielkości - sześć zakładek mieści
+        // się wtedy bez ucinania ("Zastęp…"). 3% zapasu - pomiar "na styk" kończył się wielokropkiem.
+        val smallest = minOf(0.5f, 0.8f / density.fontScale)
+        val scale = if (widest <= 0 || widest <= widthPx * 0.97f) 1f else (widthPx * 0.97f / widest).coerceAtLeast(smallest)
         fun TextUnit.scaled() = if (isSpecified) this * scale else this
         if (scale == 1f) base else base.copy(fontSize = base.fontSize.scaled(), letterSpacing = base.letterSpacing.scaled())
     }

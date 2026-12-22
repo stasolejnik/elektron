@@ -395,6 +395,22 @@ class AnnouncementsRepositoryImplTest {
         } finally { directory.deleteRecursively() }
     }
 
+    /** Szkoła poprawiła wpis (np. godzinę): zapisana treść zostaje offline, a po otwarciu pobiera się nowa. */
+    @Test fun articleEditedBySchoolIsDownloadedAgainOnNextOpening() = runBlocking {
+        val id = "https://zse/edited"
+        source.news = listOf(rss(id)); source.article = "<p>Zebranie o 17:00</p>"
+        assertTrue(repo.syncAll().isSuccess); assertTrue(repo.loadFullArticle(id).isSuccess)
+        source.article = "<p>Zebranie o 18:00</p>"
+        // Bez zmiany w kanale szkoły zapisana treść wystarcza.
+        assertTrue(repo.syncAll().isSuccess); assertTrue(repo.loadFullArticle(id).isSuccess)
+        assertEquals("<p>Zebranie o 17:00</p>", repo.observeById(id).first()!!.fullHtml)
+        source.news = listOf(rss(id).copy(description = "Nowa godzina"))
+        assertTrue(repo.syncAll().isSuccess)
+        assertEquals("<p>Zebranie o 17:00</p>", repo.observeById(id).first()!!.fullHtml)
+        assertTrue(repo.loadFullArticle(id).isSuccess)
+        assertEquals("<p>Zebranie o 18:00</p>", repo.observeById(id).first()!!.fullHtml)
+    }
+
     @Test fun articleSavedByOlderVersionIsDownloadedAgainButKeptWhenOffline() = runBlocking {
         val id = "https://zse/old"
         // Treść bez znacznika wersji - zapisana przez wcześniejszą wersję aplikacji (np. ucięty podgląd).

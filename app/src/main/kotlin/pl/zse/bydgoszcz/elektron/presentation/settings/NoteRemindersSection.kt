@@ -88,7 +88,7 @@ internal fun NoteRemindersSection(
             confirmButton = { TextButton(onClick = {
                 pendingRetention = null
                 onRetention(selected)
-            }) { Text("Włącz i usuń") } },
+            }) { Text("Włącz i usuń", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { pendingRetention = null }) { Text("Anuluj") } }
         )
     }

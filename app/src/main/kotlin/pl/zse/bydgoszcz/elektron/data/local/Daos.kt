@@ -117,16 +117,10 @@ interface LessonDao {
 @Dao
 interface LessonGroupDao {
     @Query("SELECT * FROM lesson_groups WHERE lessonId IN (:lessonIds) ORDER BY lessonId, sortOrder")
-    fun observeForLessons(lessonIds: List<String>): Flow<List<LessonGroupEntity>>
-
-    @Query("SELECT * FROM lesson_groups WHERE lessonId IN (:lessonIds) ORDER BY lessonId, sortOrder")
     suspend fun getForLessonsBatch(lessonIds: List<String>): List<LessonGroupEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<LessonGroupEntity>)
-
-    @Query("DELETE FROM lesson_groups WHERE lessonId IN (:lessonIds)")
-    suspend fun deleteForLessons(lessonIds: List<String>)
 }
 
 @Dao
@@ -163,9 +157,6 @@ interface SubstitutionDao {
 
     @Query("DELETE FROM substitutions WHERE dateEpochDay < :beforeDay")
     suspend fun deleteOlderThan(beforeDay: Long)
-
-    @Query("DELETE FROM substitutions WHERE dateEpochDay >= :fromDay")
-    suspend fun deleteFromDay(fromDay: Long)
 
     @Query("SELECT * FROM substitutions WHERE dateEpochDay BETWEEN :fromDay AND :toDay ORDER BY dateEpochDay, lessonNumber")
     fun observeForRange(fromDay: Long, toDay: Long): Flow<List<SubstitutionEntity>>

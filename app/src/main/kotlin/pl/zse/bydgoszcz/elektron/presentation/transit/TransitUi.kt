@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.transit
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -140,7 +142,7 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
                 } else LazyColumn(Modifier.weight(1f), state = key(query) { rememberLazyListState() },
                     contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (recent.isNotEmpty()) {
-                        item(key = "recent-header") { Text("Ostatnie", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface) }
+                        item(key = "recent-header") { Text("Ostatnie", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface) }
                         // Przytrzymanie usuwa przystanek z ostatnich (wybrany przystanek zostaje wybrany).
                         items(recent, key = { "recent-${it.key}" }) { stop ->
                             ElektronCard(onClick = if (saving) null else ({ choose(stop) }), onClickLabel = "Wybierz przystanek",
@@ -151,7 +153,7 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
                         }
                     }
                     if ((origin && schoolMatches) || ((origin || recent.isNotEmpty()) && page.stops.isNotEmpty())) item(key = "all-header") {
-                        Text(if (origin) "Najbliżej szkoły" else "Wszystkie przystanki", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text(if (origin) "Najbliżej szkoły" else "Wszystkie przystanki", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                     }
                     // "Szkoła" (wszystkie przystanki najbliżej szkoły) jak zwykły przystanek - pierwszy na liście (dawniej osobny przycisk).
                     if (origin && schoolMatches) item(key = "school") {

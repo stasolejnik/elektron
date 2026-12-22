@@ -1,11 +1,12 @@
 package pl.zse.bydgoszcz.elektron.data.remote.parser
 
+import pl.zse.bydgoszcz.elektron.domain.model.LessonGroups
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
 
 import android.util.Log
 import org.jsoup.nodes.Document
 import pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto
-import java.net.URI
+import pl.zse.bydgoszcz.elektron.data.remote.sources.zse.SchoolEndpoints
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
@@ -32,9 +33,21 @@ import org.jsoup.nodes.TextNode
  */
 object ZastepstwaParser {
     private const val TAG = "ZastepstwaParser"
+    /** Etykieta grupy z planu: "j2", "1/2". */
+    private const val PLAN_LABEL = "[jJ]\\d{1,2}|\\d{1,2}/\\d{1,2}"
+    private const val ONE_GROUP = "\\d+\\s*[A-Z]-(?:$PLAN_LABEL)"
+    private const val ANY_GROUP = "\\d+\\s*[A-Z](?:\\(\\d+\\)|-(?:$PLAN_LABEL))"
     private val DATE_RE = Regex("Zastępstwa w dniu\\s+(\\d{2}\\.\\d{2}\\.\\d{4})")
     // Opis może być pusty ("4 B(1) -" przy złączeniu grup) - dawniej wiersz przepadał, a dzień był "niepełny".
     private val DESC_RE = Regex("^(\\d+)\\s*([A-Z])(?:\\((\\d+)\\))?\\s*-\\s*(.*)$")
+    /**
+     * Klasy z grupami w jednym opisie, zapisane etykietami z planu: "4I-j2,4D-j2 - Uczniowie przychodzą później"
+     * (18.10.2026), także "1 A(1),1 F(2) - 216" i pojedyncze "2B-1/2 - …". Dawniej [DESC_RE] czytał z tego całą 4I
+     * z dopiskiem "j2,4D-j2 - …" (odwołana lekcja wszystkich), a 4D nie dostawała nic. Każda klasa musi mieć grupę -
+     * "1 A,1 B - 104" to nadal nieznany opis, a "4I-105" klasa i sala.
+     */
+    private val JOINT_RE = Regex("^(${ONE_GROUP}(?:\\s*,\\s*$ANY_GROUP)*|$ANY_GROUP(?:\\s*,\\s*$ANY_GROUP)+)\\s*-\\s*(.*)$")
+    private val JOINT_CLASS = Regex("(\\d+)\\s*([A-Z])(?:\\((\\d+)\\)|-($PLAN_LABEL))")
     /**
      * Wpis bez klasy, np. "Wychowanie fizyczne - Zajęcia Świetlicowe": zajęcia łączone kilku klas,
      * dla których Optivum podaje przedmiot zamiast klasy (9.10.2026). Nie da się go przypisać żadnej
@@ -78,7 +91,7 @@ object ZastepstwaParser {
             val body = content
                 .fold(mutableListOf<String>()) { acc, line -> if (!(line.isEmpty() && acc.lastOrNull()?.isEmpty() != false)) acc += line; acc }
                 .dropLastWhile { it.isEmpty() }
-            val images = cells[0].select("img[src]").mapNotNull { schoolImage(it.absUrl("src").ifBlank { it.attr("src") }) }.distinct()
+            val images = cells[0].select("img[src]").mapNotNull { SchoolEndpoints.schoolImage(it.absUrl("src").ifBlank { it.attr("src") }) }.distinct()
             if (body.isEmpty() && images.isEmpty() && meta.isEmpty()) continue
             val notice = SchoolNotice(body.joinToString("\n"), images, meta.lastOrNull()?.let(::cleanPublicationLine)?.trimEnd('.', ',', ';'))
             out[date] = out[date]?.let { SchoolNotice(listOf(it.text, notice.text).filter(String::isNotBlank).joinToString("\n"),
@@ -145,14 +158,7 @@ object ZastepstwaParser {
         return d[a.length][b.length]
     }
 
-    /** Obrazek tylko z serwerów szkoły, przez https (jak miniatury ogłoszeń); inny adres - pomijany. */
-    private fun schoolImage(url: String): String? {
-        val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return null
-        val host = uri.host?.lowercase() ?: return null
-        if (uri.scheme?.lowercase() !in setOf("http", "https")) return null
-        if (host != "zse.bydgoszcz.pl" && !host.endsWith(".zse.bydgoszcz.pl")) return null
-        return url.trim().replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
-    }
+    private val SPACES = Regex("[ \\t]+")
 
     /** Linie tekstu komórki: <br> i bloki (p, div) dzielą linie, reszta tekstu sklejana spacjami. */
     private fun cellLines(cell: Element): List<String> {
@@ -173,7 +179,7 @@ object ZastepstwaParser {
             }
         }
         cell.childNodes().forEach(::walk)
-        return sb.toString().split('\n').map { it.replace('\u00A0', ' ').replace(Regex("[ \\t]+"), " ").trim() }
+        return sb.toString().split('\n').map { it.replace('\u00A0', ' ').replace(SPACES, " ").trim() }
     }
 
     /**
@@ -219,6 +225,8 @@ object ZastepstwaParser {
         var candidateTeacher: String? = null   // ostatni jednokomórkowy wiersz (nie data)
         var warnings = 0
         val malformedDays = mutableSetOf<String>()
+        // Odczytane wiersze (nie wpisy: jeden wiersz bywa wpisem dla kilku klas).
+        val readRows = mutableMapOf<String, Int>()
 
         // Wszystkie tabele po kolei (dotąd: tylko pierwsza) - eksport bywa dzielony.
         for (row in tables.select("tr")) {
@@ -274,29 +282,8 @@ object ZastepstwaParser {
                 warnings++
                 continue
             }
-            val m = DESC_RE.find(texts[1])
-            val joined = if (m == null) CLASSLESS_RE.find(texts[1]) else null
-            if (joined != null) {
-                // Bez nazwiska nauczyciela: logi trafiają do raportu "Zgłoś problem" (polityka prywatności).
-                Log.i(TAG, "Wpis bez klasy (zajęcia łączone): $date, lekcja $lessonNo")
-                // Bez klasy (""), przedmiot ze strony w subject - repozytorium dopasuje lekcję z planu.
-                classless += SubstitutionDto(date, teacher, lessonNo, "", null, joined.groupValues[2].trim(),
-                    texts[2].takeIf { it.isNotBlank() }, texts[3].takeIf { it.isNotBlank() }, subject = joined.groupValues[1].trim())
-                continue
-            }
-            if (m == null) {
-                Log.w(TAG, "Nie udało się sparsować opisu: $date, lekcja $lessonNo")
-                warnings++
-                malformedDays += date
-                if (texts[1].isNotBlank()) classless += SubstitutionDto(date, teacher, lessonNo, "", null, "",
-                    texts[2].takeIf { it.isNotBlank() }, texts[3].takeIf { it.isNotBlank() }, subject = texts[1], unknownDescription = true)
-                continue
-            }
-            val classShort = "${m.groupValues[1]}${m.groupValues[2]}"
-            val group = m.groupValues[3].takeIf { it.isNotBlank() }?.toIntOrNull()
-            val roomOrInfo = m.groupValues[4].trim()
-            if (roomOrInfo.isEmpty()) Log.i(TAG, "Pusty opis sali lub informacji, lekcja $lessonNo")
-            out += SubstitutionDto(
+            fun read() { readRows[date] = (readRows[date] ?: 0) + 1 }
+            fun entry(classShort: String, group: Int?, roomOrInfo: String) = SubstitutionDto(
                 dateRaw = date,
                 originalTeacher = teacher,
                 lessonNumber = lessonNo,
@@ -306,12 +293,45 @@ object ZastepstwaParser {
                 substituteTeacher = texts[2].takeIf { it.isNotBlank() },
                 notes = texts[3].takeIf { it.isNotBlank() }
             )
+            val joint = JOINT_RE.find(texts[1])
+            if (joint != null) {
+                out += JOINT_CLASS.findAll(joint.groupValues[1]).map { c ->
+                    val group = c.groupValues[3].toIntOrNull() ?: c.groupValues[4].takeIf { it.isNotEmpty() }?.let(LessonGroups::labelNumber)
+                    entry(c.groupValues[1] + c.groupValues[2], group, joint.groupValues[2].trim())
+                }
+                read()
+                continue
+            }
+            val m = DESC_RE.find(texts[1])
+            val joined = if (m == null) CLASSLESS_RE.find(texts[1]) else null
+            if (joined != null) {
+                // Bez nazwiska nauczyciela: logi trafiają do raportu "Zgłoś problem" (polityka prywatności).
+                Log.i(TAG, "Wpis bez klasy (zajęcia łączone): $date, lekcja $lessonNo")
+                // Bez klasy (""), przedmiot ze strony w subject - repozytorium dopasuje lekcję z planu.
+                classless += SubstitutionDto(date, teacher, lessonNo, "", null, joined.groupValues[2].trim(),
+                    texts[2].takeIf { it.isNotBlank() }, texts[3].takeIf { it.isNotBlank() }, subject = joined.groupValues[1].trim())
+                read()
+                continue
+            }
+            if (m == null) {
+                Log.w(TAG, "Nie udało się sparsować opisu: $date, lekcja $lessonNo")
+                warnings++
+                malformedDays += date
+                if (texts[1].isNotBlank()) classless += SubstitutionDto(date, teacher, lessonNo, "", null, "",
+                    texts[2].takeIf { it.isNotBlank() }, texts[3].takeIf { it.isNotBlank() }, subject = texts[1], unknownDescription = true)
+                read()
+                continue
+            }
+            val classShort = "${m.groupValues[1]}${m.groupValues[2]}"
+            val group = m.groupValues[3].takeIf { it.isNotBlank() }?.toIntOrNull()
+            val roomOrInfo = m.groupValues[4].trim()
+            if (roomOrInfo.isEmpty()) Log.i(TAG, "Pusty opis sali lub informacji, lekcja $lessonNo")
+            out += entry(classShort, group, roomOrInfo)
+            read()
         }
-        val parsedPerDate = out.groupingBy { it.dateRaw }.eachCount()
-        val classlessPerDate = classless.groupingBy { it.dateRaw }.eachCount()
-        val incomplete = lessonRows.filter { (date, rows) -> (parsedPerDate[date] ?: 0) + (classlessPerDate[date] ?: 0) < rows }.keys + malformedDays
+        val incomplete = lessonRows.filter { (date, rows) -> (readRows[date] ?: 0) < rows }.keys + malformedDays
         if (incomplete.isNotEmpty()) {
-            Log.w(TAG, "Niekompletnie odczytane dni: $incomplete (wiersze z lekcją: $lessonRows, odczytane: $parsedPerDate)")
+            Log.w(TAG, "Niekompletnie odczytane dni: $incomplete (wiersze z lekcją: $lessonRows, odczytane: $readRows)")
         }
         Log.i(TAG, "Sparsowano ${out.size} zastępstw (ostrzeżeń=$warnings)")
         return Result(out, incomplete, classless)

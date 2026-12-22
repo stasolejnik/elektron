@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
@@ -31,7 +33,6 @@ import java.util.Locale
 
 private val polish = Locale.forLanguageTag("pl-PL")
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", polish)
-private val hourFormat = DateTimeFormatter.ofPattern("HH:mm", polish)
 
 /** Taki sam numer w widoku dnia i w szczegółach. Kolor użytkownika może być bardzo jasny. */
 @Composable
@@ -98,7 +99,7 @@ internal fun LessonSheet(
                     Text(title, style = type.headlineSmall, modifier = Modifier.semantics { heading() })
                     bell?.let { (from, to) ->
                         val minutes = Duration.between(from, to).toMinutes()
-                        val range = "${from.format(hourFormat)}-\u2060${to.format(hourFormat)}"
+                        val range = DateTexts.hours(from, to)
                         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Schedule, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(17.dp))
                             Text(if (minutes > 0) "$range  ($minutes\u00A0min)" else range,
@@ -139,6 +140,18 @@ internal fun LessonField(
             Text(value, style = MaterialTheme.typography.titleMedium)
         }
         if (link != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = colors.onSurfaceVariant)
+    }
+}
+
+/** Uwagi szkoły w karcie zastępstwa: pod linią i z ikoną informacji, jak na kartach w Zastępstwach ([SubstitutionNote]). */
+@Composable
+internal fun LessonNoticeNote(note: String?) {
+    if (note.isNullOrBlank()) return
+    val color = LocalContentColor.current
+    HorizontalDivider(Modifier.padding(top = 6.dp), color = color.copy(alpha = 0.2f))
+    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Outlined.Info, "Uwagi szkoły", Modifier.padding(top = 1.dp).size(18.dp))
+        Text(note, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

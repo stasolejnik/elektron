@@ -1,5 +1,8 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.HorizontalDivider
+import pl.zse.bydgoszcz.elektron.domain.model.Rooms
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.runtime.setValue
@@ -120,17 +123,23 @@ private fun SubstitutionPreview(color: Color, container: Color, onContainer: Col
     val colors = MaterialTheme.colorScheme
     Surface(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Podgląd zastępstwa" },
         shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = RoundedCornerShape(12.dp), color = container) {
-                Text("3", Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold, color = onContainer)
+        Column {
+            Row(Modifier.padding(12.dp)) {
+                Surface(shape = RoundedCornerShape(12.dp), color = container) {
+                    Text("3", Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold, color = onContainer)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("A. Nowak", style = MaterialTheme.typography.titleMedium)
+                    Text(Rooms.label("105"), style = MaterialTheme.typography.bodyMedium)
+                    Text("Za: matematyka · J. Kowalska", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
             }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("A. Nowak", style = MaterialTheme.typography.titleMedium)
-                Text("s. 105", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                Text("Za: matematyka · J. Kowalska", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                Text("za nieobecny oddział", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = color)
+            HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = colors.onSurface.copy(alpha = 0.14f))
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Outlined.Info, null, Modifier.padding(top = 1.dp).size(18.dp), tint = color)
+                Text("za nieobecny oddział", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

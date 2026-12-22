@@ -40,7 +40,7 @@ wykluczona, żeby po przywróceniu aplikacja pobrała aktualne dane.
 Aplikacja pobiera publicznie dostępne informacje z plan.zse.bydgoszcz.pl, zastepstwa.zse.bydgoszcz.pl,
 zse.bydgoszcz.pl i zse.edu.bydgoszcz.pl: plan lekcji, listę klas, zastępstwa, informacje szkoły i ogłoszenia.
 Po otwarciu ogłoszenia albo dodaniu go do ulubionych pobiera też jego pełną treść do czytania offline.
-Po wybraniu „Pokaż starsze” pobiera strony starszych ogłoszeń, aby ustalić daty publikacji.
+Po wybraniu „Pokaż więcej” w Ogłoszeniach pobiera strony starszych ogłoszeń, aby ustalić daty publikacji.
 Serwery szkoły widzą, jak przy każdej stronie internetowej, adres IP i wersję aplikacji.
 
 - **Plany nauczycieli i sal** są pobierane z plan.zse.bydgoszcz.pl po otwarciu planu nauczyciela albo sali,

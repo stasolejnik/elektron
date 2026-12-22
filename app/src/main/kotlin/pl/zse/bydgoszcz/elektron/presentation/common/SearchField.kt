@@ -19,15 +19,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun SearchField(query: String, hint: String, enabled: Boolean = true, onQuery: (String) -> Unit) {
+internal fun SearchField(query: String, hint: String, modifier: Modifier = Modifier, enabled: Boolean = true, onQuery: (String) -> Unit) {
     val focus = LocalFocusManager.current
     TextField(
         value = query, enabled = enabled,
         onValueChange = onQuery,
-        placeholder = { Text(hint) },
+        placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = {
             if (query.isNotEmpty()) {
@@ -46,6 +47,6 @@ internal fun SearchField(query: String, hint: String, enabled: Boolean = true, o
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent
         ),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+        modifier = modifier.fillMaxWidth().padding(bottom = 4.dp)
     )
 }

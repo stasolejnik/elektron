@@ -12,14 +12,6 @@ import androidx.compose.ui.graphics.Color
  * akcent jest przyciemniony (#00748E), a w ciemnym rozjaśniony (#3DCFEF).
  * Akcent można zmienić w Ustawieniach - patrz Accents.
  */
-object ElektronColors {
-    val Brand = Color(0xFF00B6DD)
-
-    // iOS: pomarańcz (systemOrange) — wyróżnienie zastępstw.
-    val SubstitutionLight = Color(0xFFFF9500)
-    val SubstitutionDark = Color(0xFFFF9F0A)
-}
-
 val LightColors = lightColorScheme(
     primary = Color(0xFF00748E),     // kontrast ponad 5:1 na białym (dawniej #0091B0 - 3.7:1)
     onPrimary = Color.White,

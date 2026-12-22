@@ -10,20 +10,31 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - Informacja szkoły o części uczniów, jednych zajęciach albo innym dniu nie zawiesza już lekcji całej szkole.
 - Zwolnienie jednej grupy nie odwołuje już lekcji pozostałym uczniom. Przypomnienia, widżety i Start pokazują ich zajęcia z dopiskiem „Grupa 1 nie ma zajęć”. Start pokazuje też pełną liczbę zastępstw i odróżnia brak danych od braku zastępstw.
 - Zastępstwo jednej grupy ma podany jej numer w planie, przypomnieniach, widżetach i na Starcie. Gdy każda grupa ma własne zastępstwo, widać oba.
+- Wpis dla kilku klas naraz, np. „1A-j2,1B-j2 - Uczniowie przychodzą później”, trafia do każdej wymienionej klasy i grupy. Dawniej druga klasa go nie widziała, a pierwsza miała odwołaną całą lekcję.
+- 14 października, w Dzień Edukacji Narodowej, plan pokazuje dzień wolny. Nie ma wtedy przypomnień ani odliczania do dzwonka.
 - Po lekcjach plan otwiera kolejny dzień nauki, a w wakacje zostaje na bieżącym dniu. Widżety i kafelek pokazują następną lekcję także przed feriami.
+- Lekcja otwarta ze strony głównej następnego dnia lub wieczorem pokazuje właściwy dzień planu.
 - Przejazdy odnajdują pomijane kursy z wybranego przystanku i do niego.
 - Powiadomienia o zastępstwach i notatkach pokazują datę i znikają po lekcji. Przypomnienie otwiera szczegóły lekcji.
+- „Pokaż w planie” zamyka powiadomienie o zastępstwie, a otwarcie aplikacji z listy ostatnich nie wraca do starej lekcji. Zmiana samej interpunkcji w informacji szkoły nie wysyła powiadomienia.
 - **Dotknięcie lekcji w widżecie** otwiera plan na dzień tej lekcji bez okna szczegółów. W Ustawieniach → Widżety → Po dotknięciu lekcji możesz przywrócić otwieranie szczegółów.
 - **Automatyczne usuwanie notatek.** W Ustawieniach → Powiadomienia → Notatki do lekcji wybierzesz, z ilu poprzednich dni zachować notatki (0, 1, 3, 7, 14 lub 30). Domyślnie wszystkie zostają.
 - Udostępniany plan pomija ukryte lekcje i oznacza dni wolne oraz zawieszone zajęcia. Udostępnianie wszystkich widocznych zastępstw obejmuje też wpisy bez przypisanej klasy.
 - Widżet Przejazdy sprawdza kursy automatycznie tylko w dni z lekcjami. W pozostałe dni możesz go odświeżyć ręcznie. Działa też przy odległym przystanku wybranym przy szkole i nie liczy zapasu do lekcji z następnego dnia.
+- Widżet Przejazdy skuteczniej odświeża się w tle na nowszych wersjach Androida.
+- Okno pojazdu samo pokaże pozycję, gdy BUSearch zacznie śledzić kurs. Przy braku nowych danych podaje godzinę ostatniej pozycji.
 - Na Androidzie 8-11 aplikacja poprawnie ponawia pobieranie zastępstw po powiadomieniu ze szkoły.
 - „Pokaż więcej” w Ogłoszeniach lepiej radzi sobie z zapisanymi wpisami. Zdjęcia z subdomen szkoły są widoczne w artykułach.
 - Starsze ogłoszenia z „Pokaż więcej” nie znikają po odświeżeniu i mają właściwe daty, także po chwilowym braku sieci.
+- Ogłoszenie poprawione przez szkołę pobiera się od nowa po otwarciu. Kolumny tabel mają szerokość dopasowaną do treści.
 - Z treści ogłoszeń nie znikają już odnośniki i obrazki podobne do nawigacji strony, np. „Następny termin”.
 - Otwierają się także ogłoszenia bez daty publikacji. Karta informacji szkoły sygnalizuje brak obrazka.
 - Otwarte ogłoszenie nie zasłania już ekranu wybranego z widżetu. Widżety lepiej reagują na zmianę wielkości czcionki.
+- Przy zajęciach w dwóch grupach widać obu nauczycieli, tak jak obie sale.
 - W widoku tygodnia przy dużej czcionce jest więcej miejsca na nazwy lekcji. Poprawiliśmy kontrast w jasnym motywie i odstępy w poziomie.
+- Przy dużych literach mieszczą się podpisy dolnego paska, opisy w Ustawieniach i sala w karcie „Potem”. W tygodniu długie nazwy łamią się po kropce lub podkreśleniu. W poziomie widać cały kod QR i oba suwaki wyboru koloru.
+- Lżejsze przyciski „Pokaż wcześniejsze” i „Pokaż więcej”. Uwagi szkoły w szczegółach lekcji są oddzielone kreską, a przyciski usuwania mają kolor czerwony.
+- Czytnik ekranu podaje w tygodniu dni wolne i zawieszone zajęcia oraz pozwala przechodzić między nagłówkami.
 - Przy wklejaniu długiej notatki aplikacja wstawia tyle tekstu, ile się mieści, i informuje o limicie.
 - Po przekroczeniu limitu zapytań do GitHuba sprawdzanie aktualizacji podaje właściwy powód zamiast „HTTP 403”.
 

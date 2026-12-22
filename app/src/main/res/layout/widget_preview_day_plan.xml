@@ -24,7 +24,7 @@
             android:orientation="vertical">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="matematyka"
                 android:textSize="13sp" android:textColor="@color/widget_text" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="08:55–09:40 · s. 105"
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="08:55-09:40 · s. 105"
                 android:textSize="11sp" android:textColor="@color/widget_text2" />
         </LinearLayout>
     </LinearLayout>
@@ -38,7 +38,7 @@
             android:orientation="vertical">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="j. polski"
                 android:textSize="13sp" android:textColor="@color/widget_text" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="09:50–10:35 · s. 108"
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="09:50-10:35 · s. 108"
                 android:textSize="11sp" android:textColor="@color/widget_text2" />
         </LinearLayout>
     </LinearLayout>
@@ -52,7 +52,7 @@
             android:orientation="vertical">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="fizyka"
                 android:textSize="13sp" android:textColor="@color/widget_text" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="10:45–11:30 · s. 211"
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="10:45-11:30 · s. 211"
                 android:textSize="11sp" android:textColor="@color/widget_text2" />
         </LinearLayout>
     </LinearLayout>

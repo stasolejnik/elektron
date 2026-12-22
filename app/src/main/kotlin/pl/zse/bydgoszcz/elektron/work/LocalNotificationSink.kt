@@ -131,6 +131,7 @@ class LocalNotificationSink @Inject constructor(
             context, tag.hashCode() xor 0x5A5A, lessonIntent(context,
                 LessonTarget(sub.date, sub.lessonNumber)).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_DISMISS_TAG, tag)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -310,6 +311,13 @@ class LocalNotificationSink @Inject constructor(
         /** Zastępstwa: rozróżnia je znacznik (SubstitutionNotice.tag), ID jest stałe. */
         private const val SUBSTITUTION_ID = 0x5B000001
         const val EXTRA_DEEP_LINK = "elektron_deep_link"
+        private const val EXTRA_DISMISS_TAG = "elektron_dismiss_substitution"
+
+        /** Przycisk "Pokaż w planie" zamyka swoje powiadomienie - setAutoCancel działa tylko na dotknięcie treści. */
+        fun dismissOpened(context: Context, intent: Intent?) {
+            val tag = runCatching { intent?.getStringExtra(EXTRA_DISMISS_TAG) }.getOrNull() ?: return
+            NotificationManagerCompat.from(context).cancel(tag, SUBSTITUTION_ID)
+        }
         private const val TAG = "LocalNotificationSink"
     }
 }

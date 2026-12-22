@@ -41,6 +41,15 @@ class SchoolNoticesTest {
         assertEquals(32, ZastepstwaParser.parse(doc).size)
     }
 
+    /** Obrazek pod datą z obu domen szkoły (jak w ogłoszeniach), zawsze https; obce adresy pomijane. */
+    @Test fun noticeImagesComeFromBothSchoolDomainsOnly() {
+        val doc = Jsoup.parse("""<table><tr><td class=st3 colspan=4>Zastępstwa w dniu 19.10.2026 poniedziałek<br><br>
+            <img src="http://zse.bydgoszcz.pl/a.jpg"><img src="http://zse.edu.bydgoszcz.pl/b.jpg">
+            <img src="https://example.org/c.jpg"><img src="https://zse.bydgoszcz.pl.example.org/d.jpg"></td></tr></table>""")
+        assertEquals(listOf("https://zse.bydgoszcz.pl/a.jpg", "https://zse.edu.bydgoszcz.pl/b.jpg"),
+            ZastepstwaParser.notices(doc).getValue("19.10.2026").images)
+    }
+
     @Test fun severalDaysEachWithOwnNoticeOrNoneAndDayWithoutEntries() {
         val doc = Jsoup.parse("""
             <table>

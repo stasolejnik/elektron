@@ -24,7 +24,9 @@ object SchoolEndpoints {
 
     /** Obrazki pobieramy wyłącznie przez HTTPS, również ze starszych ogłoszeń. */
     fun schoolImage(url: String?): String? = url?.trim()?.takeIf(::isSchoolUrl)
-        ?.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
+        ?.replaceFirst(HTTP_PREFIX, "https://")
+
+    private val HTTP_PREFIX = Regex("^http://", RegexOption.IGNORE_CASE)
 
     object Timetable {
         const val BASE = "https://plan.zse.bydgoszcz.pl/"
@@ -44,8 +46,6 @@ object SchoolEndpoints {
         const val BASE = "https://zse.bydgoszcz.pl/"
         const val RSS_NEWS = "${BASE}rss.xml"
         const val RSS_LATEST = "${BASE}rsslatest.xml"
-        const val NEWS_CATEGORY = "${BASE}aktualnosci-m1,10.html"
-        const val OTHER_NEWS_CATEGORY = "${BASE}informacje-spoza-szkoly-m1,290.html"
         fun homePage(nnr: Int): String = "${BASE}?menu=1&item=0&nnr=$nnr"
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import pl.zse.bydgoszcz.elektron.domain.model.*
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonField
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonNotice
+import pl.zse.bydgoszcz.elektron.presentation.common.LessonNoticeNote
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonPanel
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonSheet
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
@@ -45,7 +46,7 @@ internal fun LessonDetailsSheet(
         }
         lesson.shortened?.let { change ->
             LessonNotice(Icons.Outlined.Schedule, ShortenedLessons.label(change)) {
-                if (change.timesChanged) Text("Zwykle ${change.regularFrom} - ${change.regularTo}",
+                if (change.timesChanged) Text("Zwykle ${DateTexts.hours(change.regularFrom, change.regularTo)}",
                     style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -143,8 +144,8 @@ private fun SubstitutionNoticeCard(sub: Substitution, possible: Boolean, subject
         TeacherNames.display(sub.originalTeacher).takeIf { it.isNotBlank() }?.let {
             Text("Za: $it", style = MaterialTheme.typography.bodyMedium)
         }
-        SubstitutionDisplay.noteForScreen(sub)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         if (sub.fromNotes) Text(SubstitutionDisplay.FROM_NOTES_LABEL, style = MaterialTheme.typography.bodySmall)
+        LessonNoticeNote(SubstitutionDisplay.noteForScreen(sub))
         if (possible) {
             sub.originalSubject?.let { Text("Przedmiot na stronie zastępstw: $it", style = MaterialTheme.typography.bodyMedium) }
             Text("Szkoła nie podała klasy. Pasują numer lekcji i nauczyciel. Sprawdź wpis w Zastępstwach " +

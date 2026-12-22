@@ -153,7 +153,7 @@ internal fun SystemNotificationStatus() {
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
     if (!allowed) {
-        Text("Android blokuje powiadomienia eLektrona. Zmiana opcji poniżej nie odblokuje ich w systemie.",
+        Text("Android blokuje powiadomienia eLektronu. Zmiana opcji poniżej nie odblokuje ich w systemie.",
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         // Z zapasowym ekranem aplikacji - bez awarii na systemach bez ustawień powiadomień.

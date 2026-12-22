@@ -28,7 +28,7 @@ class GroupSubstitutionTest {
             LessonGroups.pickSubstitution(subs.toList(), groups), subs.toList())
 
     private fun changes(lesson: Lesson) = SubstitutionDisplay.groupSubstitution(lesson)?.changes
-    private fun String.plain() = replace(Regex("[\u2060\u00A0]+"), " ").replace(Regex(" +"), " ")
+    private fun String.plain() = Rooms.plain(this)
 
     @Test fun changeOfOneGroupNamesTheGroup() {
         val part = SubstitutionDisplay.groupSubstitution(lesson(replaced(2, notes = "za nieobecny oddział")))!!
@@ -55,7 +55,7 @@ class GroupSubstitutionTest {
     @Test fun reminderAndLiveNotificationDoNotSendEveryoneToOneRoom() {
         val (what, details) = LessonReminders.describe(lesson(replaced(2)), emptyMap())
         assertEquals("D i NUTK / j.angielski (zastępstwo)", what)
-        assertEquals("3. lekcja, 09:50–10:35 · Grupa 2: B. Lis · s. 216", details.plain())
+        assertEquals("3. lekcja, 09:50-10:35 · Grupa 2: B. Lis · s. 216", details.plain())
 
         val live = LiveLesson.content(listOf(lesson(replaced(2))), day.atTime(10, 0))!!
         assertEquals("Teraz: 3. D i NUTK / j.angielski · Grupa 2: B. Lis · s. 216", live.text.plain())
@@ -109,6 +109,6 @@ class GroupSubstitutionTest {
         val groups = (1..3).map { LessonGroup("prakt-$it/3", "N$it", null, "N. Nr$it", "W$it", null, null, null) }
         val released = Substitution("z", day, 3, "1F", 1, "Uczniowie zwolnieni do domu", null, null, "N. Nr1")
         val (_, details) = LessonReminders.describe(lesson(released, replaced(2), groups = groups), emptyMap())
-        assertEquals("3. lekcja, 09:50–10:35 · Grupa 2: B. Lis · s. 216 · Grupa 1 nie ma zajęć", details.plain())
+        assertEquals("3. lekcja, 09:50-10:35 · Grupa 2: B. Lis · s. 216 · Grupa 1 nie ma zajęć", details.plain())
     }
 }

@@ -11,6 +11,7 @@ import java.time.temporal.TemporalAdjusters
  * powiadomienie na żywo i "następną lekcję" np. 11 listopada.
  *
  * Reguły (rozporządzenie MEN w sprawie organizacji roku szkolnego i ustawa o dniach wolnych od pracy):
+ *  - Dzień Edukacji Narodowej, 14 października (art. 74 Karty Nauczyciela: dzień wolny od zajęć lekcyjnych),
  *  - święta ustawowe (Wielkanoc i Boże Ciało liczone z daty Wielkanocy, Wigilia od 2025 r.),
  *  - zimowa przerwa świąteczna 23-31 grudnia (od 22 grudnia, gdy wypada w poniedziałek),
  *  - wiosenna przerwa świąteczna od czwartku przed Wielkanocą do wtorku po niej,
@@ -47,6 +48,9 @@ object SchoolCalendar {
     fun dayOff(date: LocalDate): String? {
         if (date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY) return null
         holiday(date)?.let { return it }
+        // Nie w holiday(): to nie święto ustawowe, tylko dzień bez lekcji. Strona szkoły nie miała 14.10.2026 zastępstw,
+        // a stały plan pokazywał lekcje, więc przychodziły przypomnienia.
+        if (date.month == Month.OCTOBER && date.dayOfMonth == 14) return "Dzień Edukacji Narodowej"
         if (date.month == Month.DECEMBER && (date.dayOfMonth >= 23 ||
                 date.dayOfMonth == 22 && date.dayOfWeek == DayOfWeek.MONDAY)) return "Zimowa przerwa świąteczna"
         val easter = easter(date.year)

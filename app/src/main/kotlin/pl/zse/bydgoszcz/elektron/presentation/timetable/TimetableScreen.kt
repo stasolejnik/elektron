@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
@@ -45,7 +46,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Box
@@ -90,6 +90,9 @@ import java.time.DayOfWeek
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
+private val polish = Locale.forLanguageTag("pl-PL")
+private val dayMonthName = DateTimeFormatter.ofPattern("d MMMM", polish)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimetableScreen(
@@ -105,8 +108,6 @@ fun TimetableScreen(
         viewModel.viewMode.onStart { viewModel.initSavedMode(savedWeekView) }
     }
     val mode by modeFlow.collectAsStateWithLifecycle(initialValue = viewModel.modeForOpening(savedWeekView))
-    val plLocale = Locale.forLanguageTag("pl-PL")
-    val dateFmt = DateTimeFormatter.ofPattern("dd.MM", plLocale)
     val scope = rememberCoroutineScope()
     // Szczegóły lekcji po dotknięciu (widok tygodnia i dnia).
     // Wskazanie lekcji (klasa, dzień, id) zamiast obiektu - okno przetrwa obrót ekranu,
@@ -205,8 +206,7 @@ fun TimetableScreen(
     val dayMode = mode == TimetableViewModel.ViewMode.DAY
     val headerDate = if (dayMode) TimetableViewModel.dayForPage(base, shownPage)
         else TimetableViewModel.mondayForPage(base, shownPage)
-    // Bieżąca data (zmienia się po północy). Aplikacja potrafi wisieć w pamięci całymi dniami,
-    // a pager pamięta ostatnio oglądaną stronę — po zmianie daty wracamy do dziś.
+    // Bieżąca data (zmienia się po północy).
     val today = clock.toLocalDate()
     val todayPage = when (mode) {
         TimetableViewModel.ViewMode.DAY -> TimetableViewModel.pageForDay(base, today)
@@ -262,13 +262,8 @@ fun TimetableScreen(
         }
         viewModel.markJumpHandled(j.id)
     }
-    var lastSeenDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
-    LaunchedEffect(today) {
-        if (today.toEpochDay() != lastSeenDay) {
-            lastSeenDay = today.toEpochDay()
-            pagerState.scrollToPage(todayPage)
-        }
-    }
+    // Aplikacja potrafi wisieć w pamięci całymi dniami, a pager pamięta ostatnio oglądaną stronę.
+    LaunchedEffect(today) { viewModel.onToday(today) }
 
     // Komunikat po nieudanym odświeżeniu (brak internetu, strona szkoły nie odpowiada).
     val snackbar = remember { SnackbarHostState() }
@@ -288,16 +283,18 @@ fun TimetableScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 title = {
                     // Data ma własny wiersz, żeby nie znikała pod przyciskami na wąskim ekranie.
-                    BoxWithConstraints(Modifier.pressable { scope.launch { pagerState.animateScrollToPage(todayPage) } }) {
+                    BoxWithConstraints(Modifier.pressable(onClickLabel = if (dayMode) "Pokaż dzisiejszy dzień" else "Pokaż bieżący tydzień") {
+                        scope.launch { pagerState.animateScrollToPage(todayPage) }
+                    }) {
                         val scale = LocalDensity.current.fontScale
                         val compact = maxWidth.value / scale < 126
                         val title = if (dayMode) {
-                            headerDate.dayOfWeek.getDisplayName(if (compact) TextStyle.SHORT else TextStyle.FULL, plLocale)
-                                .replaceFirstChar { it.titlecase(plLocale) }
+                            headerDate.dayOfWeek.getDisplayName(if (compact) TextStyle.SHORT else TextStyle.FULL, polish)
+                                .replaceFirstChar { it.titlecase(polish) }
                         } else "Tydzień"
                         val caption = if (dayMode) {
-                            headerDate.format(if (compact) dateFmt else DateTimeFormatter.ofPattern("d MMMM", plLocale))
-                        } else "${headerDate.format(dateFmt)} - ${headerDate.plusDays(4).format(dateFmt)}"
+                            headerDate.format(if (compact) DateTexts.DAY_MONTH else dayMonthName)
+                        } else "${headerDate.format(DateTexts.DAY_MONTH)} - ${headerDate.plusDays(4).format(DateTexts.DAY_MONTH)}"
                         Column {
                             Text(title, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)

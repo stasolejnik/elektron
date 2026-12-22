@@ -63,6 +63,8 @@ import androidx.compose.foundation.background
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import pl.zse.bydgoszcz.elektron.domain.model.Announcement
+import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
+import pl.zse.bydgoszcz.elektron.domain.model.JointGroups
 import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronCard
@@ -92,8 +94,7 @@ import androidx.compose.runtime.remember
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
-    /** Dotknięcie karty najbliższej lekcji - przejście do planu (na dzień startowy). */
-    /** Dzień pokazanej lekcji (null - brak lekcji, zwykłe otwarcie planu). */
+    /** Dotknięcie karty najbliższej lekcji - przejście do planu na dzień tej lekcji (null - brak lekcji, dzień startowy). */
     onOpenTimetable: (LocalDate?) -> Unit = {},
     /** Dotknięcie zastępstwa - przejście do zakładki Zastępstwa. */
     onOpenSubstitutions: () -> Unit = {},
@@ -276,7 +277,7 @@ private fun UpdateBanner(update: AppUpdate, onLater: () -> Unit) {
 @Composable
 private fun StaleNote(since: Instant) {
     val zoned = since.atZone(AppClock.schoolZone)
-    val today = LocalDate.now()
+    val today = LocalDate.now(AppClock.schoolZone)
     val day = when (zoned.toLocalDate()) {
         today -> "dziś"
         today.minusDays(1) -> "wczoraj"
@@ -390,7 +391,7 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
                             Text(SubstitutionDisplay.headline(sub), style = MaterialTheme.typography.headlineSmall,
                                 color = onContainer, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(4.dp))
-                            Text(listOfNotNull("${lesson.timeFrom}–${lesson.timeTo}", SubstitutionDisplay.place(sub)).joinToString(" · "),
+                            Text(listOfNotNull(DateTexts.hours(lesson.timeFrom, lesson.timeTo), SubstitutionDisplay.place(sub)).joinToString(" · "),
                                 style = MaterialTheme.typography.bodyLarge, color = onContainer)
                             Text("Za: " + listOfNotNull(subjectName, TeacherNames.display(sub.originalTeacher)).joinToString(" · "),
                                 style = MaterialTheme.typography.bodyMedium, color = onContainer.copy(alpha = 0.8f))
@@ -402,12 +403,11 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
                             Text(subjectName ?: "Lekcja", style = MaterialTheme.typography.headlineSmall,
                                 color = onContainer, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(4.dp))
-                            // Sala jak wszędzie ("s. 105"); bez sali tylko godziny, nie "sala —".
+                            // Sala jak wszędzie ("s. 105"); bez sali tylko godziny, nie "sala -".
                             val room = lesson.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }
-                            Text(listOfNotNull("${lesson.timeFrom}–${lesson.timeTo}", room?.let(Rooms::label)).joinToString(" · "),
+                            Text(listOfNotNull(DateTexts.hours(lesson.timeFrom, lesson.timeTo), room?.let(Rooms::label)).joinToString(" · "),
                                 style = MaterialTheme.typography.bodyLarge, color = onContainer)
-                            val teacher = lesson.groups.firstOrNull()?.let(personal.teachers::teacher)
-                            teacher?.let {
+                            JointGroups.teachers(lesson, personal.teachers::teacher)?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium,
                                     color = onContainer.copy(alpha = 0.8f))
                             }
@@ -419,7 +419,7 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
                         // Godziny dnia skróconego z informacji szkoły - z dopiskiem, skąd się wzięły.
                         lesson.shortened?.let { s ->
                             Text(ShortenedLessons.label(s) +
-                                    (if (s.timesChanged) " · zwykle ${s.regularFrom}–${s.regularTo}" else ""),
+                                    (if (s.timesChanged) " · zwykle ${DateTexts.hours(s.regularFrom, s.regularTo)}" else ""),
                                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = onContainer)
                         }
                     }
@@ -489,7 +489,7 @@ private fun DayEndCard(info: SchoolDayEnd.Info) {
     }
 }
 
-/** "Potem": kolejna lekcja w jednej linii nazwy i jednej linii godziny z salą (przy zastępstwie - co się zmienia). */
+/** "Potem": kolejna lekcja w jednej linii nazwy i linii godziny z salą (druga przy dużych literach albo zmianie w grupie). */
 @Composable
 private fun FollowingLessonCard(lesson: Lesson, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -503,7 +503,7 @@ private fun FollowingLessonCard(lesson: Lesson, onClick: () -> Unit) {
     val title = if (sub != null) SubstitutionDisplay.headline(sub) else subject ?: "Lekcja"
     val place = if (sub != null) SubstitutionDisplay.place(sub)
         else shown.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }?.let(Rooms::label)
-    val details = (listOfNotNull("${lesson.timeFrom}–${lesson.timeTo}", place, if (sub != null) "zastępstwo" else null) + groupChanges +
+    val details = (listOfNotNull(DateTexts.hours(lesson.timeFrom, lesson.timeTo), place, if (sub != null) "zastępstwo" else null) + groupChanges +
         listOfNotNull(release?.label)).joinToString(" · ")
     ElektronCard(onClick = onClick, modifier = Modifier.semantics(mergeDescendants = true) {
         contentDescription = "Potem: ${lesson.number}. lekcja, $title, $details"
@@ -513,7 +513,7 @@ private fun FollowingLessonCard(lesson: Lesson, onClick: () -> Unit) {
                 Text("Potem", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 Text(title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(details, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                    maxLines = if (release != null || groupChanges.isNotEmpty()) 2 else 1, overflow = TextOverflow.Ellipsis)
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(12.dp))
             LessonNumberBadge(lesson.number, colors.onSurfaceVariant)
