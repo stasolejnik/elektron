@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.groups
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -195,16 +196,17 @@ private fun SubjectList(
     val customizable = remember(state.subjects) {
         LessonGroups.orderForCustomizing(state.subjects).filterNot { LessonGroups.isReligion(it.base) && it.isToggle }
     }
+    val intro = listOfNotNull(hint("Wybierz swoje grupy. Lekcje bez podziału są widoczne zawsze."),
+        state.className?.let { "Klasa: $it" }).joinToString("\n")
+    val severalHint = hint("Przy trzech i więcej grupach możesz wybrać kilka.")
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item(key = "intro") {
+        if (intro.isNotEmpty()) item(key = "intro") {
             Text(
-                "Wybierz grupy, do których należysz. W planie i na stronie głównej zobaczysz tylko swoje " +
-                    "zajęcia - lekcje bez podziału są widoczne zawsze." +
-                    (state.className?.let { "\nKlasa: $it" } ?: ""),
+                intro,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -225,8 +227,8 @@ private fun SubjectList(
                 ReligionCard(attending) { attend -> religion.forEach { onChoice(it.base, if (attend) null else LessonGroups.NONE) } }
             }
             item(key = "each_title") { SectionLabel("Dostosuj osobno") }
-            if (customizable.any { it.labels.size >= 3 }) item(key = "each_hint") {
-                Text("Przy przedmiotach z trzema grupami i więcej możesz wybrać kilka - przycisk „Wybierz kilka grup”.",
+            if (severalHint != null && customizable.any { it.labels.size >= 3 }) item(key = "each_hint") {
+                Text(severalHint,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
             }
@@ -378,8 +380,9 @@ private fun ReligionCard(attending: Boolean?, onSelect: (Boolean) -> Unit) {
     ElektronCard {
         Column(Modifier.padding(16.dp)) {
             Text("Religia", style = MaterialTheme.typography.titleMedium)
-            Text("Lekcje religii w planie", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            hint("Lekcje religii w planie")?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChoiceChip("Chodzę", attending == true) { onSelect(true) }

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
@@ -61,12 +62,12 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
                 val copyText = rememberCopyText()
                 TextButton(onClick = { copyText(text) }) { Text("Kopiuj szkic") }
             }
-            val hint = when {
+            val status = when {
                 !LessonNote.canEdit(lesson, now) -> "Lekcja już się zaczęła. Przypomnienie nie zostanie wysłane."
-                !state.enabled -> "Przypomnienia włączysz w Ustawieniach → Powiadomienia."
+                !state.enabled -> hint("Przypomnienia włączysz w Ustawieniach → Powiadomienia.")
                 else -> null
             }
-            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End)) {
                 if (note != null) TextButton(onClick = { confirmDelete = true }, enabled = !saving,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Usuń") }

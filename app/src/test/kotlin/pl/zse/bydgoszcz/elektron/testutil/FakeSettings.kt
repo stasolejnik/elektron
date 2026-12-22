@@ -81,6 +81,9 @@ class FakeSettings(
     override suspend fun setShowNotices(enabled: Boolean) { showNoticesFlow.value = enabled }
     override val notifyNotices: Flow<Boolean> = notifyNoticesFlow
     override suspend fun setNotifyNotices(enabled: Boolean) { notifyNoticesFlow.value = enabled }
+    val hintsFlow = MutableStateFlow(true)
+    override val showHints: Flow<Boolean> = hintsFlow
+    override suspend fun setShowHints(enabled: Boolean) { hintsFlow.value = enabled }
     val updatesFlow = MutableStateFlow(false)
     override val notifyUpdates: Flow<Boolean> = updatesFlow
     override suspend fun setNotifyUpdates(enabled: Boolean) { updatesFlow.value = enabled }

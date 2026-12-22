@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import android.content.Context
@@ -77,13 +78,12 @@ internal fun RecommendDialog(onDismiss: () -> Unit) {
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 QrWithLogo(Modifier.size(side))
-                Text(
-                    "Zeskanuj kod aparatem telefonu, aby otworzyć repozytorium eLektronu na GitHubie.",
-                    Modifier.padding(top = 16.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
+                hint("Zeskanuj kod aparatem telefonu, aby otworzyć repozytorium eLektronu na GitHubie.")?.let {
+                    Text(it, Modifier.padding(top = 16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center)
+                }
             }
         },
         confirmButton = {

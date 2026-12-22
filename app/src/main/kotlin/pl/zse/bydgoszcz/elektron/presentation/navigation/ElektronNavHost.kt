@@ -62,7 +62,6 @@ import pl.zse.bydgoszcz.elektron.presentation.substitutions.SubstitutionsScreen
 import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableScreen
 import pl.zse.bydgoszcz.elektron.domain.model.LessonLinks
 import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
-import java.time.LocalDate
 import kotlin.math.abs
 import pl.zse.bydgoszcz.elektron.domain.model.MoreMenu
 import pl.zse.bydgoszcz.elektron.presentation.announcements.AnnouncementsViewModel
@@ -72,6 +71,7 @@ import pl.zse.bydgoszcz.elektron.presentation.common.LocalScreenVisible
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalTour
 import pl.zse.bydgoszcz.elektron.presentation.common.MAX_CONTENT_WIDTH
 import pl.zse.bydgoszcz.elektron.presentation.common.TourOverlay
+import pl.zse.bydgoszcz.elektron.presentation.common.TourStart
 import pl.zse.bydgoszcz.elektron.presentation.common.TourState
 import pl.zse.bydgoszcz.elektron.presentation.common.bottomDestination
 import pl.zse.bydgoszcz.elektron.presentation.common.tourSteps
@@ -83,8 +83,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.NonCancellable
-import androidx.compose.runtime.mutableIntStateOf
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberUpdatedState
 
@@ -253,8 +251,6 @@ fun ElektronNavHost(
             moreEnabled = navPrefs.moreEnabled && MoreMenu.ROUTE in barRoutes && panelRoutes.isNotEmpty(),
             transitVisible = navPrefs.visible, onBar = { it in barRoutes })
     }
-    // Krok przewodnika przetrwa obrót ekranu (-1 - przewodnik nie trwa).
-    var savedTourStep by rememberSaveable { mutableIntStateOf(-1) }
     // Przewodnik przewija zakładki (bez przenikania dalszych - pod przyciemnieniem wyglądało jak mignięcie).
     val slideTo: (String) -> Unit = { route ->
         val index = bottomDestinations.indexOfFirst { it.route == route }
@@ -263,13 +259,8 @@ fun ElektronNavHost(
         }
     }
     tour.onFinished = { dock.open = false; slideTo(ElektronRoutes.DASHBOARD); latestTourFinished() }
-    LaunchedEffect(autoTour) {
-        if (tour.active) return@LaunchedEffect
-        if (savedTourStep >= 0) tour.start(savedTourStep)
-        else if (autoTour) { delay(600); tour.start() }
-    }
+    TourStart(tour, autoTour)
     LaunchedEffect(tour.active, tour.index) {
-        savedTourStep = if (tour.active) tour.index else -1
         val step = tour.step ?: return@LaunchedEffect
         showGroups = false; showSubjects = false; schoolPlans = null
         dock.open = step.openMore

@@ -234,11 +234,15 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
                     modifier = Modifier.padding(start = 4.dp))
             } }
             if (state.failed) item { Text("Nie udało się odczytać ustawień Przejazdów.", color = MaterialTheme.colorScheme.error) }
-            // Bez wybranego przystanku przy szkole nic nie jest pobierane - prośba o wybór (także "Szkoła").
-            if (state.ready && !state.failed && state.preferences.destination != null && !state.preferences.schoolStopChosen) item(key = "choose_school") {
-                ElektronCard(onClick = { viewModel.query.value = ""; picker = 2 }, onClickLabel = "Wybierz przystanek przy szkole") {
-                    Text("Wybierz przystanek przy szkole - ten, na który dojeżdżasz i z którego wracasz. " +
-                        "„Szkoła” to wszystkie przystanki najbliżej szkoły.", Modifier.padding(16.dp))
+            // Bez obu przystanków nic nie jest pobierane. Wyjaśnienie od pierwszego otwarcia zakładki
+            // (dawniej dopiero po wybraniu swojego przystanku); dotknięcie otwiera brakujący wybór.
+            val homeChosen = state.preferences.destination != null
+            if (state.ready && !state.failed) stopChoiceHint(homeChosen, state.preferences.schoolStopChosen)?.let { hint ->
+                item(key = "choose_stops") {
+                    ElektronCard(onClick = { viewModel.query.value = ""; picker = if (homeChosen) 2 else 1 },
+                        onClickLabel = if (homeChosen) "Wybierz przystanek przy szkole" else "Wybierz swój przystanek") {
+                        Text(hint, Modifier.padding(16.dp))
+                    }
                 }
             }
             settingsError?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }

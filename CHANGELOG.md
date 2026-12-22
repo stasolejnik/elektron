@@ -19,6 +19,7 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - „Pokaż w planie” zamyka powiadomienie o zastępstwie, a otwarcie aplikacji z listy ostatnich nie wraca do starej lekcji. Zmiana samej interpunkcji w informacji szkoły nie wysyła powiadomienia.
 - **Dotknięcie lekcji w widżecie** otwiera plan na dzień tej lekcji bez okna szczegółów. W Ustawieniach → Widżety → Po dotknięciu lekcji możesz przywrócić otwieranie szczegółów.
 - **Automatyczne usuwanie notatek.** W Ustawieniach → Powiadomienia → Notatki do lekcji wybierzesz, z ilu poprzednich dni zachować notatki (0, 1, 3, 7, 14 lub 30). Domyślnie wszystkie zostają.
+- **Ukrywanie podpowiedzi.** Ustawienia → Wygląd → Pokazuj podpowiedzi. Po wyłączeniu znikają krótkie wyjaśnienia w całej aplikacji, a stany, błędy, ostrzeżenia i skutki usuwania zostają.
 - Udostępniany plan pomija ukryte lekcje i oznacza dni wolne oraz zawieszone zajęcia. Udostępnianie wszystkich widocznych zastępstw obejmuje też wpisy bez przypisanej klasy.
 - Widżet Przejazdy sprawdza kursy automatycznie tylko w dni z lekcjami. W pozostałe dni możesz go odświeżyć ręcznie. Działa też przy odległym przystanku wybranym przy szkole i nie liczy zapasu do lekcji z następnego dnia.
 - Widżet Przejazdy skuteczniej odświeża się w tle na nowszych wersjach Androida.
@@ -36,6 +37,8 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - Lżejsze przyciski „Pokaż wcześniejsze” i „Pokaż więcej”. Uwagi szkoły w szczegółach lekcji są oddzielone kreską, a przyciski usuwania mają kolor czerwony.
 - Czytnik ekranu podaje w tygodniu dni wolne i zawieszone zajęcia oraz pozwala przechodzić między nagłówkami.
 - Przy wklejaniu długiej notatki aplikacja wstawia tyle tekstu, ile się mieści, i informuje o limicie.
+- Przyciski „Dalej” i „Pomiń” w przewodniku po aplikacji reagują na każde dotknięcie. Wybór klasy i grup ma krótsze opisy. Przejazdy od razu wyjaśniają, które przystanki wybrać.
+- Okno „Google ogranicza otwartość Androida” pojawia się tylko do 15 stycznia 2027.
 - Po przekroczeniu limitu zapytań do GitHuba sprawdzanie aktualizacji podaje właściwy powód zamiast „HTTP 403”.
 
 ## [1.2.0-beta3] - 2026-12-21 (51)

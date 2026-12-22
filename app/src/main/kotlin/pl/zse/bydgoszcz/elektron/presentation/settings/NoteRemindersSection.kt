@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import pl.zse.bydgoszcz.elektron.domain.model.NoteRetention
 import android.app.NotificationManager
 import android.os.Build
@@ -47,7 +48,7 @@ internal fun NoteRemindersSection(
     var allowed by remember { mutableStateOf(canNotify()) }
     OnResume { allowed = canNotify(); onResume() }
     GroupedSection("Notatki do lekcji", icon = Icons.Outlined.EditNote,
-        footer = "Przytrzymaj przyszłą lekcję, żeby dodać notatkę.") {
+        footer = hint("Przytrzymaj przyszłą lekcję, żeby dodać notatkę.")) {
         if (!ready) Text("Nie udało się jeszcze odczytać notatek.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
         ActionRow("Moje notatki", leading = Icons.Outlined.EditNote, trailingChevron = true, enabled = ready) { onOpenNotes() }

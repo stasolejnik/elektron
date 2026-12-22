@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import androidx.compose.material3.SliderState
 import androidx.compose.runtime.SideEffect
@@ -137,7 +138,7 @@ internal fun HomeSection(current: StartScreen, transitTab: Boolean, onChange: (S
     val shown = startScreenLabel(current, transitTab)
     GroupedSection("Strona główna", icon = Icons.Outlined.Home) {
         ValueRow("Ekran startowy", shown,
-            supporting = if (current == StartScreen.SMART) "Plan w czasie zajęć, poza nimi strona główna" else null) { choosing = true }
+            supporting = hint(if (current == StartScreen.SMART) "Plan w czasie zajęć, poza nimi strona główna" else null)) { choosing = true }
         RowDivider()
         cards()
     }
@@ -168,14 +169,14 @@ internal fun TransitSection(
         prefs.arrivalMarginMinutes ?: TransitPreferences.DEFAULT_ARRIVAL_MARGIN,
         onSelect = { onArrivalMargin(it); choosingMargin = false }, onDismiss = { choosingMargin = false })
     GroupedSection("Przejazdy", icon = Icons.Outlined.DirectionsBus,
-        footer = "BUSearch pokazuje powroty od połowy zajęć." +
-            if (prefs.showOnDashboard) " Karta od 2 godz. przed lekcjami do godziny po nich." else "") {
+        footer = hint("BUSearch pokazuje powroty od połowy zajęć." +
+            if (prefs.showOnDashboard) " Karta od 2 godz. przed lekcjami do godziny po nich." else "")) {
         // Z "Więcej" zakładka zwykle leży w panelu, nie na samym pasku.
         val inMore = prefs.moreEnabled && "transit" in prefs.moreContent
         SwitchRow("Zakładka Przejazdy", prefs.visible, enabled = ready,
-            supporting = if (inMore) "W panelu „Więcej”" else "Na dolnym pasku", onChange = onTab)
+            supporting = hint(if (inMore) "W panelu „Więcej”" else "Na dolnym pasku"), onChange = onTab)
         RowDivider()
-        SwitchRow("Karta na stronie głównej", prefs.showOnDashboard, enabled = ready, supporting = "Najbliższe kursy", onChange = onCard)
+        SwitchRow("Karta na stronie głównej", prefs.showOnDashboard, enabled = ready, supporting = hint("Najbliższe kursy"), onChange = onCard)
         if (prefs.visible || prefs.showOnDashboard) {
             RowDivider()
             ValueRow("Twój przystanek", prefs.destination?.name ?: "Wybierz", enabled = ready) { onPick(false) }
@@ -185,7 +186,7 @@ internal fun TransitSection(
             if (prefs.preferredOrigin != null) {
                 RowDivider()
                 SwitchRow("Także inne przystanki przy szkole", prefs.nearbyStops, enabled = ready,
-                    supporting = "W promieniu 1 km od szkoły", onChange = onNearby)
+                    supporting = hint("W promieniu 1 km od szkoły"), onChange = onNearby)
             }
             RowDivider()
             SwitchRow("Połączenia z przesiadką", prefs.allowTransfers, enabled = ready, onChange = onTransfers)
@@ -193,8 +194,8 @@ internal fun TransitSection(
             RowDivider()
             val margin = prefs.arrivalMarginMinutes
             SwitchRow("Kursy na czas przed lekcją", margin != null, enabled = ready,
-                supporting = if (margin == null) "Od najbliższego kursu"
-                    else "Przyjazd ok. $margin min przed lekcją",
+                supporting = hint(if (margin == null) "Od najbliższego kursu"
+                    else "Przyjazd ok. $margin min przed lekcją"),
                 onChange = { onArrivalMargin(if (it) TransitPreferences.DEFAULT_ARRIVAL_MARGIN else null) })
             if (margin != null) {
                 RowDivider()
@@ -258,18 +259,18 @@ internal fun NotificationsSection(
     }
     GroupedSection("Powiadomienia", icon = Icons.Outlined.Notifications) {
         SystemNotificationStatus()
-        SwitchRow("Nowe zastępstwa", substitutions, supporting = "Zmiany w planie Twojej klasy") { changeChannel("subs", it) }
+        SwitchRow("Nowe zastępstwa", substitutions, supporting = hint("Zmiany w planie Twojej klasy")) { changeChannel("subs", it) }
         RowDivider()
         SwitchRow("Zastępstwa bez przypisanej klasy", unassigned,
-            supporting = "Zajęcia łączone mogą dotyczyć innych klas") { changeChannel("other", it) }
+            supporting = hint("Zajęcia łączone mogą dotyczyć innych klas")) { changeChannel("other", it) }
         RowDivider()
-        SwitchRow("Nowe ogłoszenia", announcements, supporting = "Wpisy na stronie szkoły") { changeChannel("news", it) }
+        SwitchRow("Nowe ogłoszenia", announcements, supporting = hint("Wpisy na stronie szkoły")) { changeChannel("news", it) }
         RowDivider()
-        SwitchRow("Informacje szkoły", notices, supporting = "Np. skrócone lekcje lub apel") { changeChannel("school", it) }
+        SwitchRow("Informacje szkoły", notices, supporting = hint("Np. skrócone lekcje lub apel")) { changeChannel("school", it) }
         if (BuildConfig.UPDATE_CHECK) {
             RowDivider()
             SwitchRow("Nowa wersja aplikacji", updates,
-                supporting = "Jedno powiadomienie na wersję") { enable ->
+                supporting = hint("Jedno powiadomienie na wersję")) { enable ->
                 val needsPermission = enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
                         PackageManager.PERMISSION_GRANTED
@@ -281,7 +282,7 @@ internal fun NotificationsSection(
         }
         RowDivider()
         SwitchRow("Powiadomienia na żywo", live,
-            supporting = "Bieżąca lekcja i czas do końca, bez dźwięku"
+            supporting = hint("Bieżąca lekcja i czas do końca, bez dźwięku")
         ) { enable ->
             val needsPermission = enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -295,8 +296,9 @@ internal fun NotificationsSection(
             ActionRow("Otwórz ustawienia powiadomień", trailingIcon = true) { openNotificationSettings(ctx) }
         }
         // Starszy Android: powiadomienie działa, ale odliczania na pasku stanu (Live Updates) system nie pokaże.
-        if (live && liveAllowed && Build.VERSION.SDK_INT < 36) {
-            Text("Odliczanie na pasku stanu pokazuje Android 16 i nowszy. Na tym telefonie czas widać w samym powiadomieniu.",
+        if (live && liveAllowed && Build.VERSION.SDK_INT < 36) hint(
+            "Odliczanie na pasku stanu pokazuje Android 16 i nowszy. Na tym telefonie czas widać w samym powiadomieniu.")?.let {
+            Text(it,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -318,7 +320,7 @@ internal fun NotificationsSection(
             ActionRow("Zezwól na alarmy o czasie", trailingChevron = true) { openExactAlarmSettings(ctx) }
         }
         RowDivider()
-        SwitchRow("Ciche godziny", quiet.enabled, supporting = "Bez dźwięku i wibracji") { onQuiet(quiet.copy(enabled = it)) }
+        SwitchRow("Ciche godziny", quiet.enabled, supporting = hint("Bez dźwięku i wibracji")) { onQuiet(quiet.copy(enabled = it)) }
         if (quiet.enabled) {
             RowDivider()
             ValueRow("Od", quiet.from.toString()) { picking = true }
@@ -345,11 +347,11 @@ internal fun BackgroundSection() {
     GroupedSection(
         "Praca w tle",
         icon = Icons.Outlined.BatteryChargingFull,
-        footer = if (unrestricted) null
-        else "Ustaw „Bez ograniczeń”, żeby uniknąć opóźnień powiadomień i odświeżania widżetów."
+        footer = hint(if (unrestricted) null
+        else "Ustaw „Bez ograniczeń”, żeby uniknąć opóźnień powiadomień i odświeżania widżetów.")
     ) {
         if (unrestricted) {
-            ValueRow("Optymalizacja baterii", "Wyłączona", supporting = "Widżety i powiadomienia działają bez ograniczeń", onClick = null)
+            ValueRow("Optymalizacja baterii", "Wyłączona", supporting = hint("Widżety i powiadomienia działają bez ograniczeń"), onClick = null)
         } else {
             ActionRow("Wyłącz optymalizację baterii", trailingChevron = true) { BackgroundWork.openSettings(ctx) }
             RowDivider()
@@ -376,7 +378,7 @@ internal fun RemindersSection(current: ReminderSettings, status: LessonReminderS
     val enabled = current.mode != ReminderMode.OFF
     GroupedSection("Przypomnienia o lekcjach", icon = Icons.Outlined.Alarm) {
         ValueRow("Przypomnienia", REMINDER_OPTIONS.first { it.first == current.mode }.second,
-            supporting = if (!enabled) "Sala i ewentualne zastępstwo" else null) { choosingMode = true }
+            supporting = hint(if (!enabled) "Sala i ewentualne zastępstwo" else null)) { choosingMode = true }
         if (enabled) {
             RowDivider()
             ValueRow("Ile wcześniej", "${current.minutesBefore} min") { choosingMinutes = true }
@@ -430,7 +432,7 @@ internal fun WidgetsSection(current: WidgetLook, onChange: (WidgetLook) -> Unit)
             choosingTap = false
             if (details != current.openLessonDetails) onChange(current.copy(openLessonDetails = details))
         }, onDismiss = { choosingTap = false })
-    GroupedSection("Widżety", icon = Icons.Outlined.Widgets, footer = "W trybie Auto powyżej 40% tekst dopasuje się do tapety.") {
+    GroupedSection("Widżety", icon = Icons.Outlined.Widgets, footer = hint("W trybie Auto powyżej 40% tekst dopasuje się do tapety.")) {
         ValueRow("Po dotknięciu lekcji", if (current.openLessonDetails) "Szczegóły lekcji" else "Plan lekcji") {
             choosingTap = true
         }
@@ -499,7 +501,7 @@ private fun WidgetActions(onAdd: (Class<*>) -> Unit) {
             Triple("Przejazdy", Icons.Outlined.DirectionsBus, TransitWidgetReceiver::class.java)
         )
     }
-    GroupedSection("Dodaj na ekran główny", footer = "Rozmiar zmienisz na ekranie głównym.") {
+    GroupedSection("Dodaj na ekran główny", footer = hint("Rozmiar zmienisz na ekranie głównym.")) {
         widgets.forEachIndexed { index, (label, icon, receiver) ->
             if (index > 0) RowDivider()
             ActionRow(label, leading = icon, action = Icons.Outlined.Add, clickLabel = "Dodaj widżet") {
@@ -531,19 +533,20 @@ internal fun ClassCard(classes: List<SchoolClass>, selectedId: String?, onSelect
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(current?.let { "Klasa ${it.shortName}" } ?: "Wybierz klasę", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    when {
-                        classes.isEmpty() -> "Brak listy klas - pociągnij w dół na stronie głównej"
-                        current != null && current.fullName != current.shortName -> current.fullName
-                        else -> "Plan, zastępstwa i powiadomienia tej klasy"
-                    },
+                val detail = when {
+                    classes.isEmpty() -> "Brak listy klas - pociągnij w dół na stronie głównej"
+                    current != null && current.fullName != current.shortName -> current.fullName
+                    else -> hint("Plan, zastępstwa i powiadomienia tej klasy")
+                }
+                if (detail != null) Text(
+                    detail,
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2
                 )
             }
             if (classes.isNotEmpty()) Text("Zmień", style = MaterialTheme.typography.labelLarge, color = colors.primary)
         }
         RowDivider()
-        ActionRow("Grupy zajęciowe", leading = Icons.Outlined.Group, supporting = "Wybierz swoje zajęcia", trailingChevron = true, onClick = onOpenGroups)
+        ActionRow("Grupy zajęciowe", leading = Icons.Outlined.Group, supporting = hint("Wybierz swoje zajęcia"), trailingChevron = true, onClick = onOpenGroups)
     }
     // Zmiana klasy pobiera dane od nowa i otwiera krok grup bez cofania - jedno przypadkowe
     // dotknięcie na liście było dawniej od razu zmianą klasy.

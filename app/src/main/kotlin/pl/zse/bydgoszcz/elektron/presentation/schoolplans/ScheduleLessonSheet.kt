@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Group
@@ -76,7 +77,9 @@ internal fun ScheduleLessonSheet(
                 }
             }
         }
-        Text("Plan i zastępstwa ze stron szkoły, zapisane w aplikacji.", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+        hint("Plan i zastępstwa ze stron szkoły, zapisane w aplikacji.")?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+        }
     }
 }

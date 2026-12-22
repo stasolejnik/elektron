@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -174,6 +175,19 @@ fun Modifier.tourTarget(key: String): Modifier = composed {
     onGloballyPositioned { tour.targets[key to token] = it }
 }
 
+/**
+ * Start przewodnika po świeżej instalacji ([auto]) i wznowienie po obróceniu ekranu od zapisanego kroku.
+ * Wznowienie tylko raz, przy wejściu na ekran: zamknięcie przewodnika wyłącza też [auto] i dawniej, gdy obie zmiany
+ * trafiły do jednej klatki, przewodnik otwierał się od nowa na tym samym kroku ("Gotowe" i "Pomiń" bez skutku).
+ */
+@Composable
+internal fun TourStart(tour: TourState, auto: Boolean) {
+    var saved by rememberSaveable { mutableIntStateOf(-1) }
+    LaunchedEffect(Unit) { if (saved >= 0 && !tour.active) tour.start(saved) }
+    LaunchedEffect(auto) { if (auto && !tour.active) { delay(600); if (!tour.active) tour.start() } }
+    LaunchedEffect(tour.active, tour.index) { saved = if (tour.active) tour.index else -1 }
+}
+
 /** Wycięcie: prostokąt i zaokrąglenie (0 - zaokrąglony prostokąt, 1 - koło). */
 private data class Hole(val rect: Rect, val round: Float)
 
@@ -288,7 +302,9 @@ fun TourOverlay(tour: TourState) {
     BoxWithConstraints(
         Modifier.fillMaxSize()
             .onGloballyPositioned { geo.origin = it.positionInWindow() }
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+            // Samo czekanie na zdarzenia wystarcza, żeby dotyk nie trafiał pod nakładkę. Zużywanie ich (consume)
+            // anulowało "Dalej" i "Pomiń" przy najmniejszym ruchu palca, czyli na telefonie prawie zawsze.
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
     ) {
         geo.width = constraints.maxWidth.toFloat()
         geo.height = constraints.maxHeight.toFloat()

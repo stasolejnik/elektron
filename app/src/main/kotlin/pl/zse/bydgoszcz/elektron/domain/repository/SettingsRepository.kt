@@ -117,6 +117,10 @@ interface SettingsRepository {
     suspend fun setShowNotices(enabled: Boolean) {}
     suspend fun setNotifyNotices(enabled: Boolean) {}
 
+    /** Podpowiedzi o obsłudze w całej aplikacji (Ustawienia -> Wygląd); domyślnie widoczne. */
+    val showHints: Flow<Boolean> get() = flowOf(true)
+    suspend fun setShowHints(enabled: Boolean) {}
+
     /** Powiadomienie o nowej wersji (tylko wersja z GitHuba, sprawdzanie w tle); domyślnie wyłączone. */
     val notifyUpdates: Flow<Boolean> get() = flowOf(false)
     suspend fun setNotifyUpdates(enabled: Boolean) {}

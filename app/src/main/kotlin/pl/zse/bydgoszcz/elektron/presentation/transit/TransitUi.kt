@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.transit
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -39,13 +40,13 @@ fun TransitVisibilitySection(viewModel: TransitViewModel) {
     // Wszystkie zakładki poza Ustawieniami, także Przejazdy (ten sam przełącznik co w sekcji Przejazdy -
     // dawniej brakowało jej tutaj, choć była na pasku).
     GroupedSection("Pasek nawigacji", icon = Icons.Outlined.SpaceDashboard,
-        footer = "Przytrzymaj ikonę na dolnym pasku i przeciągnij ją, aby zmienić kolejność" +
+        footer = hint("Przytrzymaj ikonę na dolnym pasku i przeciągnij ją, aby zmienić kolejność" +
             (if (state.preferences.moreEnabled) " albo upuść ją na „Więcej”." else ".") +
-            " Ukryte ikony nie usuwają pozostałych sekcji z przesuwanych ekranów.") {
+            " Ukryte ikony nie usuwają pozostałych sekcji z przesuwanych ekranów.")) {
         // "Więcej" na prawym końcu paska: Przejazdy, Ogłoszenia i Ustawienia w rozwijanym panelu (jak folder).
         SwitchRow("Przycisk „Więcej”", state.preferences.moreEnabled,
             enabled = state.ready && !state.failed && !saving,
-            supporting = "Część ikon w rozwijanym panelu na prawym końcu paska - przeciągaj je jak w folderze") { viewModel.setMoreEnabled(it) }
+            supporting = hint("Część ikon w rozwijanym panelu na prawym końcu paska - przeciągaj je jak w folderze")) { viewModel.setMoreEnabled(it) }
         RowDivider()
         bottomDestinationsForTransit(true).filter { it.route != "settings" }.forEachIndexed { index, destination ->
             if (index > 0) RowDivider()
@@ -133,9 +134,10 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
                 writeError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
                 if (!loading && mapStops.isEmpty() && recent.isEmpty() && !(origin && schoolMatches) && error == null) Text("Nie znaleziono przystanku. Spróbuj krótszej nazwy.", Modifier.padding(vertical = 16.dp))
                 if (mapMode) {
-                    Text(if (origin) "Dotknij znacznika, aby wybrać przystanek przy szkole. Mapa działa bez GPS."
-                        else "Dotknij przystanku, z którego dojeżdżasz do szkoły. Mapa działa bez GPS.",
-                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
+                    hint(if (origin) "Dotknij znacznika, aby wybrać przystanek przy szkole. Mapa działa bez GPS."
+                        else "Dotknij przystanku, z którego dojeżdżasz do szkoły. Mapa działa bez GPS.")?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
+                    }
                     Box(Modifier.weight(1f)) {
                         TransitMap(mapStops, if (origin) settings.preferences.preferredOrigin else settings.preferences.destination, saving, choose)
                     }
@@ -174,6 +176,17 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
                 }
             }
         }
+    }
+}
+
+/** Co jeszcze wybrać w Przejazdach i czym jest „Szkoła”; null - oba przystanki są wybrane. */
+internal fun stopChoiceHint(homeChosen: Boolean, schoolChosen: Boolean): String? {
+    val school = "„Szkoła” to wszystkie przystanki najbliżej szkoły."
+    return when {
+        homeChosen && schoolChosen -> null
+        homeChosen -> "Wybierz jeszcze przystanek przy szkole. $school"
+        schoolChosen -> "Wybierz swój przystanek, np. przy domu."
+        else -> "Wybierz dwa przystanki: swój, np. przy domu, i ten przy szkole. $school"
     }
 }
 

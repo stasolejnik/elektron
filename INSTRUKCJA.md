@@ -323,7 +323,7 @@ Przycisk włączysz albo wyłączysz w **Ustawieniach → Pasek nawigacji**; po 
 | **Klasa i grupy** (karta na górze) | Klasę i grupy zajęciowe. |
 | **Powiadomienia** | Zastępstwa, zastępstwa bez przypisanej klasy, ogłoszenia, informacje szkoły, powiadomienia na żywo, ciche godziny, przypomnienia o lekcjach i notatkach; w wersji z GitHuba także powiadomienie o nowej wersji. |
 | **Strona główna** | Ekran startowy i karty: następna lekcja, kolejna lekcja, czas do końca lekcji, zastępstwa, ogłoszenia, informacje szkoły, Przejazdy. |
-| **Wygląd** | Motyw, kolor akcentu, kolor tła, kolory z tapety (Android 12+), kolor zastępstw (gotowy albo własny, z podglądem) i ikonę aplikacji (granatową albo cyjanową). |
+| **Wygląd** | Motyw, kolor akcentu, kolor tła, kolory z tapety (Android 12+), kolor zastępstw (gotowy albo własny, z podglądem), ikonę aplikacji (granatową albo cyjanową) i podpowiedzi. |
 | **Plan lekcji** | Własne nazwy przedmiotów i nauczycieli, kolory przedmiotów, sala i nauczyciel w planie. |
 | **Przejazdy** | Zakładkę i kartę, Twój przystanek, przystanek przy szkole, inne przystanki przy szkole (do 1 km), przesiadki, kursy na czas przed lekcją. |
 | **Pasek nawigacji** | Przycisk „Więcej” i widoczne zakładki. |
@@ -332,6 +332,9 @@ Przycisk włączysz albo wyłączysz w **Ustawieniach → Pasek nawigacji**; po 
 | **Aktualizacje** | Tylko wersja z GitHuba: kanał „Stabilne” albo „Beta” i ręczne sprawdzenie. |
 | **Dane** | **Wyczyść dane podręczne:** plan, zastępstwa i ogłoszenia pobiorą się od nowa, a ustawienia, notatki i ulubione zostają. **Usuń wszystkie dane:** aplikacja jak po instalacji (znikają klasa, grupy, notatki, ulubione, przystanki i ustawienia, a zgody trzeba dać od nowa); tego nie da się cofnąć. |
 | **O aplikacji** | Wersja, „Poleć aplikację” (kod QR i link), przewodnik, „Zgłoś problem”, kontakt, kod źródłowy, polityka prywatności, licencja. |
+
+Gdy znasz już aplikację, wyłącz **Wygląd → Pokazuj podpowiedzi**. Znikną krótkie wyjaśnienia przy ustawieniach
+i na ekranach, a komunikaty o błędach, ostrzeżenia i skutki usuwania zostaną.
 
 Po przejściu do innej zakładki Ustawienia wracają do głównej listy.
 
@@ -383,7 +386,7 @@ Przeciągnij ekran w dół. Gdy to nie pomaga, użyj **Ustawienia → Dane → W
 **Komunikat „Strona szkoły zmieniła wygląd”.**
 Aplikacja pokazuje ostatni zapisany plan, a poprawka pojawi się w aktualizacji.
 
-**Okno „Google ogranicza otwartość Androida”** (pokazywane raz, od 16 grudnia 2026).
+**Okno „Google ogranicza otwartość Androida”** (pokazywane raz, od 16 grudnia 2026 do 15 stycznia 2027).
 Od 2027 roku Google stopniowo wymaga, żeby twórcy aplikacji instalowanych spoza Sklepu Play rejestrowali się
 w Google. Twórca eLektronu nie zamierza się rejestrować, więc gdy wymóg obejmie Polskę, instalacja i aktualizacje
 będą wymagały dodatkowych kroków w ustawieniach telefonu. Powody i szczegóły: [README](README.md#weryfikacja-twórców-przez-google)

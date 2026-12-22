@@ -155,8 +155,8 @@ class ElektronActivity : ComponentActivity() {
                     // o powiadomienia (dawniej dwa okna naraz po aktualizacji).
                     if (explainNotifications && crashReport == null && state.changelogToShow.isEmpty() && !tourPending && !openAndroid) AlertDialog(
                         onDismissRequest = { explainNotifications = false; permissionPrefs.edit().putBoolean("explained", true).apply() },
-                        title = { Text("Powiadomienia ze szkoły") },
-                        text = { Text("Możesz otrzymywać powiadomienia o nowych zastępstwach. Powiadomienia o ogłoszeniach oraz przypomnienia o lekcjach i notatkach są domyślnie wyłączone. Możesz je włączyć osobno w ustawieniach.") },
+                        title = { Text("Powiadomienia o\u00A0zastępstwach") },
+                        text = { Text("Damy znać, gdy pojawi się nowe zastępstwo dla Twojej klasy i grup. Ogłoszenia oraz przypomnienia o lekcjach i notatkach włączysz osobno w Ustawieniach.") },
                         confirmButton = { TextButton(onClick = {
                             explainNotifications = false; permissionPrefs.edit().putBoolean("explained", true).apply()
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)

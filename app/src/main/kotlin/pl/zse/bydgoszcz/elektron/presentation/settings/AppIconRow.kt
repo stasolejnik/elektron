@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,7 +33,7 @@ internal fun AppIconRow() {
     val context = LocalContext.current
     var current by remember { mutableStateOf(AppIcons.current(context)) }
     var choosing by rememberSaveable { mutableStateOf(false) }
-    ValueRow("Ikona aplikacji", current.label, supporting = "Po zmianie aplikacja się zamknie") { choosing = true }
+    ValueRow("Ikona aplikacji", current.label, supporting = hint("Po zmianie aplikacja się zamknie")) { choosing = true }
     if (choosing) AppIconDialog(current, onSelect = { icon ->
         AppIcons.set(context, icon)
         current = AppIcons.current(context)

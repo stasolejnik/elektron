@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import androidx.compose.runtime.mutableStateOf
 import pl.zse.bydgoszcz.elektron.presentation.common.tourTarget
@@ -65,7 +66,7 @@ internal fun DayPage(
     onLessonClick: (Lesson) -> Unit
 ) {
     val lessons = week?.firstOrNull { it.date == date }?.lessons.orEmpty()
-    val dayOff = if (personalDayOff) "To Twój dzień wolny. Dotknij przekreślonego oka, żeby przywrócić lekcje."
+    val dayOff = if (personalDayOff) listOfNotNull("To Twój dzień wolny.", hint("Dotknij przekreślonego oka, żeby przywrócić lekcje.")).joinToString(" ")
         else if (SchoolCalendar.classFinished(lessons.firstOrNull()?.className, date)) SchoolCalendar.CLASS_FINISHED
         else SchoolCalendar.dayOff(date).takeIf { SchoolCalendar.enabled }
     var showPlan by rememberSaveable(date, dayOff) { mutableStateOf(false) }
@@ -209,11 +210,11 @@ private fun EmptyOrLoading(loading: Boolean, pastWeek: Boolean) {
         // Miniony tydzień, którego nie ma w bazie: strona szkoły publikuje tylko aktualny plan,
         // więc odświeżanie nic tu nie da (dawniej wpisywało bieżący plan jako plan sprzed tygodni).
         MessageCard(loading = false, text = "Brak planu z tego tygodnia.",
-            hint = "Strona szkoły publikuje tylko aktualny plan. eLektron pamięta minione tygodnie " +
-                "(do 8 wstecz) tylko wtedy, gdy zdążył je wcześniej zapisać.")
+            hint = hint("Strona szkoły publikuje tylko aktualny plan. eLektron pamięta minione tygodnie " +
+                "(do 8 wstecz) tylko wtedy, gdy zdążył je wcześniej zapisać."))
     } else {
         MessageCard(loading = false, text = "Brak zapisanego planu na ten okres.",
-            hint = "Odśwież przyciskiem u góry, gdy będzie internet.")
+            hint = hint("Odśwież przyciskiem u góry, gdy będzie internet."))
     }
 }
 

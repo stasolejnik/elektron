@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,7 +42,7 @@ internal fun DevTimeRows(offset: Long, onSimulate: (LocalDateTime) -> Unit, onRe
     // Wiersze w sekcji "Tryb dewelopera" (bez osobnej sekcji).
     ValueRow(if (simulated) "Symulowany czas" else "Symulacja czasu",
         now.format(DateTimeFormatter.ofPattern("EEE d.MM, HH:mm", Locale.forLanguageTag("pl-PL"))),
-        supporting = if (simulated) "Plan, zastępstwa, Start, Przejazdy i widżety w tym czasie" else "Dotknij, aby wybrać dzień i godzinę",
+        supporting = hint(if (simulated) "Plan, zastępstwa, Start, Przejazdy i widżety w tym czasie" else "Dotknij, aby wybrać dzień i godzinę"),
         onClick = { pickingDate = true })
     if (simulated) {
         RowDivider()

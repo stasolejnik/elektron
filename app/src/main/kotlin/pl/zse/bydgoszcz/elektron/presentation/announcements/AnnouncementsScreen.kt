@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.announcements
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.material3.ButtonDefaults
 import pl.zse.bydgoszcz.elektron.presentation.common.SearchField
 import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
@@ -182,9 +183,9 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
                                     state.offline -> "Brak zapisanych ogłoszeń"
                                     else -> "Brak ogłoszeń"
                                 }, style = MaterialTheme.typography.titleMedium)
-                                if (state.favoritesOnly) Text("Dotknij zakładki przy ogłoszeniu, aby je tutaj zapisać.",
+                                if (state.favoritesOnly) hint("Dotknij zakładki przy ogłoszeniu, aby je tutaj zapisać.")?.let { Text(it,
                                     style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
                             }
                         }
                     }

@@ -101,6 +101,10 @@ class SettingsRepositoryImplTest {
         assertEquals(emptyMap<String, String>(), reopened.teacherAliases.first().names)
         assertEquals(mapOf("mat" to style), reopened.subjectStyles.first())
         assertEquals(mapOf("ang" to "1/2"), reopened.groupSelections("o3").first())
+        assertEquals(true, repo.showHints.first())
+        repo.setShowHints(false)
+        assertEquals(false, SettingsRepositoryImpl(context).showHints.first())
+        repo.setShowHints(true)
         repo.setThemeMode(ThemeMode.DARK)
         repo.setShowNextLesson(false)
         withTimeout(5_000) { while (repo.themeMode.first() != ThemeMode.DARK) delay(10) }

@@ -135,6 +135,9 @@ i sprawdzenia aktualizacji nadal używaj zwykłego zapisu, bo sama data ma tam z
 - Praca bezpośrednio na `main`, bez gałęzi.
 - Teksty w aplikacji i dokumentacji po polsku, bez długich myślników (tylko zwykły „-”), bez wyróżniania
   zwykłych treści czerwienią (czerwień tylko dla błędów i działań usuwających).
+- Tekst, który tylko objaśnia obsługę (opis wiersza, stopka sekcji, „Przytrzymaj…”), przepuszczaj przez `hint(...)`
+  z `Personalization.kt` - znika po wyłączeniu Ustawienia → Wygląd → Pokazuj podpowiedzi. Stany, błędy, ostrzeżenia,
+  skutki usuwania i wybory potrzebne do działania pokazuj zawsze.
 - Dokumentacja (`*.md`) bez danych osobowych: bez prawdziwych nazwisk nauczycieli, konkretnej klasy, dat
   testów czy prywatnych przystanków - przykłady ogólne („J. Kowalski”). Prawdziwe dane mogą być w testach
   (strony szkoły jako dane testowe).
@@ -368,7 +371,7 @@ je do `Changelog.entries` i zostaw pustą listę `unreleased`.
    Przy wydaniu stabilnym po betach sekcje bet w `CHANGELOG.md` łączą się w jedną sekcję wersji, wpisy bet
    znikają z `Changelog.kt` i z `fastlane/.../changelogs/<kod bety>.txt`, a teksty nie wspominają o becie.
    Podgląd okna „Co nowego” jest w trybie dewelopera (Ustawienia → O aplikacji, 5 dotknięć logo); tam też podgląd
-   jednorazowego komunikatu o weryfikacji twórców Androida (`OpenAndroidNotice`, od 16.12.2026).
+   jednorazowego komunikatu o weryfikacji twórców Androida (`OpenAndroidNotice`, od 16.12.2026 do 15.01.2027).
 3. **Sprawdzenie:** testy obu wariantów, lint i build `foss` i `gms`. Przed wydaniem stabilnym także aktualizacja
    z poprzedniej wersji stabilnej na emulatorze (dane, ustawienia, widżety, okno „Co nowego”) i
    [symulacja F-Droid](#f-droid).

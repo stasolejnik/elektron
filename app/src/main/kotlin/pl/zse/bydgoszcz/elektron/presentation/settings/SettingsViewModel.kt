@@ -198,6 +198,7 @@ class SettingsViewModel @Inject constructor(
         val notifyUpdates: Boolean = false,
         val notifyNotices: Boolean = false,
         val showNotices: Boolean = true,
+        val showHints: Boolean = true,
         /** Pierwsze dane już są (do tego czasu ekran jest niewidoczny, bez mignięć). */
         val ready: Boolean = false
     )
@@ -221,7 +222,8 @@ class SettingsViewModel @Inject constructor(
         settings.notifyNotices,
         settings.showNotices,
         settings.showFollowingLesson,
-        settings.notifyUnassigned
+        settings.notifyUnassigned,
+        settings.showHints
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         State(
@@ -249,7 +251,8 @@ class SettingsViewModel @Inject constructor(
             notifyNotices = values[20] as Boolean,
             showNotices = values[21] as Boolean,
             showFollowingLesson = values[22] as Boolean,
-            notifUnassigned = values[23] as Boolean
+            notifUnassigned = values[23] as Boolean,
+            showHints = values[24] as Boolean
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())
 
@@ -386,6 +389,7 @@ class SettingsViewModel @Inject constructor(
     fun setNotifUnassigned(b: Boolean) = writeSetting { settings.setNotifyUnassigned(b) }
     fun setNotifNotices(b: Boolean) = writeSetting { settings.setNotifyNotices(b) }
     fun setShowNotices(b: Boolean) = writeSetting { settings.setShowNotices(b) }
+    fun setShowHints(b: Boolean) = writeSetting { settings.setShowHints(b) }
     fun setNotifAnn(b: Boolean) = writeSetting { settings.setNotificationsAnnouncements(b) }
     fun setShowNextLesson(b: Boolean) = writeSetting { settings.setShowNextLesson(b) }
     fun setShowSubstitutions(b: Boolean) = writeSetting { settings.setShowSubstitutions(b) }

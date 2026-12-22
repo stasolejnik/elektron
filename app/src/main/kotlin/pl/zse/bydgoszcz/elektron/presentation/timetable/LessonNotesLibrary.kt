@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import android.content.Intent
@@ -40,7 +41,10 @@ internal fun LessonNotesLibrary(notes: List<LessonNote>, viewModel: LessonNotesV
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text("Moje notatki", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() }) }
             if (deleting == null) error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-            if (notes.isEmpty()) item { Text("Brak notatek w wybranej klasie. Przytrzymaj przyszłą lekcję w planie, aby dodać pierwszą.") }
+            if (notes.isEmpty()) item {
+                Text(listOfNotNull("Brak notatek w wybranej klasie.",
+                    hint("Przytrzymaj przyszłą lekcję w planie, aby dodać pierwszą.")).joinToString(" "))
+            }
             items(sortedNotes, key = { it.key }) { note ->
                 LessonNoteCard(note, enabled = !saving, onDelete = {
                     viewModel.clearError()

@@ -11,15 +11,18 @@ class OpenAndroidNoticeTest {
         assertEquals(LocalDate.of(2026, 12, 16), OpenAndroidNotice.firstDay)
     }
 
-    @Test fun dueFromFirstDayUntilShown() {
+    @Test fun dueOnceFromFirstDayUntilMidJanuary() {
         assertFalse(OpenAndroidNotice.isDue(LocalDate.of(2026, 12, 15), shown = false, simulate = false))
         assertTrue(OpenAndroidNotice.isDue(LocalDate.of(2026, 12, 16), shown = false, simulate = false))
-        assertTrue(OpenAndroidNotice.isDue(LocalDate.of(2027, 2, 1), shown = false, simulate = false))
+        assertTrue(OpenAndroidNotice.isDue(LocalDate.of(2027, 1, 15), shown = false, simulate = false))
+        assertFalse(OpenAndroidNotice.isDue(LocalDate.of(2027, 1, 16), shown = false, simulate = false))
+        assertFalse(OpenAndroidNotice.isDue(LocalDate.of(2027, 9, 1), shown = false, simulate = false))
         assertFalse(OpenAndroidNotice.isDue(LocalDate.of(2026, 12, 20), shown = true, simulate = false))
     }
 
     @Test fun developerSimulationIgnoresDate() {
         assertTrue(OpenAndroidNotice.isDue(LocalDate.of(2026, 11, 24), shown = false, simulate = true))
+        assertTrue(OpenAndroidNotice.isDue(LocalDate.of(2027, 3, 1), shown = false, simulate = true))
         assertFalse(OpenAndroidNotice.isDue(LocalDate.of(2026, 11, 24), shown = true, simulate = true))
     }
 }

@@ -22,7 +22,8 @@ import java.time.LocalDate
 
 /**
  * Jednorazowy komunikat o weryfikacji deweloperów Androida (Google, od 2027 roku) i o tym, że eLektron nie będzie
- * rejestrowany: na 16 dni przed [DEADLINE] i później, przy pierwszym otwarciu aplikacji od tego dnia. Data według [pl.zse.bydgoszcz.elektron.domain.util.AppClock],
+ * rejestrowany: przy pierwszym otwarciu aplikacji od 16 dni przed [DEADLINE] do [lastDay], potem już wcale.
+ * Data według [pl.zse.bydgoszcz.elektron.domain.util.AppClock],
  * więc symulowany czas z trybu dewelopera też go wywoła. Tryb dewelopera może też wymusić pokazanie
  * przy następnym otwarciu ([simulate]) niezależnie od daty.
  */
@@ -38,8 +39,11 @@ object OpenAndroidNotice {
     /** Od tego dnia (16 grudnia 2026) komunikat czeka na pierwsze otwarcie aplikacji. */
     val firstDay: LocalDate get() = DEADLINE.minusDays(DAYS_BEFORE)
 
+    /** Ostatni dzień pokazywania. Nowe instalacje po tej dacie zaczynają bez tego okna (treść zostaje w README). */
+    val lastDay: LocalDate = LocalDate.of(2027, 1, 15)
+
     fun isDue(today: LocalDate, shown: Boolean, simulate: Boolean): Boolean =
-        !shown && (simulate || !today.isBefore(firstDay))
+        !shown && (simulate || today in firstDay..lastDay)
 
     fun isDue(context: Context, today: LocalDate): Boolean {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.setup
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,9 +60,9 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         changedFrom?.let { old ->
-                            "Lista klas na stronie szkoły się zmieniła (nowy rok szkolny?). Wybierz swoją klasę ponownie" +
-                                (if (old.isNotBlank()) " - wcześniej: $old." else ".") + " Grupy i notatki zostają zapisane."
-                        } ?: "Witaj! Wybierz swoją klasę, żeby zobaczyć plan lekcji.",
+                            "Szkoła zmieniła listę klas. Wybierz swoją ponownie" +
+                                (if (old.isNotBlank()) " (wcześniej: $old)." else ".") + " Grupy i notatki zostają."
+                        } ?: "Witaj! Wybierz swoją klasę.",
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -93,11 +94,14 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
                     }
                 }
                 else -> {
-                    if (error != null && !loading) item {
-                        Text("Nie udało się odświeżyć listy klas. Wyświetlam zapisaną listę.",
-                            color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                    // Lista odświeża się sama po otwarciu; przycisk tylko wtedy, gdy się to nie udało.
+                    if (error != null) item {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Nie udało się odświeżyć listy klas. Wyświetlam zapisaną listę.",
+                                color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                            PagingButton("Spróbuj ponownie", retry = true, onClick = viewModel::refresh)
+                        }
                     }
-                    item { PagingButton("Odśwież listę", loading = loading, retry = true, onClick = viewModel::refresh) }
                     items(classes, key = { it.id }) { c ->
                         ElektronCard(onClick = { viewModel.selectClass(c.id) }) {
                             Text(c.fullName, Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
@@ -107,12 +111,14 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
                 }
             }
             item {
-                Text(
-                    "Klasę możesz zmienić w każdej chwili w Ustawieniach.",
-                    style = MaterialTheme.typography.labelSmall,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                hint("Klasę możesz zmienić w każdej chwili w Ustawieniach.")?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

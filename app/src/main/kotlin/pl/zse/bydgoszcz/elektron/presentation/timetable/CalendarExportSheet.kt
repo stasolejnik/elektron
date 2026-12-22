@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
@@ -241,9 +242,10 @@ internal fun CalendarOptions(
             }
         }
     }
-    Text("Pomijamy dni wolne i ukryte lekcje." + if (range == CalendarExport.Range.WEEK) "" else
-        " Dalsze tygodnie powtarzają ostatni znany plan. Po zmianie planu zaimportuj plik ponownie.",
-        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    hint("Pomijamy dni wolne i ukryte lekcje." + if (range == CalendarExport.Range.WEEK) "" else
+        " Dalsze tygodnie powtarzają ostatni znany plan. Po zmianie planu zaimportuj plik ponownie.")?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    }
     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     val ready = !busy && !current?.lessons.isNullOrEmpty()
     Button(onClick = onOpen, enabled = ready, shape = MaterialTheme.shapes.medium,

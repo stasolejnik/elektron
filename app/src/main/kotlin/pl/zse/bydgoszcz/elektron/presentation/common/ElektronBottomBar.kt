@@ -486,7 +486,7 @@ fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (Stri
                                 onDragCancel = { dock.cancel() }
                             )
                         }) {
-                        if (items.isEmpty()) Text("Przytrzymaj ikonę na pasku i upuść ją na „Więcej”, aby ją tu przenieść.",
+                        if (items.isEmpty()) Text(hint("Przytrzymaj ikonę na pasku i upuść ją na „Więcej”, aby ją tu przenieść.") ?: "Brak ikon w „Więcej”.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp))
                         items.forEachIndexed { index, route ->
@@ -528,9 +528,10 @@ fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (Stri
                         }
                     }
                 }
-                Text(if (items.isEmpty()) "" else "Przytrzymaj ikonę, aby zmienić kolejność albo przenieść ją na pasek.",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, start = 8.dp, end = 8.dp))
+                hint(if (items.isEmpty()) "" else "Przytrzymaj ikonę, aby zmienić kolejność albo przenieść ją na pasek.")?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, start = 8.dp, end = 8.dp))
+                }
             }
         }
     }

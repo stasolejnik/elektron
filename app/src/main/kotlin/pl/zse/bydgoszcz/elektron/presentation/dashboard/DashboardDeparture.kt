@@ -49,13 +49,14 @@ internal fun DashboardDeparture(viewModel: TransitViewModel, direction: TransitD
     val prefs = settings.preferences
     if (prefs.destination == null) {
         ElektronCard(onClick = openDetails) {
-            Text("Wybierz swój przystanek w ustawieniach lub dotknij tutaj, aby sprawdzić dojazd i powrót.", Modifier.padding(16.dp))
+            Text(if (prefs.schoolStopChosen) "Wybierz swój przystanek, aby zobaczyć dojazd i powrót."
+                else "Wybierz swój przystanek i przystanek przy szkole, aby zobaczyć dojazd i powrót.", Modifier.padding(16.dp))
         }
         return
     }
     if (!prefs.schoolStopChosen) {
         ElektronCard(onClick = openDetails) {
-            Text("Wybierz przystanek przy szkole w ustawieniach lub dotknij tutaj.", Modifier.padding(16.dp))
+            Text("Wybierz jeszcze przystanek przy szkole.", Modifier.padding(16.dp))
         }
         return
     }

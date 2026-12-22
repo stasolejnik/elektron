@@ -1,6 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.unit.sp
@@ -165,27 +166,27 @@ fun SettingsScreen(
                         SwitchRow("Następna lekcja", state.showNextLesson) { viewModel.setShowNextLesson(it) }
                         RowDivider()
                         SwitchRow("Kolejna lekcja", state.showFollowingLesson, enabled = state.showNextLesson,
-                            supporting = "Druga z najbliższych lekcji") { viewModel.setShowFollowingLesson(it) }
+                            supporting = hint("Druga z najbliższych lekcji")) { viewModel.setShowFollowingLesson(it) }
                         RowDivider()
                         SwitchRow("Czas do końca lekcji", state.showDayEnd,
-                            supporting = "Do końca dnia w szkole, także w widżecie") { viewModel.setShowDayEnd(it) }
+                            supporting = hint("Do końca dnia w szkole, także w widżecie")) { viewModel.setShowDayEnd(it) }
                         RowDivider()
                         SwitchRow("Zastępstwa", state.showSubstitutions) { viewModel.setShowSubstitutions(it) }
                         RowDivider()
                         SwitchRow("Najnowsze ogłoszenia", state.showAnnouncements) { viewModel.setShowAnnouncements(it) }
                         RowDivider()
                         SwitchRow("Informacje szkoły w ogłoszeniach", state.showNotices,
-                            supporting = "Także w zakładce Ogłoszenia") { viewModel.setShowNotices(it) }
+                            supporting = hint("Także w zakładce Ogłoszenia")) { viewModel.setShowNotices(it) }
                         RowDivider()
                         SwitchRow("Przejazdy", transitSettings.preferences.showOnDashboard,
                             enabled = transitSettings.ready && !transitSettings.failed,
-                            supporting = "Dojazd i powrót ze szkoły") { transitViewModel.setShowOnDashboard(it) }
+                            supporting = hint("Dojazd i powrót ze szkoły")) { transitViewModel.setShowOnDashboard(it) }
                     }
                 }
                 SettingsPage.LOOK -> {
                     item(key = "look") {
                         GroupedSection("Wygląd", icon = Icons.Outlined.Palette,
-                            footer = "Kolory dotyczą też widżetów.") {
+                            footer = hint("Kolory dotyczą też widżetów.")) {
                             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                                 val options = listOf(ThemeMode.SYSTEM to "Auto", ThemeMode.LIGHT to "Jasny", ThemeMode.DARK to "Ciemny")
                                 options.forEachIndexed { i, (mode, label) ->
@@ -218,23 +219,29 @@ fun SettingsScreen(
                             }
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                                 RowDivider()
-                                SwitchRow("Kolory z tapety", state.dynamicColor, supporting = "Zastępują wybrane tło i akcent") { viewModel.setDynamicColor(it) }
+                                SwitchRow("Kolory z tapety", state.dynamicColor, supporting = hint("Zastępują wybrane tło i akcent")) { viewModel.setDynamicColor(it) }
                             }
                         }
                     }
                     item(key = "substitution_color") {
-                        GroupedSection("Zastępstwa", footer = "Kolor zastępstw działa też przy kolorach z tapety.") {
+                        GroupedSection("Zastępstwa", footer = hint("Kolor zastępstw działa też przy kolorach z tapety.")) {
                             SubstitutionColorPicker(state.accent,
                                 wallpaperActive = state.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { viewModel.setAccent(it) }
                         }
                     }
                     item(key = "icon") { GroupedSection("Ikona aplikacji") { AppIconRow() } }
+                    item(key = "hints") {
+                        GroupedSection(null) {
+                            SwitchRow("Pokazuj podpowiedzi", state.showHints,
+                                supporting = hint("Krótkie wyjaśnienia w całej aplikacji")) { viewModel.setShowHints(it) }
+                        }
+                    }
                 }
                 SettingsPage.PLAN -> item(key = "plan") {
                     val look = state.look
                     GroupedSection("Plan lekcji", icon = Icons.Outlined.CalendarMonth) {
                         ActionRow("Przedmioty i nauczyciele", leading = Icons.Outlined.Edit, trailingChevron = true,
-                            supporting = "Własne nazwy i kolory w planie", onClick = onOpenSubjects)
+                            supporting = hint("Własne nazwy i kolory w planie"), onClick = onOpenSubjects)
                         RowDivider()
                         SwitchRow("Pokazuj salę", look.showRoom) { viewModel.setTimetableLook(look.copy(showRoom = it)) }
                         RowDivider()

@@ -1,6 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
 
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -206,7 +207,7 @@ internal fun AboutSection(viewModel: SettingsViewModel, devMode: Boolean, showTo
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center)
         RowDivider()
-        ActionRow("Poleć aplikację", leading = Icons.Outlined.QrCode, supporting = "Kod QR lub link", trailingChevron = true) { showRecommend = true }
+        ActionRow("Poleć aplikację", leading = Icons.Outlined.QrCode, supporting = hint("Kod QR lub link"), trailingChevron = true) { showRecommend = true }
         RowDivider()
         if (tour != null) {
             ActionRow("Przewodnik po aplikacji", leading = Icons.Outlined.Explore, trailingChevron = true) { tour.start() }
@@ -274,8 +275,8 @@ internal fun DevSection(viewModel: SettingsViewModel) {
     GroupedSection(
         "Tryb dewelopera",
         icon = Icons.Outlined.Code,
-        footer = "Symulacje są lokalne. Synchronizacja usuwa testowe wpisy. " +
-            "Przypomnienia i synchronizacja działają według rzeczywistego czasu."
+        footer = hint("Symulacje są lokalne. Synchronizacja usuwa testowe wpisy. " +
+            "Przypomnienia i synchronizacja działają według rzeczywistego czasu.")
     ) {
         DevTimeRows(offset, onSimulate = viewModel::simulateTime, onReset = viewModel::resetSimulatedTime)
         RowDivider()
@@ -301,7 +302,7 @@ internal fun DevSection(viewModel: SettingsViewModel) {
         RowDivider()
         val shortText by viewModel.shortTextEverywhere.collectAsStateWithLifecycle()
         SwitchRow("Krótki czas w kapsule na każdym telefonie", shortText,
-            supporting = "Android 16: odliczanie jako krótki tekst (jak na realme/OPPO/OnePlus/Xiaomi) zamiast chronometru",
+            supporting = hint("Android 16: odliczanie jako krótki tekst (jak na realme/OPPO/OnePlus/Xiaomi) zamiast chronometru"),
             onChange = viewModel::setShortTextEverywhere)
         RowDivider()
         ActionRow("Raport błędu (bez awarii)", action = Icons.Outlined.BugReport) { viewModel.openFeedback() }

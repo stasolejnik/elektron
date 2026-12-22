@@ -121,6 +121,7 @@ class SettingsRepositoryImpl internal constructor(
         val NOTIFY_UPDATES = booleanPreferencesKey("notify_updates")
         val NOTIFY_NOTICES = booleanPreferencesKey("notify_notices")
         val SHOW_NOTICES = booleanPreferencesKey("show_notices")
+        val SHOW_HINTS = booleanPreferencesKey("show_hints")
         val LIVE_HIDDEN_DAY = longPreferencesKey("live_hidden_day")
         val TOUR_PENDING = booleanPreferencesKey("tour_pending")
         fun groups(classId: String) = stringPreferencesKey("groups_$classId")
@@ -350,6 +351,10 @@ class SettingsRepositoryImpl internal constructor(
     }
     override suspend fun setNotifyNotices(enabled: Boolean) {
         safeEdit { it[Keys.NOTIFY_NOTICES] = enabled }
+    }
+    override val showHints: Flow<Boolean> = prefs.map { it[Keys.SHOW_HINTS] ?: true }.distinctUntilChanged()
+    override suspend fun setShowHints(enabled: Boolean) {
+        safeEdit { it[Keys.SHOW_HINTS] = enabled }
     }
 
     override val notifyUpdates: Flow<Boolean> = prefs.map { it[Keys.NOTIFY_UPDATES] ?: false }.distinctUntilChanged()
