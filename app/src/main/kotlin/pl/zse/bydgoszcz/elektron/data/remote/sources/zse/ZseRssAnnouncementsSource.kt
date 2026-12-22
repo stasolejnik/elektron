@@ -58,7 +58,9 @@ class ZseRssAnnouncementsSource @Inject constructor(
     override suspend fun fetchArticleDate(url: String): Instant? = withContext(Dispatchers.IO) {
         if (!SchoolEndpoints.isSchoolUrl(url)) return@withContext null
         client.newCall(Request.Builder().url(url).get().build()).readCancellable { resp ->
-            if (!resp.isSuccessful) return@readCancellable null
+            // Usunięty artykuł nie ma daty, a błąd serwera to powód do ponowienia, a nie "brak daty".
+            if (resp.code == 404 || resp.code == 410) return@readCancellable null
+            if (!resp.isSuccessful) throw IOException("Data ogłoszenia: HTTP ${resp.code}")
             NewsArchiveParser.parseArticleDate(EncodingAwareBody.asDocument(resp))
         }
     }

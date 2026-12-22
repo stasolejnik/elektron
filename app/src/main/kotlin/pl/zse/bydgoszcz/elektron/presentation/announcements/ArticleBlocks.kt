@@ -77,21 +77,26 @@ internal object ArticleBlocks {
         return builder.blocks
     }
 
-    private val NAV_CLASS = Regex("(^|[\\s_-])(pager|pagination|prev|next|previous|breadcrumbs?|share|social)([\\s_-]|$)", RegexOption.IGNORE_CASE)
-    private val NAV_TEXT = Regex("^[«‹<←\\s]*(poprzedni|poprzednia|następny|następna|nastepny|nastepna|previous|next)\\b.*", RegexOption.IGNORE_CASE)
-    private val NAV_IMAGE = Regex("(prev|next|arrow|strzalk|strzałk)[^/]*\\.(png|gif|svg|jpe?g|webp)$", RegexOption.IGNORE_CASE)
+    private val NAV_CLASS = Regex("(^|[\\s_-])(pager|pagination|breadcrumbs?)([\\s_-]|$)", RegexOption.IGNORE_CASE)
+    // Cały napis, a nie jego początek: "Następny termin: 12 stycznia" i "Poprzednia edycja konkursu" to treść.
+    private val NAV_TEXT = Regex("[«‹<←\\s]*(poprzedni[ae]?|nast[ęe]pn[yae]|prev|previous|next)(\\s+(artyku[łl]|wpis|post|news|strona|og[łl]oszenie))?[»›>→\\s]*",
+        RegexOption.IGNORE_CASE)
+    // Sama strzałka: "next.png", "arrow-right.png", "strzalka-lewo.gif", ale nie "plakat-preview.png".
+    private val NAV_IMAGE = Regex("(^|/)((btn|icon?|left|right)[_-])?(prev|previous|next|(arrow|strza[lł]k[ai])([_-]?(left|right|lewo|prawo|lewa|prawa|prev|next))?)" +
+        "([_-]?\\d{1,3})?\\.(png|gif|svg|jpe?g|webp)$", RegexOption.IGNORE_CASE)
+    private val NAV_LINK = setOf("prev", "previous", "next")
 
     /**
-     * Nawigacja strony szkoły wokół artykułu ("Poprzedni / Następny", strzałki, udostępnianie):
-     * odnośniki do innych stron, nie treść ogłoszenia - bez nich nie trafiają do widoku jako zdjęcia.
+     * Nawigacja strony szkoły wokół artykułu ("Poprzedni / Następny", strzałki): odnośniki do innych stron, nie treść
+     * ogłoszenia - bez nich nie trafiają do widoku jako zdjęcia. W razie wątpliwości element zostaje, bo po usuniętej
+     * treści nie ma śladu.
      */
     private fun isNavigation(element: Element, tag: String): Boolean {
         if (NAV_CLASS.containsMatchIn(element.className()) || NAV_CLASS.containsMatchIn(element.id())) return true
         if (tag == "img") return NAV_IMAGE.containsMatchIn(element.attr("src").substringBefore('?'))
         if (tag != "a") return false
-        val label = listOf(element.text(), element.attr("title"), element.attr("rel")) +
-            element.select("img").flatMap { listOf(it.attr("alt"), it.attr("title")) }
-        return label.any { it.trim().length <= 40 && NAV_TEXT.matches(it.trim()) } || element.attr("rel").lowercase() in setOf("prev", "next")
+        val label = listOf(element.text(), element.attr("title")) + element.select("img").flatMap { listOf(it.attr("alt"), it.attr("title")) }
+        return label.any(NAV_TEXT::matches) || (element.classNames() + element.attr("rel").split(' ')).any { it.lowercase() in NAV_LINK }
     }
 
     /** Wszystkie zdjęcia w kolejności z posta (do przeglądarki zdjęć). */

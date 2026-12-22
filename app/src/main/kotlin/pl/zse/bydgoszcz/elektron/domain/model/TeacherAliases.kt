@@ -35,7 +35,8 @@ data class TeacherAliases(val names: Map<String, String> = emptyMap()) {
             groups = lesson.groups.map { group ->
                 key(group)?.let(names::get)?.let { group.copy(teacherFullName = it) } ?: group
             },
-            substitution = lesson.substitution?.let(::substitution)
+            substitution = lesson.substitution?.let(::substitution),
+            substitutions = lesson.substitutions.map(::substitution)
         )
     }
 

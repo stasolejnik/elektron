@@ -393,7 +393,7 @@ class TimetableViewModel @Inject constructor(
     suspend fun preferredDay(): LocalDate {
         val clock = AppClock.now()
         val today = clock.toLocalDate()
-        val cid = settings.selectedClassId.first() ?: return SchoolCalendar.schoolDaysFrom(today).first()
+        val cid = settings.selectedClassId.first() ?: return openingDay(today)
         val raw = runCatchingCancellable {
             repo.getLessonsOnce(cid, today, today.plusDays(SchoolCalendar.LOOKAHEAD_DAYS))
         }.getOrDefault(emptyList())
@@ -406,7 +406,7 @@ class TimetableViewModel @Inject constructor(
         val known = raw.mapTo(mutableSetOf()) { it.date }
         val active = held.mapTo(mutableSetOf()) { it.date }
         // Bez danych nie przeskakuj całego tygodnia, który dopiero ma się pobrać.
-        return SchoolCalendar.schoolDaysFrom(start).first { day ->
+        return openingDay(today, start) { day ->
             day !in off && (day !in known || day in active || SchoolCalendar.classFinished(raw.firstOrNull()?.className, day))
         }
     }
@@ -431,8 +431,16 @@ class TimetableViewModel @Inject constructor(
          */
         fun preferredDay(today: LocalDate, now: LocalTime, lastLessonEnd: LocalTime?): LocalDate {
             val start = if (lastLessonEnd != null && now >= lastLessonEnd) today.plusDays(1) else today
-            return SchoolCalendar.schoolDaysFrom(start).first()
+            return openingDay(today, start)
         }
+
+        /**
+         * Pierwszy dzień nauki od [start], który spełnia [opens], najdalej [SchoolCalendar.LOOKAHEAD_DAYS] dni od [today].
+         * W wakacje takiego dnia nie ma i plan otwiera się na dziś. Przeskok na 1 września pobierał na wrzesień stary plan.
+         */
+        fun openingDay(today: LocalDate, start: LocalDate = today, opens: (LocalDate) -> Boolean = { true }): LocalDate =
+            SchoolCalendar.schoolDaysFrom(start).takeWhile { it <= today.plusDays(SchoolCalendar.LOOKAHEAD_DAYS) }
+                .firstOrNull(opens) ?: nextSchoolDay(today)
 
         /**
          * Tydzień od [monday] jest już miniony (przed bieżącym tygodniem [today]). Takiego planu

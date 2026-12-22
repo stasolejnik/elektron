@@ -18,7 +18,14 @@ data class AppUpdate(
     val prerelease: Boolean = false
 )
 
-class UpdateHttpException(val code: Int) : java.io.IOException("GitHub: HTTP $code")
+/** Błąd HTTP z GitHuba. [rateLimited] - przekroczony limit zapytań (bez logowania 60 na godzinę na adres IP). */
+class UpdateHttpException(val code: Int, val rateLimited: Boolean = false) : java.io.IOException("GitHub: HTTP $code") {
+    companion object {
+        /** Limit to 429 albo 403 z nagłówkiem x-ratelimit-remaining: 0 lub retry-after. Samo 403 oznacza brak dostępu. */
+        fun of(code: Int, remaining: String?, retryAfter: String?) =
+            UpdateHttpException(code, code == 429 || code == 403 && (remaining?.trim() == "0" || retryAfter != null))
+    }
+}
 
 interface UpdateRepository {
     /** Nowsza wersja niż zainstalowana (i nieodłożona przez użytkownika), inaczej null. */

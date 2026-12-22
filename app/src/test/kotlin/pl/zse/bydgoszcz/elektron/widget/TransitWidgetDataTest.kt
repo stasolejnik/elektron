@@ -84,6 +84,18 @@ class TransitWidgetDataTest {
     }
 
     /** Ze szkoły wynik jest według przyjazdu do celu - widżet pokazuje od najbliższego odjazdu. */
+    @Test fun slackIsNeverCountedToTomorrowsLesson() {
+        // Jedna lekcja dziś i jedna jutro: po rozpoczęciu dzisiejszej widżet do połowy lekcji nadal pokazuje dojazd.
+        val today = lesson(1, "08:00", "08:45")
+        val lessons = listOf(today, today.copy(id = "jutro", date = day.plusDays(1)))
+        val rides = result(TransitDirection.TO_SCHOOL, listOf(trip("5", "07:20", atSchool = "07:35"), trip("5", "08:15", atSchool = "08:35")), "07:09")
+        val before = ready(TransitWidgetData.build(prefs, lessons, rides, at("07:10"), zone))
+        assertEquals("przyjazd 07:30 · zapas 25 min", before.rows.first().detail)
+        val during = ready(TransitWidgetData.build(prefs, lessons, rides, at("08:10"), zone))
+        assertTrue(during.toSchool)
+        assertEquals("przyjazd 08:25", during.rows.single().detail)
+    }
+
     @Test fun ridesFromSchoolAreOrderedByDeparture() {
         val later = trip("77", "15:16", arrival = "15:24")
         val sooner = trip("8", "15:13", arrival = "15:30")

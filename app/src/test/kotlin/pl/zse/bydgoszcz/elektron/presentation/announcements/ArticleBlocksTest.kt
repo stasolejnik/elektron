@@ -122,6 +122,27 @@ class ArticleBlocksTest {
         assertFalse("bez samotnego separatora", blocks.filterIsInstance<Text>().any { it.plain.trim() == "|" })
     }
 
+    @Test fun contentThatOnlyLooksLikeNavigationStays() {
+        assertEquals(listOf(
+            "Egzaminy zawodowe. Następny termin: 12 stycznia 2027 w sali 105.",
+            "Poprzednia edycja konkursu",
+            "Następne spotkanie w auli.",
+            "Znajdziesz nas też na Facebooku."
+        ), texts("""<p>Egzaminy zawodowe. <a href="/termin.html">Następny termin: 12 stycznia 2027</a> w sali 105.</p>
+            <p><a href="/2025.html">Poprzednia edycja konkursu</a></p>
+            <div class="next-event">Następne spotkanie w auli.</div>
+            <div class="social">Znajdziesz nas też na Facebooku.</div>"""))
+        val images = parse("<p><img src='/plakat-preview.png'><img src='/next-level-2026.jpg'><img src='/img/arrow-left.gif'></p>")
+        assertEquals(listOf("https://zse.bydgoszcz.pl/plakat-preview.png", "https://zse.bydgoszcz.pl/next-level-2026.jpg"),
+            ArticleBlocks.images(images).map { it.src })
+    }
+
+    @Test fun navigationInOtherSpellingsIsStillHidden() {
+        for (link in listOf("<a href='/a'>Poprzednie</a>", "<a href='/a'>NASTĘPNY »</a>", "<a href='/a'>Następna strona</a>", "<a href='/a'>« Previous</a>",
+            "<a href='/a' rel='nofollow next'>Konkurs</a>", "<a href='/a' class='btn prev'>Konkurs</a>", "<a href='/a' title='Następny wpis'>Konkurs</a>",
+            "<ul class='pagination'><li>1</li><li>2</li></ul>")) assertEquals(link, listOf("Treść."), texts("<p>Treść.</p><p>$link</p>"))
+    }
+
     @Test fun nestedTableKeepsAllCellText() {
         val inner = "<table><tr><td>Klasa</td><td>Sala</td></tr><tr><td>1A</td><td>101</td></tr></table>"
         assertEquals(listOf("Plan\nKlasa | Sala\n1A | 101\nKoniec"),

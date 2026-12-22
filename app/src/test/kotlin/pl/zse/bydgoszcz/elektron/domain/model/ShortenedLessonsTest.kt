@@ -197,4 +197,106 @@ class ShortenedLessonsTest {
         assertNull(ShortenedLessons.detect("Uczniowie klasy 2A są zwolnieni do domu po 4. lekcji."))
         assertNull(ShortenedLessons.detect("Uczniowie nie są zwolnieni po 4. lekcji."))
     }
+
+    @Test fun noticeAboutSomePupilsOrOneSubjectDoesNotSuspendTheSchool() {
+        for (text in listOf(
+            "Uczniowie oddający krew zwolnieni z zajęć od 4 lekcji.",
+            "Uczniowie, którzy nie uczestniczą w wycieczce, zwolnieni od 6 lekcji.",
+            "Informujemy, że uczniowie biorący udział w zawodach są zwolnieni od 3 lekcji.",
+            "Uczestnicy olimpiady są zwolnieni od 3 lekcji.",
+            "Wszyscy maturzyści zwolnieni od 4 lekcji.",
+            "Od 5. lekcji zajęcia odwołane dla uczestników konkursu.",
+            "Zajęcia odwołane od 5 lekcji oprócz zajęć praktycznych.",
+            "Zajęcia z informatyki odwołane od 5 lekcji.",
+            "Od 5 lekcji odwołane są zajęcia z informatyki.",
+            "Odwołane zajęcia od 5 lekcji: informatyka, WF.",
+            "Kółko matematyczne odwołane od 8 lekcji.",
+            "Kółko matematyczne - zajęcia odwołane od 8 lekcji.",
+            "Dodatkowe zajęcia do 8 lekcji.",
+            "Zajęcia SKS odwołane od godz. 14:30.",
+            "SKS: zajęcia odwołane od godz. 14:30.",
+            "Zajęcia świetlicowe odwołane od 8 lekcji.",
+            "Konsultacje - zajęcia odwołane od 8 lekcji.",
+            "Zajęcia dyrektora odwołane od 5 lekcji.",
+            "W CKP zajęcia odwołane od 5 lekcji.",
+            "Informujemy, że dodatkowe zajęcia odwołane od 8 lekcji.",
+            "Z powodu zawodów wybrani uczniowie zwolnieni od 4 lekcji.",
+            "Dzień Sportu - zajęcia SKS odwołane od 8 lekcji.",
+            "Decyzją dyrektora nie są odwołane zajęcia od 5 lekcji."
+        )) assertNull(text, ShortenedLessons.detect(text, thursday))
+        // Część uczniów w jednym zdaniu z informacją dla wszystkich.
+        assertEquals(7, ShortenedLessons.detect("Uczniowie oddający krew zwolnieni od 3 lekcji, zajęcia odwołane od 7 lekcji.", thursday)?.suspendedFrom)
+        val some = ShortenedLessons.detect("Lekcje skrócone do 30 minut dla maturzystów.", thursday)!!
+        assertNull("godzin całej szkoły nie zmieniamy", some.times)
+    }
+
+    @Test fun generalWordsAndReasonsDoNotHideASchoolWideSuspension() {
+        for ((text, from) in listOf(
+            "Zajęcia odwołane od 7 lekcji z powodu awarii ogrzewania w pracowniach." to 7,
+            "Zajęcia z powodu awarii wodociągu odwołane od 5 lekcji." to 5,
+            "Awaria ogrzewania - zajęcia odwołane od 5 lekcji." to 5,
+            "W związku z Dniem Otwartym dla kandydatów zajęcia odwołane od 5 lekcji." to 5,
+            "W czwartek, 3 grudnia, wszystkie zajęcia lekcyjne zostają odwołane od 5 godziny lekcyjnej decyzją Dyrektora Szkoły." to 5,
+            "Od 5 lekcji odwołane są wszystkie zajęcia." to 5,
+            "Zajęcia dla wszystkich klas odwołane od 5 lekcji." to 5,
+            "Wszystkie klasy mają zajęcia do 5 lekcji." to 6,
+            "Rada Pedagogiczna - zajęcia do 5 lekcji." to 6,
+            "Uwaga: zajęcia odwołane od 5 lekcji i uczniowie idą do domu." to 5,
+            "Wszyscy uczniowie zwolnieni do domu po 5 lekcji." to 6,
+            "Uczniowie zwolnieni z zajęć od 4 lekcji." to 4,
+            "Lekcje skrócone do 30 minut, zawieszone od 9 lekcji." to 9,
+            "Ze względów organizacyjnych zajęcia odwołane od 5 lekcji." to 5,
+            "Uprzejmie informujemy, że zajęcia zostają odwołane od 5 lekcji." to 5,
+            "Dyrektor Zespołu Szkół Elektronicznych informuje, że zajęcia odwołane od 5 lekcji." to 5,
+            "Zgodnie z zarządzeniem dyrektora zajęcia odwołane od 5 lekcji." to 5,
+            "Dzień Otwarty - zajęcia do 5 lekcji." to 6,
+            "Zajęcia odwołane od 6 lekcji - wywiadówka." to 6,
+            "W Dniu Edukacji Narodowej zajęcia do 4 lekcji." to 5,
+            "Konferencja klasyfikacyjna: zajęcia do 4 lekcji." to 5,
+            "Zajęcia będą trwały do 5 lekcji." to 6,
+            "W tym dniu zajęcia trwają tylko do 6 lekcji." to 7
+        )) assertEquals(text, from, ShortenedLessons.detect(text, thursday)?.suspendedFrom)
+        for (reason in listOf("W związku z Dniem Otwartym dla kandydatów", "Z powodu klasyfikacyjnego posiedzenia rady"))
+            assertSame(reason, school, ShortenedLessons.detect("$reason lekcje skrócone do 30 minut.", thursday)!!.times)
+    }
+
+    private val wednesday = LocalDate.of(2026, 11, 18)
+
+    @Test fun dateInWordsWithoutYearOrWithAbbreviationIsAnotherDay() {
+        for (text in listOf(
+            "Dnia 20 listopada zajęcia odwołane od 5 lekcji.",
+            "Zajęcia w dniu 20.11 odwołane od 5 lekcji.",
+            "Dnia 20.11.2026 r. zajęcia odwołane od 5 lekcji.",
+            "Dnia 20.11.2026r. zajęcia odwołane od 5 lekcji.",
+            "20 listopada br. zajęcia odwołane od 5 lekcji.",
+            "W dn. 20.11.26 zajęcia odwołane od 5 lekcji.",
+            "Dnia 14.10 zajęcia odwołane od 5 lekcji.",
+            "W dniach 19-20 listopada zajęcia odwołane od 5 lekcji.",
+            "Od 23 listopada lekcje skrócone do 30 minut.",
+            "Od 4 stycznia lekcje skrócone do 30 minut.",
+            "Zajęcia odwołane od 20.11."
+        )) assertNull(text, ShortenedLessons.detect(text, wednesday))
+        val today = ShortenedLessons.detect("Lekcje skrócone do 30 minut. Dnia 20 listopada lekcje nie będą skrócone.", wednesday)
+        assertSame("zaprzeczenie o innym dniu", school, today!!.times)
+    }
+
+    @Test fun datesRangesAndListsCoverThisDay() {
+        for (text in listOf(
+            "Dnia 18 listopada zajęcia odwołane od 5 lekcji.",
+            "Dnia 18.11.2026 r. zajęcia odwołane od 5 lekcji.",
+            "W środę, 18 listopada 2026 r., zajęcia odwołane od 5 lekcji.",
+            "W dniach 18-20 listopada zajęcia odwołane od 5 lekcji.",
+            "W dniach 16.11 - 20.11.2026 r. zajęcia odwołane od 5 lekcji.",
+            "Od 16 do 20 listopada zajęcia odwołane od 5 lekcji.",
+            "18 i 19 listopada zajęcia odwołane od 5 lekcji.",
+            "Od 16 listopada zajęcia odwołane od 5 lekcji.",
+            "Zajęcia odwołane od 5 lekcji, odpracujemy je 28 listopada.",
+            "Rada odbędzie się 25.11.2026 r. Zajęcia odwołane od 5 lekcji."
+        )) assertEquals(text, 5, ShortenedLessons.detect(text, wednesday)?.suspendedFrom)
+        // Bez słowa "dnia" i roku "12.10" to dalej godzina, a "18.11" data.
+        assertEquals(LocalTime.of(12, 10), ShortenedLessons.detect("Zajęcia zawieszone od 12.10.", wednesday)?.suspendedAt)
+        assertNull(ShortenedLessons.detect("Zajęcia zawieszone od 18.11.", wednesday))
+        // Nazwa święta to nie termin.
+        assertSame(school, ShortenedLessons.detect("Z okazji 11 listopada lekcje skrócone do 30 minut.", LocalDate.of(2026, 11, 10))!!.times)
+    }
 }

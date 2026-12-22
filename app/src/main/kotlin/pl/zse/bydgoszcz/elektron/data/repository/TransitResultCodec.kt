@@ -2,6 +2,7 @@ package pl.zse.bydgoszcz.elektron.data.repository
 
 import org.json.JSONArray
 import org.json.JSONObject
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolTransit
 import pl.zse.bydgoszcz.elektron.domain.model.TransitDestination
 import pl.zse.bydgoszcz.elektron.domain.model.TransitDirection
 import pl.zse.bydgoszcz.elektron.domain.model.TransitJourney
@@ -15,6 +16,10 @@ internal object TransitResultCodec {
     // 2: kierunek (do szkoły / ze szkoły) i dotarcie do szkoły; zapis w wersji 1 jest pomijany.
     private const val VERSION = 2
     private const val MAX_JOURNEYS = 300
+    // Najdalszy przystanek, jaki można wybrać przy szkole, i dojście z sąsiedniego stanowiska. Dawne 10 km odrzucało zapis dla dalekiej pętli.
+    private const val MAX_WALK_METERS = TransitJourneyParser.MAX_CHOSEN_ORIGIN_METERS * SchoolTransit.DETOUR
+    private val MAX_WALK_MINUTES = SchoolTransit.walkMinutes(TransitJourneyParser.MAX_CHOSEN_ORIGIN_METERS) +
+        SchoolTransit.walkMinutes(TransitJourneyParser.NEAR_TARGET_METERS)
 
     fun encode(result: TransitJourneyRepository.Result): String = JSONObject()
         .put("v", VERSION)
@@ -39,7 +44,8 @@ internal object TransitResultCodec {
         val boarding = o.getJSONArray("boarding")
         TransitJourneyRepository.Result(
             destinationKey = o.getString("destination"),
-            journeys = (0 until journeys.length()).map { journey(journeys.getJSONObject(it)) },
+            // Jeden nieczytelny kurs nie unieważnia pozostałych.
+            journeys = (0 until journeys.length()).mapNotNull { i -> runCatching { journey(journeys.getJSONObject(i)) }.getOrNull() },
             fetchedAt = o.getLong("fetchedAt"),
             originKey = if (o.isNull("origin")) null else o.getString("origin"),
             nextWhenMs = if (o.isNull("next")) null else o.getLong("next"),
@@ -70,8 +76,8 @@ internal object TransitResultCodec {
                 TransitRide(r.getString("line"), r.getString("direction"), r.getString("fromId"), r.getString("fromName"),
                     r.getString("toId"), r.getString("toName"), r.getLong("departure"), r.getLong("arrival"))
             } },
-            walkMinutes = o.getInt("walk").also { require(it in 0..600) },
-            distanceMeters = o.getDouble("distance").also { require(it.isFinite() && it in 0.0..10_000.0) },
+            walkMinutes = o.getInt("walk").also { require(it in 0..MAX_WALK_MINUTES) },
+            distanceMeters = o.getDouble("distance").also { require(it.isFinite() && it in 0.0..MAX_WALK_METERS) },
             walkAvailable = o.getBoolean("walkAvailable"),
             // Dojście bez trasy ulicami jest dociągane po odczycie, jak przy świeżym wyniku.
             walkPending = !o.getBoolean("walkAvailable"),

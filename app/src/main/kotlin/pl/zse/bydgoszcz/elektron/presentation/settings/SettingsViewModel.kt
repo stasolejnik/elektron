@@ -288,7 +288,7 @@ class SettingsViewModel @Inject constructor(
                 onSuccess = { u -> if (u != null) UpdateStatus.Available(u) else UpdateStatus.UpToDate },
                 onFailure = { error ->
                     UpdateStatus.Failed(when (error) {
-                        is UpdateHttpException -> if (error.code == 429) "Limit zapytań do GitHuba. Spróbuj później."
+                        is UpdateHttpException -> if (error.rateLimited) "Limit zapytań do GitHuba. Spróbuj później."
                             else "GitHub zwrócił błąd HTTP ${error.code}. Spróbuj później."
                         is java.net.UnknownHostException, is java.net.ConnectException, is java.net.SocketTimeoutException ->
                             "Nie udało się połączyć z GitHubem. Sprawdź połączenie z internetem."

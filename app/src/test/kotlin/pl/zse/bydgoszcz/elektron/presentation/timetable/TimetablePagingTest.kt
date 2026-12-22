@@ -9,6 +9,7 @@ import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.Compa
 import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.Companion.dayForPage
 import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.Companion.mondayForPage
 import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.Companion.nextSchoolDay
+import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.Companion.openingDay
 import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.Companion.pageForDay
 import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.Companion.pageForWeek
 import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel.Companion.preferredDay
@@ -93,5 +94,25 @@ class TimetablePagingTest {
             assertEquals(LocalDate.of(2027, 3, 1), march)
             assertTrue(march <= february.plusDays(SchoolCalendar.LOOKAHEAD_DAYS))
         } finally { SchoolCalendar.enabled = enabled }
+    }
+
+    @Test fun summerBreakKeepsThePlanOnTodayUntilSchoolIsNear() {
+        val enabled = SchoolCalendar.enabled
+        try {
+            SchoolCalendar.enabled = true
+            val morning = LocalTime.of(10, 0)
+            val lastDay = LocalDate.of(2027, 6, 25)
+            assertEquals("ostatni dzień po lekcjach", lastDay, preferredDay(lastDay, LocalTime.of(16, 0), LocalTime.of(14, 25)))
+            assertEquals("sobota", LocalDate.of(2027, 6, 28), preferredDay(LocalDate.of(2027, 6, 26), morning, null))
+            for (day in listOf(LocalDate.of(2027, 7, 14), LocalDate.of(2027, 8, 10)))
+                assertEquals(day, preferredDay(day, morning, null))
+            // Od 11 sierpnia początek roku mieści się w zasięgu, w którym Start szuka następnej lekcji.
+            assertEquals(LocalDate.of(2027, 9, 1), preferredDay(LocalDate.of(2027, 8, 11), morning, null))
+        } finally { SchoolCalendar.enabled = enabled }
+    }
+
+    @Test fun openingDaySkipsRejectedDaysOnlyWithinReach() {
+        assertEquals(monday.plusDays(2), openingDay(monday) { it >= monday.plusDays(2) })
+        assertEquals("żaden dzień nie pasuje", monday, openingDay(monday, monday.plusDays(1)) { false })
     }
 }

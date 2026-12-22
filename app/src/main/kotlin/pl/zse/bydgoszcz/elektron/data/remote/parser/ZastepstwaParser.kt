@@ -120,15 +120,15 @@ object ZastepstwaParser {
     }
 
     // Tylko krótki podpis po godzinie na końcu wiersza, jak w watcherze.
-    private val STAFF_SIGNATURE = Regex("""(\d{1,2}[:.]\d{2})\s*\(\p{Lu}\p{L}{1,2}\)[.,;]?$""")
+    private val STAFF_SIGNATURE = Regex("""(\d{1,2}[.:]\d{2})\s*\(\p{Lu}\p{L}{1,2}\)[.,;]?$""")
     private val PUBLICATION_START = Regex("^(publikacja|opublikowan[oy]|aktualizacja|zaktualizowan[oy])(?!\\p{L})", RegexOption.IGNORE_CASE)
     /** Kawałki reszty linii: data, godzina, słowo, liczba, pojedynczy znak. */
-    private val META_TOKEN = Regex("\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}|\\d{1,2}[:.]\\d{2}|\\p{L}+|\\d+|\\S")
+    private val META_TOKEN = Regex("\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}|\\d{1,2}[.:]\\d{2}|\\p{L}+|\\d+|\\S")
     /** Dozwolone w znaczniku: dni tygodnia (pełne i skróty), daty, godziny, słowa pomocnicze i znaki interpunkcyjne. */
     private val ALLOWED_META = Regex(
         "(?iu)poniedzia[lł]ek|pon|wtorek|wt|wto|[sś]roda|[sś]r|[sś]ro|czwartek|czw|pi[aą]tek|pt|pi[aą]|sobota|sob|" +
             "niedziela|niedz|ndz|nd|dzi[sś]|dzisiaj|jutro|godz|godzina|g|dn|dnia|r|o|z|w|zast[eę]pstw|zast[eę]pstwa|strony|" +
-            "\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}|\\d{1,2}[:.]\\d{2}|[.,:;()\\-–]")
+            "\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}|\\d{1,2}[.:]\\d{2}|[.,:;()\\-–]")
 
     private val KEYWORD_RE = Regex("^\\p{L}{8,}")
     private val PUBLICATION_KEYWORDS = listOf("publikacja", "opublikowano", "opublikowany", "aktualizacja", "zaktualizowano", "zaktualizowany")

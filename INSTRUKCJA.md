@@ -69,7 +69,8 @@ Jeśli godzina zakończenia jest nieznana, znikają z końcem dnia, tak jak info
 Plan ma widok **Dzień** i **Tydzień**. Dni przewijasz strzałkami albo przeciągając listę na jej końcu;
 dotknięcie daty wraca do dzisiejszego dnia. Trwająca lekcja jest wyróżniona obramowaniem, paskiem postępu
 i czasem do dzwonka. Po ostatniej lekcji plan otwiera kolejny dzień nauki, z pominięciem
-świąt i ferii. Nadal możesz samodzielnie wybrać dzień wolny.
+świąt i ferii. W wakacje zostaje na bieżącym dniu, a od trzech tygodni przed początkiem roku szkolnego
+otwiera pierwszy dzień nauki. Nadal możesz samodzielnie wybrać dzień wolny.
 
 **Ukrywanie jednej lekcji.** Dotknij lekcji w planie dnia lub tygodnia i wybierz **Ukryj lekcję**.
 Dotyczy to tylko tego numeru lekcji w wybranym dniu i klasie. Aby ją przywrócić, dotknij wiersza
@@ -96,6 +97,8 @@ Przy zajęciach łączonych z inną klasą znajdziesz ją w polu „Grupa”. O�
 
 **Zastępstwa** są naniesione na lekcje i wyróżnione kolorem zastępstw (do zmiany w Ustawieniach → Wygląd).
 Na pierwszym planie jest lekcja na zastępstwie, gdy szkoła ją podała, a pod nią nauczyciel zastępujący i sala.
+Jeśli nie wybierzesz swoich grup, przy zmianie dotyczącej jednej z nich zobaczysz jej numer, np.
+„Grupa 2: J. Kowalski · s. 12” albo „Grupa 1 nie ma zajęć”. Pozostałe grupy mają wtedy zwykłą lekcję.
 
 **Możliwe zastępstwo.** Szkoła czasem nie podaje klasy przy zastępstwie, np. przy zajęciach łączonych.
 Gdy nauczyciel i numer lekcji takiego wpisu pasują do lekcji w Twoim planie, lekcja ma obramowanie
@@ -105,7 +108,8 @@ sprawdź je w zakładce Zastępstwa albo zapytaj w szkole. Takie wpisy nie trafi
 **Skrócone lekcje.** Gdy informacja szkoły jednoznacznie zapowiada skrócone lekcje, plan, strona główna,
 widżety i przypomnienia mają godziny z rozkładu zajęć skróconych szkoły, z dopiskiem „skrócona · zwykle …”.
 W planie klasy zawieszone lekcje są przygaszone. Jeśli szkoła podała godzinę zawieszenia, aplikacja
-pomija zajęcia zaczynające się o tej godzinie lub później. Plany nauczycieli, sal i „Wolne sale”
+pomija zajęcia zaczynające się o tej godzinie lub później. Informacja o części uczniów, wybranych zajęciach
+albo innym dniu nie zawiesza lekcji - przeczytasz ją w zakładce Zastępstwa. Plany nauczycieli, sal i „Wolne sale”
 uwzględniają zmienione godziny. Gdy godzin nie da się pewnie ustalić, dzień jest tylko oznaczony.
 Sprawdź wtedy informację szkoły.
 

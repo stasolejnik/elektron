@@ -90,7 +90,7 @@ class UpdateRepositoryImpl @Inject constructor(
                     .header("Accept", "application/vnd.github+json")
                     .get().build()
                 val releases = client.newCall(request).readCancellable { resp ->
-                    if (!resp.isSuccessful) throw UpdateHttpException(resp.code)
+                    if (!resp.isSuccessful) throw UpdateHttpException.of(resp.code, resp.header("x-ratelimit-remaining"), resp.header("retry-after"))
                     GitHubReleases.parse(resp.body.string())
                 }
                 val newest = newestFor(channel, releases)

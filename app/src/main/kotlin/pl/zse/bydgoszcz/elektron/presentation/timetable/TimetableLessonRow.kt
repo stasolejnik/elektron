@@ -121,7 +121,8 @@ internal fun LessonRow(lesson: Lesson, badge: String?, now: LocalTime?, modifier
             LessonNumber(lesson.number, current = ongoing, substitution = sub != null, subjectColor = subjectColor)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 if (sub != null) {
-                    Text(if (SubstitutionDisplay.freesLesson(sub)) SubstitutionDisplay.cancellationLabel(lesson, sub) else "Zastępstwo",
+                    Text(if (SubstitutionDisplay.freesLesson(sub)) SubstitutionDisplay.cancellationLabel(lesson, sub)
+                        else listOfNotNull("Zastępstwo", SubstitutionDisplay.onlyGroup(lesson, sub)?.let { "grupa $it" }).joinToString(" · "),
                         style = MaterialTheme.typography.labelSmall, color = fg)
                     // Zastępstwo w widoku dnia: najpierw lekcja na zastępstwie ("edukacja zdrowotna") albo informacja
                     // szkoły ("Zajęcia w auli"), pod nią nauczyciel; bez nich - nauczyciel, który zastępuje, i sala.
@@ -132,12 +133,16 @@ internal fun LessonRow(lesson: Lesson, badge: String?, now: LocalTime?, modifier
                     }
                     val forLine = buildString {
                         append("Za: ")
-                        personal.subjectName(originalSubject)?.let { append("$it · ") }
+                        // Przedmiot grupy, której dotyczy zmiana, a nie pierwszej z lekcji.
+                        personal.subjectName(LessonGroups.subjectFor(sub, lesson.groups))?.let { append("$it · ") }
                         append(TeacherNames.display(sub.originalTeacher))
                     }
                     Text(forLine, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.8f))
                     if (sub.fromNotes) Text(SubstitutionDisplay.FROM_NOTES_LABEL, style = MaterialTheme.typography.bodySmall,
                         color = fg.copy(alpha = 0.8f))
+                    SubstitutionDisplay.otherGroups(lesson).forEach {
+                        Text(SubstitutionDisplay.groupChange(personal.teachers.substitution(it)), style = MaterialTheme.typography.bodySmall, color = fg)
+                    }
                 } else {
                     // Każda grupa: pogrubiona nazwa przedmiotu (bez sufiksu grupy z Optivum)
                     // + plakietka grupy, pod spodem sala i nauczyciel szarą czcionką.

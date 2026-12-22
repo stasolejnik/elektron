@@ -63,7 +63,12 @@ object TimetableShare {
                     ?.let { append(" · $it") }
                 append('\n')
             }
-            lesson.substitution?.let { sub ->
+            val release = SubstitutionDisplay.groupRelease(lesson)
+            release?.let { append("Zmiana: ${it.description}\n") }
+            val shown = release?.lesson ?: lesson
+            val part = SubstitutionDisplay.groupSubstitution(shown)
+            part?.changes?.forEach { append("Zmiana: $it\n") }
+            if (part == null) shown.substitution?.let { sub ->
                 append("Zmiana: ${SubstitutionDisplay.headline(sub)}")
                 SubstitutionDisplay.place(sub)?.let { append(" · $it") }
                 append('\n')

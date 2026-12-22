@@ -78,9 +78,15 @@ object LessonReminders {
      * szczegóły to numer i godziny lekcji, sala i nauczyciel albo dane zastępstwa.
      */
     fun describe(lesson: Lesson, styles: Map<String, SubjectStyle>): Pair<String, String> {
+        SubstitutionDisplay.groupRelease(lesson)?.let { release ->
+            val (what, details) = describe(release.lesson, styles)
+            return what to "$details · ${release.label}"
+        }
         val hours = "${lesson.number}. lekcja, ${lesson.timeFrom}–${lesson.timeTo}"
         val what = lesson.groups.mapNotNull { SubjectStyles.displayName(it.subject, styles) }
             .distinct().joinToString(" / ").ifBlank { lesson.note ?: "lekcja" }
+        // Zastępstwo jednej z kilku grup: w tytule zajęcia z planu, w szczegółach "Grupa 2: J. Nowak · s. 211".
+        SubstitutionDisplay.groupSubstitution(lesson)?.let { return "$what (zastępstwo)" to (listOf(hours) + it.changes).joinToString(" · ") }
         val sub = lesson.substitution
         if (sub != null) {
             // Najpierw lekcja (jak w aplikacji): "fizyka (zastępstwo)" albo lekcja z uwag ("edukacja zdrowotna

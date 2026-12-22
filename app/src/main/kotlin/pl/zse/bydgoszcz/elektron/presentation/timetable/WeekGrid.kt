@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 // Int * Dp (minuty * wysokość minuty) - operator rozszerzający, wymaga importu.
 import androidx.compose.ui.unit.times
 import pl.zse.bydgoszcz.elektron.domain.model.Lesson
+import pl.zse.bydgoszcz.elektron.domain.model.LessonGroups
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
@@ -263,26 +264,33 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
     // tylko z limitem linii, a nie z ograniczoną wysokością.
     val fontScale = LocalDensity.current.fontScale   // większa czcionka systemowa = wyższe linie
     val personal = LocalPersonalization.current
-    val sub = lesson.substitution?.let(personal.teachers::substitution)
-    val names = lesson.groups.mapNotNull { personal.subjectName(it.subject) }.distinct()
-    val name = names.firstOrNull() ?: lesson.note ?: "Lekcja"
+    // Zwolniona tylko część grup: przedmiot pozostałych i podpis, kto nie ma lekcji.
+    val release = SubstitutionDisplay.groupRelease(lesson)
+    val shown = release?.lesson ?: lesson
+    val sub = shown.substitution?.let(personal.teachers::substitution)
+    val changed = sub != null || release != null
+    val names = shown.groups.mapNotNull { personal.subjectName(it.subject) }.distinct()
+    // Zastępstwo jednej z kilku grup: przedmiot tej grupy (nie pierwszej z lekcji) i jej numer.
+    val group = SubstitutionDisplay.changedGroup(shown)
+    val name = sub?.let { personal.subjectName(LessonGroups.subjectFor(it, shown.groups)) } ?: names.firstOrNull() ?: lesson.note ?: "Lekcja"
+    val others = SubstitutionDisplay.otherGroups(shown).map { SubstitutionDisplay.groupChange(personal.teachers.substitution(it)) }
     val more = (names.size - 1).takeIf { it > 0 }
     val scheme = MaterialTheme.colorScheme
-    val subjectColor: Color? = personal.subjectColor(lesson.groups.firstOrNull()?.subject)
+    val subjectColor: Color? = personal.subjectColor(shown.groups.firstOrNull()?.subject)
     // Bez rozpakowywania Triple<Color>: Color ma własne component1..4 (kanały koloru).
     // Kolor akcentu (Ustawienia -> Wygląd): delikatny odcień tła i pasek (dawniej szary).
     val bg: Color = when {
-        sub != null -> scheme.tertiaryContainer
+        changed -> scheme.tertiaryContainer
         ongoing -> scheme.primaryContainer
         else -> lerp(scheme.surfaceContainerHigh, scheme.primary, 0.10f)
     }
     val fg: Color = when {
-        sub != null -> scheme.onTertiaryContainer
+        changed -> scheme.onTertiaryContainer
         ongoing -> scheme.onPrimaryContainer
         else -> scheme.onSurface
     }
     val bar: Color = when {
-        sub != null -> scheme.tertiary
+        changed -> scheme.tertiary
         else -> subjectColor ?: scheme.primary
     }
     val description = buildString {
@@ -290,7 +298,9 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
         append(names.joinToString(" / ").ifBlank { name })
         if (lesson.hidden) append(", ukryta")
         if (hasNote) append(", zapisana notatka")
-        if (sub != null) append(", zastępstwo: ${SubstitutionDisplay.headline(sub)}")
+        if (sub != null) append(", zastępstwo${group?.let { ", grupa $it" }.orEmpty()}: ${SubstitutionDisplay.headline(sub)}")
+        others.forEach { append(", $it") }
+        release?.let { append(", ${it.label}") }
     }
     Row(
         modifier.padding(horizontal = 2.dp, vertical = 1.dp).clip(RoundedCornerShape(6.dp)).background(bg)
@@ -300,12 +310,14 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp)) {
             // Zastępstwo: zamiast samej strzałki - przedmiot i co się dzieje (zastępca albo informacja
             // szkoły) z salą. Sam numer sali bez zastępcy jako "s. 12", nie gołe "12".
-            val tileText = if (sub != null) {
+            val change = if (sub != null) {
                 val headline = SubstitutionDisplay.headline(sub).let { if (SubstitutionDisplay.isRoom(it)) Rooms.label(it) else it }
                 // Lekcja z uwag ("edukacja zdrowotna") zastępuje przedmiot z planu - jak w widoku dnia; inaczej przedmiot i zmiana.
-                if (SubstitutionDisplay.lesson(sub) != null) listOfNotNull(headline, SubstitutionDisplay.place(sub)).joinToString(" · ")
-                else listOfNotNull(name, headline, SubstitutionDisplay.place(sub)).joinToString(" · ")
+                val groupText = group?.let { "gr. $it" }
+                if (SubstitutionDisplay.lesson(sub) != null) listOfNotNull(headline, groupText, SubstitutionDisplay.place(sub)).joinToString(" · ")
+                else listOfNotNull(name, groupText, headline, SubstitutionDisplay.place(sub)).joinToString(" · ")
             } else name
+            val tileText = (listOfNotNull(change, release?.label) + others).joinToString(" · ")
             // Nazwa przedmiotu bez przerwy w środku słowa ("e_zdrowot / na", "Zaj.Prakt_ / 1"): gdy jej najdłuższe
             // słowo nie mieści się w kafelku (wąskie kolumny, duża czcionka), tekst lekko maleje - najwyżej do 9 sp.
             val measurer = rememberTextMeasurer()

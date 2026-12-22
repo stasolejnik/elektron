@@ -113,9 +113,11 @@ class AnnouncementsRepositoryImpl @Inject constructor(
                 dao.upsertAll(entities.filter { existingById[it.id] != it })
                 dao.deleteDevEntries()
             }
-            // 2 lata (dawniej 180 dni) — inaczej sync kasowałby starsze ogłoszenia
-            // wczytane z archiwum przez "Pokaż więcej".
-            dao.deleteOlderThan(Instant.now().minusSeconds(60L * 60 * 24 * 730).epochSecond)
+            // Wpisy starsze niż 2 lata, ale nie po "Pokaż więcej" w tym uruchomieniu aplikacji. Archiwum jest wtedy na
+            // dalszej stronie, więc usunięte ogłoszenia nie wróciłyby na listę.
+            if (archiveMutex.tryLock()) try {
+                if (nextArchivePage == null) dao.deleteOlderThan(Instant.now().minusSeconds(60L * 60 * 24 * 730).epochSecond)
+            } finally { archiveMutex.unlock() }
             persistFavorites()
         }
     }
@@ -220,11 +222,14 @@ class AnnouncementsRepositoryImpl @Inject constructor(
 
     // Następna strona archiwum do pobrania (w pamięci procesu; po restarcie zaczynamy od pierwszej).
     private var nextArchivePage: Int? = null
+    /** Ile razy z rzędu ta sama strona archiwum nie wczytała się w całości (błąd przy dacie któregoś wpisu). */
+    private var incompleteAttempts = 0
     private val archiveMutex = Mutex()
     override val archiveGeneration = MutableStateFlow(0L)
     override suspend fun resetArchive(clear: suspend () -> Unit) = archiveMutex.withLock {
         clear()
         nextArchivePage = null
+        incompleteAttempts = 0
         archiveGeneration.value++
         Unit
     }
@@ -253,17 +258,22 @@ class AnnouncementsRepositoryImpl @Inject constructor(
                         // Daty tylko dla nowych wpisów, równolegle (najwyżej 5 zapytań).
                         val dates = fresh.chunked(5).flatMap { batch ->
                             coroutineScope {
-                                batch.map { item -> async { runCatchingCancellable { source.fetchArticleDate(item.url) }.getOrNull() } }
+                                batch.map { item -> async { runCatchingCancellable { source.fetchArticleDate(item.url) } } }
                                     .awaitAll()
                             }
                         }
-                        val entities = fresh.mapIndexed { i, item ->
+                        // Błąd sieci przy dacie: wpis czeka na następne "Pokaż więcej". Dawniej zostawał na stałe ze zmyśloną datą.
+                        val failure = dates.firstNotNullOfOrNull { it.exceptionOrNull() }
+                        var previous: Instant? = null
+                        val entities = fresh.zip(dates).filter { (_, date) -> date.isSuccess }.map { (item, date) ->
+                            // Strona artykułu bez daty: tuż za poprzednim wpisem (lista jest od najnowszych) albo przed najstarszym znanym.
+                            val published = date.getOrNull() ?: previous?.minusSeconds(60) ?: fallbackDate()
+                            previous = published
                             AnnouncementEntity(
                                 id = item.url,
                                 title = item.title,
                                 url = item.url,
-                                // Bez daty: tuż przed najstarszym znanym, żeby zachować kolejność listy.
-                                publishedAtEpochSeconds = (dates[i] ?: fallbackDate()).epochSecond,
+                                publishedAtEpochSeconds = published.epochSecond,
                                 excerpt = item.excerpt,
                                 coverImageUrl = item.imageUrl,
                                 fullHtml = null,
@@ -295,7 +305,14 @@ class AnnouncementsRepositoryImpl @Inject constructor(
                             rows
                         }
                         added = inserted.size
+                        // Zostajemy na tej stronie, ale jeden uszkodzony artykuł nie może zablokować całego archiwum.
+                        if (failure != null && ++incompleteAttempts < MAX_PAGE_ATTEMPTS) {
+                            nextArchivePage = page
+                            if (added == 0) throw failure
+                            return@withLock AnnouncementsRepository.OlderResult(added, exhausted = false)
+                        }
                     }
+                    incompleteAttempts = 0
                     page++
                     nextArchivePage = page
                 }
@@ -311,5 +328,6 @@ class AnnouncementsRepositoryImpl @Inject constructor(
         private const val TAG = "AnnouncementsRepositoryImpl"
         private const val ARCHIVE_PAGE_SIZE = 5
         private const val MAX_PAGES_PER_CALL = 16
+        private const val MAX_PAGE_ATTEMPTS = 3
     }
 }

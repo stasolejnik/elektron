@@ -329,15 +329,18 @@ object WidgetDataLoader {
             .sortedWith(compareBy({ it.date }, { it.lessonNumber }))
             .map(teachers::substitution)
             .map { s ->
+                val lesson = shownLessons[LessonNote.key(classId, s.date, s.lessonNumber)]
+                // Numer grupy, gdy uczeń widzi też inne grupy tej lekcji (nie wybrał swojej).
+                val group = if (lesson == null) s.groupNumber else SubstitutionDisplay.onlyGroup(lesson, s)
+                val place = SubstitutionDisplay.place(s) ?: TeacherNames.display(s.originalTeacher).takeIf { it.isNotBlank() }?.let { "Za: $it" }
                 WidgetSubstitution(
                     target = LessonTarget(s.date, s.lessonNumber),
                     dayLabel = dayLabel(s.date, today),
                     lessonNumber = s.lessonNumber,
                     title = SubstitutionDisplay.headline(s),
-                    detail = SubstitutionDisplay.place(s) ?: TeacherNames.display(s.originalTeacher)
-                        .takeIf { it.isNotBlank() }?.let { "Za: $it" }.orEmpty(),
+                    detail = listOfNotNull(group?.let { "grupa $it" }, place).joinToString(" · "),
                     note = SubstitutionDisplay.notes(s),
-                    userNote = shownLessons[LessonNote.key(classId, s.date, s.lessonNumber)]?.let { userNote(it, notesByKey) }
+                    userNote = lesson?.let { userNote(it, notesByKey) }
                 )
             }.toList()
         // Diagnostyka (raport "Zgłoś problem"): czy widżet miał wiersze i jakie cele.
@@ -361,6 +364,15 @@ object WidgetDataLoader {
             ?.text?.takeIf { it.isNotBlank() }
 
     private fun toWidgetLesson(l: Lesson, styles: Map<String, SubjectStyle>, look: WidgetLook): WidgetLesson {
+        // Zwolniona tylko część grup: zajęcia pozostałych w kolorze zastępstwa i dopisek, kto nie ma lekcji.
+        SubstitutionDisplay.groupRelease(l)?.let { release ->
+            val shown = toWidgetLesson(release.lesson, styles, look)
+            return shown.copy(isSubstitution = true, note = listOfNotNull(release.label, shown.note).joinToString(" · "))
+        }
+        // Zastępstwo jednej z kilku grup: zajęcia z planu bez sali (każda grupa ma inną) i "Grupa 2: J. Nowak · s. 211".
+        SubstitutionDisplay.groupSubstitution(l, look.showTeacher, look.showRoom)?.let { part ->
+            return toWidgetLesson(part.lesson, styles, look).copy(isSubstitution = true, detail = null, room = null, note = part.changes.joinToString(" · "))
+        }
         val sub = l.substitution
         if (sub != null) {
             val subject = SubjectStyles.displayName(LessonGroups.subjectFor(sub, l.groups), styles)

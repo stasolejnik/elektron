@@ -38,4 +38,5 @@ class HttpErrorSourcesTest {
     @Test fun latestFeedThrows() = assertHttpError { ZseRssAnnouncementsSource(client).fetchLatestFeed() }
     @Test fun articleThrows() = assertHttpError { ZseRssAnnouncementsSource(client).fetchArticleHtml("https://zse.bydgoszcz.pl/test.html") }
     @Test fun archivePageThrows() = assertHttpError { ZseRssAnnouncementsSource(client).fetchArchivePage(3) }
+    @Test fun articleDateThrows() = assertHttpError { ZseRssAnnouncementsSource(client).fetchArticleDate("https://zse.bydgoszcz.pl/test.html") }
 }

@@ -43,6 +43,7 @@ class AnnouncementsRepositoryImplTest {
         var articleGate: CompletableDeferred<Unit>? = null
         var dateGate: CompletableDeferred<Unit>? = null
         val dateStarted = CompletableDeferred<Unit>()
+        var dateOf: (String) -> Instant? = { Instant.parse("2025-01-10T10:00:00Z") }
         val requestedPages = mutableListOf<Int>()
         override suspend fun fetchNewsFeed(): List<RssItemDto> { newsError?.let { throw it }; return news }
         override suspend fun fetchLatestFeed(): List<RssItemDto> { latestError?.let { throw it }; return latest }
@@ -58,7 +59,7 @@ class AnnouncementsRepositoryImplTest {
         override suspend fun fetchArticleDate(url: String): Instant? {
             dateStarted.complete(Unit)
             dateGate?.await()
-            return Instant.parse("2025-01-10T10:00:00Z")
+            return dateOf(url)
         }
     }
 
@@ -136,6 +137,52 @@ class AnnouncementsRepositoryImplTest {
         val second = repo.loadOlder().getOrThrow()          // strona 2 pusta = koniec archiwum
         assertTrue(second.exhausted)
         assertEquals(2, db.announcementDao().count())
+    }
+
+    @Test fun networkErrorWhileReadingADateDoesNotInventOne() = runTest {
+        val dates = (1..3).associate { "https://zse/$it" to Instant.parse("2026-11-${20 - it}T10:00:00Z") }
+        var unreachable = setOf("https://zse/2")
+        source.dateOf = { url -> if (url in unreachable) throw IOException("timeout") else dates[url] }
+        source.archive = mapOf(1 to dates.keys.map(::archiveItem), 2 to listOf(archiveItem("https://zse/4")))
+        assertEquals(2, repo.loadOlder().getOrThrow().added)
+        assertEquals(listOf("https://zse/1", "https://zse/3"), repo.getAll().map { it.id })
+        // "Pokaż więcej" wraca na tę samą stronę i dodaje tylko brakujący wpis z prawdziwą datą.
+        unreachable = emptySet()
+        assertEquals(1, repo.loadOlder().getOrThrow().added)
+        assertEquals(listOf(1, 1), source.requestedPages)
+        assertEquals(dates.toList(), repo.getAll().map { it.id to it.publishedAt })
+    }
+
+    @Test fun oneBrokenArticleDoesNotBlockTheArchive() = runTest {
+        source.dateOf = { url -> if (url == "https://zse/1") throw IOException("HTTP 500") else Instant.parse("2025-01-10T10:00:00Z") }
+        source.archive = mapOf(1 to listOf(archiveItem("https://zse/1")), 2 to listOf(archiveItem("https://zse/2")))
+        repeat(2) { assertTrue(repo.loadOlder().isFailure) }
+        assertEquals(1, repo.loadOlder().getOrThrow().added)
+        assertEquals(listOf("https://zse/2"), repo.getAll().map { it.id })
+    }
+
+    @Test fun articleWithoutADateKeepsItsPlaceOnTheList() = runTest {
+        val dates = mapOf("https://zse/1" to Instant.parse("2026-11-19T10:00:00Z"), "https://zse/3" to Instant.parse("2026-11-12T10:00:00Z"))
+        source.news = listOf(rss("https://zse/rss").copy(pubDate = "Fri, 18 Dec 2026 10:00:00 +0100"))
+        repo.syncAll().getOrThrow()
+        source.dateOf = { dates[it] }
+        source.archive = mapOf(1 to (1..3).map { archiveItem("https://zse/$it") })
+        assertEquals(3, repo.loadOlder().getOrThrow().added)
+        assertEquals(listOf("rss", "1", "2", "3"), repo.getAll().map { it.id.substringAfterLast('/') })
+    }
+
+    @Test fun syncDoesNotDeleteOldArticlesWhileTheArchiveIsBrowsed() = runTest {
+        source.dateOf = { Instant.now().minusSeconds(900L * 24 * 60 * 60) }
+        source.news = listOf(rss("https://zse/nowe"))
+        source.archive = mapOf(1 to listOf(archiveItem("https://zse/stare")))
+        assertEquals(1, repo.loadOlder().getOrThrow().added)
+        repo.syncAll().getOrThrow()
+        assertEquals(2, db.announcementDao().count())
+        // Po ponownym uruchomieniu synchronizacja sprząta, a archiwum zaczyna się od pierwszej strony i znów je wczyta.
+        repo = AnnouncementsRepositoryImpl(source, db.announcementDao(), db)
+        repo.syncAll().getOrThrow()
+        assertEquals(listOf("https://zse/nowe"), repo.getAll().map { it.id })
+        assertEquals(1, repo.loadOlder().getOrThrow().added)
     }
 
     @Test fun overlappingFeedsDoNotRewriteIdenticalAnnouncement() = runTest {

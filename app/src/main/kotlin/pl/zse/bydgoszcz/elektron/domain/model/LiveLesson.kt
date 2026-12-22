@@ -91,9 +91,11 @@ object LiveLesson {
                 val lines = buildList {
                     add("Teraz: ${describe(l, styles)}, do ${l.timeTo}")
                     substitutionLine(l, styles)?.let(::add)
+                    SubstitutionDisplay.groupRelease(l)?.let { add(it.label) }
                     note?.let { add("Notatka: ${preview(it)}") }
                     add(next?.let { "Potem: ${describe(it, styles)}" } ?: "To ostatnia lekcja dzisiaj")
                     next?.let { substitutionLine(it, styles, "Potem zastępstwo") }?.let(::add)
+                    next?.let(SubstitutionDisplay::groupRelease)?.let { add("Potem: ${it.label}") }
                     nextNote?.let { add("Notatka do następnej: ${preview(it)}") }
                 }
                 Content(
@@ -136,6 +138,7 @@ object LiveLesson {
         val lines = buildList {
             add("$what: ${describe(next, styles)}, od ${next.timeFrom}")
             substitutionLine(next, styles)?.let(::add)
+            SubstitutionDisplay.groupRelease(next)?.let { add(it.label) }
             note?.let { add("Notatka: ${preview(it)}") }
             later?.let { add("Później: ${describe(it, styles)}") }
         }
@@ -184,8 +187,7 @@ object LiveLesson {
         content.countdownTo.minusMinutes(minutesLeft(content, now) - 1).let { if (it.isAfter(now)) it else now.plusMinutes(1) }
 
     /** Krótko do zwiniętej treści: "8. wf · s. Hala3". */
-    private fun short(l: Lesson, styles: Map<String, SubjectStyle>): String =
-        listOfNotNull("${l.number}. ${subject(l, styles)}", room(l)?.let { Rooms.label(it) }).joinToString(" · ")
+    private fun short(l: Lesson, styles: Map<String, SubjectStyle>): String = "${l.number}. ${headline(l, styles)}"
 
     /**
      * Najbliższa chwila po [now], w której treść się zmienia: początek okna, początek i koniec każdej
@@ -197,15 +199,28 @@ object LiveLesson {
             listOf(start) + day.flatMap { listOf(date.atTime(it.timeFrom), date.atTime(it.timeTo)) }
         }.filter { it > now }.minOrNull()
 
-    /** "Matematyka · s. 105" (przy zastępstwie sala z zastępstwa). */
-    private fun headline(l: Lesson, styles: Map<String, SubjectStyle>): String =
-        listOfNotNull(subject(l, styles), room(l)?.let { Rooms.label(it) }).joinToString(" · ")
+    /** "Matematyka · s. 105" (przy zastępstwie sala z zastępstwa); po zwolnieniu części grup także "Grupa 1 nie ma zajęć". */
+    private fun headline(lesson: Lesson, styles: Map<String, SubjectStyle>): String {
+        val l = shown(lesson)
+        // Sala z zastępstwa jednej grupy nie jest salą dla wszystkich - wtedy "Grupa 2: J. Nowak · s. 211".
+        val where = groupChanges(lesson).ifEmpty { listOfNotNull(room(l)?.let { Rooms.label(it) }) }
+        return (listOf(subject(l, styles)) + where + listOfNotNull(SubstitutionDisplay.groupRelease(lesson)?.label)).joinToString(" · ")
+    }
+
+    /** Po zwolnieniu części grup - zajęcia pozostałych ([SubstitutionDisplay.groupRelease]). */
+    private fun released(l: Lesson): Lesson = SubstitutionDisplay.groupRelease(l)?.lesson ?: l
+
+    /** Zajęcia, o których mówi treść: bez zwolnionych grup, a przy zastępstwie tylko jednej z kilku grup - według planu. */
+    private fun shown(l: Lesson): Lesson = released(l).let { SubstitutionDisplay.groupSubstitution(it)?.lesson ?: it }
+
+    private fun groupChanges(l: Lesson): List<String> = SubstitutionDisplay.groupSubstitution(released(l))?.changes.orEmpty()
 
     /**
      * "4. Fizyka · s. 12 · J. Kowalski"; przy zastępstwie najpierw zastępca (albo informacja szkoły),
      * potem sala - jak wszędzie poza widokiem Dzień.
      */
-    private fun describe(l: Lesson, styles: Map<String, SubjectStyle>, withSubject: Boolean = true): String {
+    private fun describe(lesson: Lesson, styles: Map<String, SubjectStyle>, withSubject: Boolean = true): String {
+        val l = shown(lesson)
         val sub = l.substitution
         val who = if (sub != null) sub.substituteTeacher?.trim()?.takeIf { it.isNotEmpty() } ?: SubstitutionDisplay.info(sub)
             else l.groups.firstOrNull()?.let { it.teacherFullName ?: it.teacherCode ?: JointGroups.describe(it.classRef, l.className) }
@@ -233,7 +248,9 @@ object LiveLesson {
     }
 
     /** "Zastępstwo: J. Nowak · s. 211 · za ostatnią lekcję" - nauczyciel pierwszy, potem sala albo informacja. */
-    private fun substitutionLine(l: Lesson, styles: Map<String, SubjectStyle>, prefix: String = "Zastępstwo"): String? {
+    private fun substitutionLine(lesson: Lesson, styles: Map<String, SubjectStyle>, prefix: String = "Zastępstwo"): String? {
+        groupChanges(lesson).takeIf { it.isNotEmpty() }?.let { return "$prefix · " + it.joinToString(" · ") }
+        val l = shown(lesson)
         val sub = l.substitution ?: return null
         // Lekcja, zastępca i sala są już w linii "Teraz"/"Potem" - tu tylko, za co i za kogo (jak "Za:" na stronie głównej).
         if (SubstitutionDisplay.lesson(sub) != null) {

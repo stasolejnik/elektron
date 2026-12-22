@@ -83,7 +83,7 @@ object SchoolCalendar {
         WINTER_BREAKS.any { (from, _) -> from.isAfter(LocalDate.of(startYear, 9, 1)) && from.isBefore(LocalDate.of(startYear + 1, 6, 1)) }
 
     /** Święta ustawowo wolne od pracy w dni robocze. */
-    private fun holiday(date: LocalDate): String? {
+    internal fun holiday(date: LocalDate): String? {
         val easter = easter(date.year)
         return when {
             date.month == Month.JANUARY && date.dayOfMonth == 1 -> "Nowy Rok"

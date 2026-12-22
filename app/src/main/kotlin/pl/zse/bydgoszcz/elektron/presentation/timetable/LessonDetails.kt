@@ -39,6 +39,7 @@ internal fun LessonDetailsSheet(
         // Najpierw aktualna sala i zastępca. Odnośniki do planów dotyczą pierwotnych zajęć.
         if (sub != null) {
             SubstitutionNoticeCard(personal.teachers.substitution(sub), possible = false, subjectInHeader = replacement != null, lesson = lesson)
+            SubstitutionDisplay.otherGroups(lesson).forEach { SubstitutionNoticeCard(personal.teachers.substitution(it), possible = false, lesson = lesson) }
         } else {
             lesson.possibleSubstitutions.forEach { SubstitutionNoticeCard(personal.teachers.substitution(it), possible = true) }
         }
@@ -131,11 +132,11 @@ private fun SubstitutionNoticeCard(sub: Substitution, possible: Boolean, subject
     val heading = when {
         possible -> "Możliwe zastępstwo"
         lesson != null && SubstitutionDisplay.freesLesson(sub) -> SubstitutionDisplay.cancellationLabel(lesson, sub)
-        else -> "Zastępstwo"
+        else -> listOfNotNull("Zastępstwo", lesson?.let { SubstitutionDisplay.onlyGroup(it, sub) }?.let { "grupa $it" }).joinToString(" · ")
     }
     LessonNotice(if (possible) Icons.AutoMirrored.Outlined.HelpOutline else Icons.Outlined.SwapHoriz, heading) {
         val headline = SubstitutionDisplay.headline(sub, infoFirst = true)
-        if (!subjectInHeader && headline != heading) Text(headline, style = MaterialTheme.typography.titleLarge)
+        if (!subjectInHeader && !heading.startsWith(headline)) Text(headline, style = MaterialTheme.typography.titleLarge)
         SubstitutionDisplay.place(sub, infoFirst = true)?.let {
             Text(it, style = if (subjectInHeader) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge)
         }

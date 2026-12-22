@@ -115,7 +115,9 @@ internal object TransitWidgetData {
             }, target, noLessons)
         val upcoming = visible(matching.journeys, prefs, toSchool, nowMs)
         // Od najbliższego kursu; z ustawieniem "Kursy na czas przed lekcją" do szkoły - od kursu z zapasem (jak w zakładce).
-        val lessonStartMs = if (toSchool && !noLessons) TransitCommute.target(lessons, now)?.start?.atZone(zone)?.toInstant()?.toEpochMilli() else null
+        // Tylko dzisiejsza lekcja: przy jednej lekcji w dniu po jej początku zapas liczył się do lekcji z jutra ("23 h 25 min").
+        val lessonStartMs = if (toSchool) TransitCommute.target(lessons, now)?.start?.takeIf { it.toLocalDate() == now.toLocalDate() }
+            ?.atZone(zone)?.toInstant()?.toEpochMilli() else null
         val first = if (toSchool) TransitJourneys.anchorToSchool(upcoming, lessonStartMs, marginMinutes = prefs.arrivalMarginMinutes) else 0
         // Najwyżej 3 godziny naprzód - nocny kurs "za 6 h 15 min" pod popołudniowymi wyglądał dziwnie.
         val rows = upcoming.drop(first).filter { it.departureMs - nowMs <= MAX_AHEAD_MS }.take(MAX_ROWS).map { row(it, toSchool, nowMs, lessonStartMs, zone, byStop = prefs.strictOrigin == null) }

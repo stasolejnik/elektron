@@ -360,11 +360,18 @@ private fun WarningNote(text: String) {
 
 @Composable
 private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit) {
-    val lesson = state.nextLesson
-    val sub = lesson?.substitution?.let(LocalPersonalization.current.teachers::substitution)
-    val container = if (sub != null) MaterialTheme.colorScheme.tertiaryContainer
+    // Zwolniona tylko część grup: zajęcia pozostałych i podpis, kto nie ma lekcji.
+    val release = state.nextLesson?.let(SubstitutionDisplay::groupRelease)
+    val planned = release?.lesson ?: state.nextLesson
+    val aliases = LocalPersonalization.current.teachers
+    // Zastępstwo jednej z kilku grup: zajęcia z planu i podpis "Grupa 2: J. Nowak · s. 211".
+    val groupChanges = planned?.let { SubstitutionDisplay.groupSubstitution(aliases.lesson(it)) }?.changes.orEmpty()
+    val lesson = planned?.let(SubstitutionDisplay::groupSubstitution)?.lesson ?: planned
+    val sub = lesson?.substitution?.let(aliases::substitution)
+    val changed = sub != null || release != null || groupChanges.isNotEmpty()
+    val container = if (changed) MaterialTheme.colorScheme.tertiaryContainer
         else MaterialTheme.colorScheme.primaryContainer
-    val onContainer = if (sub != null) MaterialTheme.colorScheme.onTertiaryContainer
+    val onContainer = if (changed) MaterialTheme.colorScheme.onTertiaryContainer
         else MaterialTheme.colorScheme.onPrimaryContainer
     ElektronCard(containerColor = container, modifier = Modifier.animateContentSize(), onClick = onClick) {
         Column(Modifier.padding(18.dp)) {
@@ -404,6 +411,10 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
                                 Text(it, style = MaterialTheme.typography.bodyMedium,
                                     color = onContainer.copy(alpha = 0.8f))
                             }
+                        }
+                        (groupChanges + listOfNotNull(release?.description)).forEach {
+                            Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+                                color = onContainer)
                         }
                         // Godziny dnia skróconego z informacji szkoły - z dopiskiem, skąd się wzięły.
                         lesson.shortened?.let { s ->
@@ -483,12 +494,17 @@ private fun DayEndCard(info: SchoolDayEnd.Info) {
 private fun FollowingLessonCard(lesson: Lesson, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val personal = LocalPersonalization.current
-    val sub = lesson.substitution?.let(personal.teachers::substitution)
-    val subject = lesson.groups.mapNotNull { g -> personal.subjectName(g.subject) }.distinct().joinToString(" / ").ifBlank { null }
+    val release = SubstitutionDisplay.groupRelease(lesson)
+    val planned = release?.lesson ?: lesson
+    val groupChanges = SubstitutionDisplay.groupSubstitution(personal.teachers.lesson(planned))?.changes.orEmpty()
+    val shown = SubstitutionDisplay.groupSubstitution(planned)?.lesson ?: planned
+    val sub = shown.substitution?.let(personal.teachers::substitution)
+    val subject = shown.groups.mapNotNull { g -> personal.subjectName(g.subject) }.distinct().joinToString(" / ").ifBlank { null }
     val title = if (sub != null) SubstitutionDisplay.headline(sub) else subject ?: "Lekcja"
     val place = if (sub != null) SubstitutionDisplay.place(sub)
-        else lesson.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }?.let(Rooms::label)
-    val details = listOfNotNull("${lesson.timeFrom}–${lesson.timeTo}", place, if (sub != null) "zastępstwo" else null).joinToString(" · ")
+        else shown.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }?.let(Rooms::label)
+    val details = (listOfNotNull("${lesson.timeFrom}–${lesson.timeTo}", place, if (sub != null) "zastępstwo" else null) + groupChanges +
+        listOfNotNull(release?.label)).joinToString(" · ")
     ElektronCard(onClick = onClick, modifier = Modifier.semantics(mergeDescendants = true) {
         contentDescription = "Potem: ${lesson.number}. lekcja, $title, $details"
     }) {
@@ -496,7 +512,8 @@ private fun FollowingLessonCard(lesson: Lesson, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text("Potem", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 Text(title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(details, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(details, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    maxLines = if (release != null || groupChanges.isNotEmpty()) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(12.dp))
             LessonNumberBadge(lesson.number, colors.onSurfaceVariant)

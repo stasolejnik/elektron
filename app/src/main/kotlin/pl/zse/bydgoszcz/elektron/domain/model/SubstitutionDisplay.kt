@@ -138,13 +138,82 @@ object SubstitutionDisplay {
     private fun cancelled(lesson: Lesson): Boolean {
         val sub = lesson.substitution?.takeIf(::freesLesson) ?: return false
         if (sub.groupNumber == null || lesson.groups.isEmpty()) return true
-        val freed = lesson.substitutions.filter(::freesLesson)
-        return lesson.groups.all { group ->
-            freed.any { LessonGroups.substitutionMatchesGroups(it, listOf(group)) }
-        }
+        return groupsWithLesson(lesson).isEmpty()
     }
 
-    fun cancellationLabel(lesson: Lesson, sub: Substitution): String =
-        if (sub.groupNumber != null && !cancelled(lesson)) "Grupa ${sub.groupNumber} nie ma zajęć"
-        else "Lekcja się nie odbywa"
+    private fun groupsWithLesson(lesson: Lesson): List<LessonGroup> {
+        val freed = lesson.substitutions.filter(::freesLesson)
+        return lesson.groups.filterNot { group -> freed.any { LessonGroups.substitutionMatchesGroups(it, listOf(group)) } }
+    }
+
+    fun cancellationLabel(lesson: Lesson, sub: Substitution): String {
+        if (sub.groupNumber == null || cancelled(lesson)) return "Lekcja się nie odbywa"
+        val freed = (lesson.substitutions.filter(::freesLesson).mapNotNull { it.groupNumber } + sub.groupNumber).distinct().sorted()
+        return if (freed.size == 1) "Grupa ${freed.single()} nie ma zajęć"
+            else "Grupy ${freed.dropLast(1).joinToString(", ")} i ${freed.last()} nie mają zajęć"
+    }
+
+    /**
+     * [lesson] - zajęcia pozostałych grup (z ich zastępstwem, jeśli jest), [label] - "Grupa 1 nie ma zajęć",
+     * [description] - to samo z treścią szkoły: "Grupa 1 nie ma zajęć (Uczniowie zwolnieni do domu)".
+     */
+    data class GroupRelease(val lesson: Lesson, val label: String, val description: String)
+
+    /**
+     * Zwolniona jest tylko część grup, a lekcja się odbywa - przypomnienie, powiadomienie na żywo, widżety, Start, siatka
+     * tygodnia i udostępniany plan pokazują zajęcia pozostałych grup i podpis. Samo "Uczniowie zwolnieni do domu" czytali
+     * też uczniowie, którzy mają lekcję. Null - zwykła lekcja, zwykłe zastępstwo albo zwolnieni są wszyscy.
+     */
+    fun groupRelease(lesson: Lesson): GroupRelease? {
+        val sub = lesson.substitutions.firstOrNull { it.groupNumber != null && freesLesson(it) } ?: return null
+        val groups = groupsWithLesson(lesson)
+        if (groups.isEmpty() || cancelled(lesson)) return null
+        val subs = lesson.substitutions.filter { !freesLesson(it) && LessonGroups.substitutionMatchesGroups(it, groups) }
+        val label = cancellationLabel(lesson, sub)
+        val reason = listOfNotNull(info(sub), notes(sub)).joinToString(" · ")
+        return GroupRelease(lesson.copy(groups = groups, substitution = LessonGroups.pickSubstitution(subs, groups), substitutions = subs),
+            label, if (reason.isEmpty()) label else "$label ($reason)")
+    }
+
+    /**
+     * Numer grupy, gdy zastępstwo dotyczy tylko części grup pokazanych przy lekcji; null - gdy wszystkich. Uczeń, który nie
+     * wybrał grup, widział nauczyciela i salę drugiej grupy jak swoje.
+     */
+    fun onlyGroup(lesson: Lesson, sub: Substitution): Int? =
+        sub.groupNumber?.takeIf { lesson.groups.any { group -> !LessonGroups.substitutionMatchesGroups(sub, listOf(group)) } }
+
+    /** Grupa, której dotyczy [Lesson.substitution] ([onlyGroup]); null także wtedy, gdy każda grupa jest zwolniona osobnym wpisem. */
+    fun changedGroup(lesson: Lesson): Int? = lesson.substitution?.takeUnless { cancelled(lesson) }?.let { onlyGroup(lesson, it) }
+
+    /** Zastępstwa i zwolnienia pozostałych grup, gdy na tej samej lekcji każda ma własny wpis ([Lesson.substitution] to tylko jeden z nich). */
+    fun otherGroups(lesson: Lesson): List<Substitution> {
+        val shown = changedGroup(lesson) ?: return emptyList()
+        return lesson.substitutions.filter {
+            it.groupNumber != shown && onlyGroup(lesson, it) != null && LessonGroups.substitutionMatchesGroups(it, lesson.groups)
+        }.distinctBy { it.groupNumber }
+    }
+
+    /**
+     * "Grupa 2: B. Lis · s. 216 · za nieobecny oddział". Bez [showTeacher] albo [showRoom] (ustawienia widżetów)
+     * zastępca i sala znikają: "Grupa 2: zastępstwo".
+     */
+    fun groupChange(sub: Substitution, showTeacher: Boolean = true, showRoom: Boolean = true): String {
+        val hasTeacher = !sub.substituteTeacher.isNullOrBlank()
+        val shown = if (hasTeacher && !showRoom && isRoom(sub.roomOrInfo)) sub.copy(roomOrInfo = "") else sub
+        val change = if (hasTeacher && !showTeacher) listOf(lesson(shown) ?: "zastępstwo", where(shown)) else {
+            // Bez zastępcy szkoła bywa, że podaje samą salę ("216").
+            listOf(headline(shown).let { if (!hasTeacher && isRoom(it)) Rooms.label(it) else it }, place(shown))
+        }
+        return "Grupa ${sub.groupNumber}: " + (change + notes(shown)).filterNotNull().joinToString(" · ")
+    }
+
+    /** [lesson] - zajęcia wszystkich grup według planu, [changes] - co i w której grupie się zmienia ([groupChange]). */
+    data class GroupSubstitution(val lesson: Lesson, val changes: List<String>)
+
+    /** Zastępstwo tylko części pokazanych grup - do krótkich treści: powiadomienia, widżety, Start i udostępniany plan. */
+    fun groupSubstitution(lesson: Lesson, showTeacher: Boolean = true, showRoom: Boolean = true): GroupSubstitution? {
+        val sub = lesson.substitution?.takeIf { changedGroup(lesson) != null } ?: return null
+        return GroupSubstitution(lesson.copy(substitution = null, substitutions = emptyList()),
+            (otherGroups(lesson) + sub).sortedBy { it.groupNumber }.map { groupChange(it, showTeacher, showRoom) })
+    }
 }
