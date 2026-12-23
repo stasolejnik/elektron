@@ -248,9 +248,10 @@ internal fun CalendarOptions(
             }
         }
     }
-    hint("Pomijamy dni wolne i ukryte lekcje." + if (range == CalendarExport.Range.WEEK) "" else
-        " Dalsze tygodnie powtarzają ostatni znany plan. Po zmianie planu zaimportuj plik ponownie.")?.let {
-        Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    // O dalszych tygodniach także po wyłączeniu podpowiedzi: bez tego kalendarz pokazywałby po zmianie planu stare lekcje bez ostrzeżenia.
+    listOfNotNull(hint("Pomijamy dni wolne i ukryte lekcje."), if (range == CalendarExport.Range.WEEK) null else
+        "Dalsze tygodnie powtarzają ostatni znany plan. Po zmianie planu zaimportuj plik ponownie.").takeIf { it.isNotEmpty() }?.let {
+        Text(it.joinToString(" "), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     val ready = !busy && !current?.lessons.isNullOrEmpty()

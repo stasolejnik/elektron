@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import pl.zse.bydgoszcz.elektron.domain.model.DayOfWeek
 import pl.zse.bydgoszcz.elektron.domain.model.Lesson
 import pl.zse.bydgoszcz.elektron.domain.model.LessonGroup
@@ -103,7 +104,17 @@ class WidgetStateTest {
 
     @Test
     fun noLessonsInRange() {
-        assertTrue(WidgetDataLoader.buildState(emptyList(), LocalDateTime.of(friday, LocalTime.NOON)) is WidgetState.NoLessons)
+        val empty = WidgetDataLoader.buildState(emptyList(), LocalDateTime.of(friday, LocalTime.NOON)) as WidgetState.NoLessons
+        // Pusta baza (nowy telefon bez sieci) to nie dzień bez lekcji.
+        assertEquals("Brak zapisanego planu. Otwórz aplikację, żeby go pobrać.", empty.message)
+        assertEquals("Brak lekcji w najbliższych dniach.", WidgetState.NoLessons("1A").message)
+        // Wakacje: planu też nie ma w bazie, ale pobranie go nic nie zmieni.
+        val calendar = SchoolCalendar.enabled
+        SchoolCalendar.enabled = true
+        try {
+            val summer = WidgetDataLoader.buildState(emptyList(), LocalDateTime.of(2027, 7, 14, 12, 0)) as WidgetState.NoLessons
+            assertEquals("Brak lekcji w najbliższych dniach.", summer.message)
+        } finally { SchoolCalendar.enabled = calendar }
     }
 
     @Test

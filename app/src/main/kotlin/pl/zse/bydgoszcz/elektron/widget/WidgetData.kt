@@ -34,6 +34,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
 import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.ThemeMode
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
+import pl.zse.bydgoszcz.elektron.domain.repository.observeClassShort
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -117,8 +118,11 @@ sealed interface WidgetState {
     data object NoClass : WidgetState
     data object Failed : WidgetState
 
-    /** Brak lekcji w najbliższych trzech tygodniach (np. wakacje albo plan jeszcze nie pobrany). */
-    data class NoLessons(val className: String?) : WidgetState
+    /** Brak lekcji w najbliższych trzech tygodniach: wakacje albo ([noPlan]) w telefonie nie ma jeszcze planu. */
+    data class NoLessons(val className: String?, val noPlan: Boolean = false) : WidgetState {
+        /** Bez planu nie wiadomo, czy są lekcje - dawniej "Brak lekcji", także w dzień nauki na nowym telefonie bez sieci. */
+        val message: String get() = if (noPlan) "Brak zapisanego planu. Otwórz aplikację, żeby go pobrać." else "Brak lekcji w najbliższych dniach."
+    }
 
     data class Ready(
         val className: String?,
@@ -245,7 +249,7 @@ object WidgetDataLoader {
         val byDay = lessons.groupBy { it.date }.toSortedMap()
         val todayRemaining = byDay[today].orEmpty().any { takesPlace(it) && it.timeTo > now }
         val day = if (todayRemaining) today else byDay.entries.firstOrNull { (d, l) -> d > today && l.any(takesPlace) }?.key
-            ?: return WidgetState.NoLessons(className)
+            ?: return WidgetState.NoLessons(className, noPlan = className == null && SchoolCalendar.schoolSoon(today))
 
         val dayLessons = byDay.getValue(day).filterNot { it.hidden }.sortedBy { it.number }
         val notesByKey = notes.associateBy { it.key }
@@ -310,8 +314,7 @@ object WidgetDataLoader {
     private suspend fun loadSubstitutionsChecked(context: Context): SubsWidgetState {
         val ep = entryPoint(context)
         val classId = ep.settings().selectedClassId.first() ?: return SubsWidgetState.NoClass
-        val short = ep.timetable().observeClasses().first().firstOrNull { it.id == classId }?.shortName
-            ?: return SubsWidgetState.Failed
+        val short = ep.timetable().observeClassShort(classId, ep.settings()).first() ?: return SubsWidgetState.Failed
         val groups = ep.settings().groupSelections(classId).first()
         // Jeden odczyt zegara: data i godzina osobno o północy dawały chwilę z wczoraj.
         val nowDt = AppClock.now()
@@ -438,7 +441,7 @@ internal fun widgetDiagSummary(state: WidgetState, now: LocalDateTime): String =
         widgetDayEnd(state, now.toLocalTime()),
         "odświeżenie ${state.refreshAt.toLocalTime().withNano(0)}"
     ).joinToString(", ")
-    is WidgetState.NoLessons -> "brak lekcji"
+    is WidgetState.NoLessons -> if (state.noPlan) "brak planu" else "brak lekcji"
     WidgetState.NoClass -> "brak klasy"
     WidgetState.Failed -> "błąd odczytu"
 }

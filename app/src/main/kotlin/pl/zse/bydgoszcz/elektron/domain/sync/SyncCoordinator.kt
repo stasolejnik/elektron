@@ -262,8 +262,11 @@ class SyncCoordinator @Inject constructor(
         timetableRepo.observeClasses().first().firstOrNull { it.id == classId }?.shortName
 
     private suspend fun classChange(classId: String, reset: Boolean): SyncOutcome {
-        // Przed czyszczeniem bazy (reset usuwa też listę klas).
-        val name = runCatchingCancellable { savedClassName(classId) }.getOrNull()
+        // Przed czyszczeniem bazy (reset usuwa też listę klas). Drugie "Wyczyść dane podręczne", zanim lista się pobrała: nazwa
+        // z ustawień - bez niej aplikacja nie rozpozna zastępstw klasy ani tego, że jej identyfikator dostała inna klasa.
+        val name = runCatchingCancellable {
+            savedClassName(classId) ?: settings.selectedClassName.first().takeIf { settings.selectedClassId.first() == classId }
+        }.getOrNull()
         settings.setSelectedClassId(classId)
         runCatchingCancellable { settings.setClassListChangedFrom(null); settings.setSelectedClassName(name) }
         if (reset) announcementsRepo.resetArchive { db.withTransaction {
@@ -317,8 +320,9 @@ class SyncCoordinator @Inject constructor(
             onSuccess { ok += key }
             onFailure { Log.w(TAG, "$key: synchronizacja nieudana", it); failed[key] = it }
         }
-        // Informacje szkoły przed pobraniem strony zastępstw - powiadomienie o nowych i zmienionych.
-        val noticesBefore = if (SyncOutcome.SUBSTITUTIONS in sources)
+        // Informacje szkoły przed pobraniem strony zastępstw - powiadomienie o nowych i zmienionych. Bez listy klas treść ma też
+        // linie innych klas, więc nie jest punktem odniesienia.
+        val noticesBefore = if (SyncOutcome.SUBSTITUTIONS in sources && timetableRepo.observeClasses().first().isNotEmpty())
             runCatchingCancellable { substitutionsRepo.observeNotices(LocalDate.now(AppClock.schoolZone)).first() }.getOrNull()
             else null
         // Nazwa wybranej klasy przed pobraniem - do wykrycia nowego roku szkolnego (ClassListChange) także
@@ -486,13 +490,17 @@ class SyncCoordinator @Inject constructor(
                 }
                 // Znane informacje szkoły są w bazie ([noticesBefore] tylko do pierwszego zapisu). Przy porównaniu z samym stanem
                 // sprzed pobrania powiadomienie ginęło, gdy synchronizację przerwano po zapisaniu strony (zamknięcie aplikacji).
-                if (noticesBefore != null && classId != null && settings.selectedClassId.first() == classId) runCatchingCancellable {
+                if (substitutionsLoaded && classId != null && settings.selectedClassId.first() == classId) runCatchingCancellable {
+                    if (timetableRepo.observeClasses().first().isEmpty()) return@runCatchingCancellable
                     val today = LocalDate.now(AppClock.schoolZone)
                     val current = substitutionsRepo.observeNotices(today).first()
                     val known = notificationsRepo.getSeenNotices(classId)?.mapValues { SchoolNotice(it.value) } ?: noticesBefore
-                    if (initialDone && settings.notifyNotices.first()) SchoolNotices.toNotify(known, current, today)
+                    if (known != null && initialDone && settings.notifyNotices.first()) SchoolNotices.toNotify(known, current, today)
                         .forEach { (day, notice) -> sink.postSchoolNotice(day, notice) }
-                    notificationsRepo.setSeenNotices(classId, current.mapValues { SchoolNotices.comparable(it.value.text) })
+                    // Informacja, która na chwilę zniknęła ze strony, jest znana do końca swojego dnia - po powrocie nie jest nowa.
+                    fun texts(notices: Map<LocalDate, SchoolNotice>) =
+                        notices.mapValues { SchoolNotices.comparable(it.value.text) }.filter { (day, text) -> !day.isBefore(today) && text.isNotEmpty() }
+                    notificationsRepo.setSeenNotices(classId, texts(known.orEmpty()) + texts(current))
                 }.onFailure { Log.w(TAG, "Nie udało się powiadomić o informacji szkoły", it) }
                 notificationsRepo.setSeenSubstitutionIds(currentSubs.map { it.id }.toSet())
                 notificationsRepo.setSeenSubstitutionFingerprints(

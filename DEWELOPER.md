@@ -203,8 +203,12 @@ linię zaczynającą się od słowa kluczowego (także z literówką), po który
 godziny i słowa pomocnicze. Test `everyArchivedPublicationMarkerIsNotContent` zawiera wszystkie warianty
 z archiwum watchera. Powiadomienie o informacji szkoły pojawia się tylko przy zmianie treści bez różnic
 w wielkości liter i odstępach (`SchoolNotices.comparable`). Znane treści są zapisane razem z klasą
-(`setSeenNotices`), więc przerwana synchronizacja nie gubi powiadomienia. Po zmianie zasad porównania zmień
-też klucz `KEY_SEEN_NOTICES`, inaczej znane informacje przyjdą jako nowe.
+(`setSeenNotices`), więc przerwana synchronizacja nie gubi powiadomienia. Zostają do końca swojego dnia, także
+gdy informacja na chwilę zniknie ze strony. Bez listy klas nie są zapisywane, bo treść ma wtedy też linie innych klas. Po zmianie
+zasad porównania zmień też klucz `KEY_SEEN_NOTICES`, inaczej znane informacje przyjdą jako nowe.
+
+Skrót wybranej klasy podaje `TimetableRepository.observeClassShort`: z listy klas, a gdy jej nie ma - z ustawień.
+Plan i zastępstwa są na różnych serwerach, więc nie szukaj klasy bezpośrednio w `observeClasses`.
 
 **Wpis dla kilku klas** („1A-j2,1B-j2 - …”) parser i watcher rozdzielają na osobne wpisy z klasą i grupą
 (`JOINT_RE` w obu miejscach - zmieniaj razem).

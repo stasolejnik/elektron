@@ -86,7 +86,8 @@ internal fun ScheduleScreen(
     val id = target.id
     val context = LocalContext.current
     val current by vm.schedule.collectAsStateWithLifecycle()
-    val changes by vm.changes.collectAsStateWithLifecycle()
+    val loadedChanges by vm.changes.collectAsStateWithLifecycle()
+    val changes = loadedChanges.orEmpty()
     val teachers by vm.teachers.collectAsStateWithLifecycle()
     val rooms by vm.rooms.collectAsStateWithLifecycle()
     val state = current?.takeIf { it.first == id }?.second ?: SchoolPlansViewModel.ScheduleState.Loading
@@ -111,7 +112,7 @@ internal fun ScheduleScreen(
         else -> null
     }
     val ready = state as? SchoolPlansViewModel.ScheduleState.Ready
-    val pages = ready?.let { rememberSchedulePages(it.loaded.schedule, target, changes[AppClock.today()], weekMode) }
+    val pages = ready?.takeIf { loadedChanges != null }?.let { rememberSchedulePages(it.loaded.schedule, target, changes[AppClock.today()], weekMode) }
 
     ElektronScaffold(topBar = { PlansTopBar {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp + glassGap(6.dp), end = 4.dp + glassGap(6.dp), top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -211,11 +212,12 @@ private class SchedulePages(val base: LocalDate, val week: Boolean, val pager: P
 private fun rememberSchedulePages(schedule: SchoolSchedule, target: ScheduleTarget, change: ShortenedLessons.Day?, weekMode: Boolean): SchedulePages {
     val today = AppClock.today()
     // Dzień startowy: z wolnych sal albo ze szczegółów lekcji, dziś, a po ostatniej lekcji tego planu - następny dzień
-    // nauki (jak w zakładce Plan).
-    val base = remember(target.encoded, schedule.id, change) {
+    // nauki (jak w zakładce Plan). Ustalany raz: od niego liczą się numery stron, więc po zmianie informacji szkoły o dzisiejszych
+    // godzinach oglądany dzień przeskakiwał o jeden.
+    val base = LocalDate.ofEpochDay(rememberSaveable(target.encoded, schedule.id) {
         val lastBell = schedule.forDay(change).bells.values.maxOfOrNull { it.second } ?: LocalTime.MIN.takeIf { schedule.bells.isNotEmpty() }
-        target.date ?: TimetableViewModel.preferredDay(today, AppClock.time(), lastBell)
-    }
+        (target.date ?: TimetableViewModel.preferredDay(today, AppClock.time(), lastBell)).toEpochDay()
+    })
     // Ostatnio oglądany dzień - przełączenie Dzień/Tydzień i powrót z kolejnego planu zostają przy nim.
     var anchor by rememberSaveable(target.encoded) { mutableLongStateOf((target.seen ?: base).toEpochDay()) }
     val scope = rememberCoroutineScope()

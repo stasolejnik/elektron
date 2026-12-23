@@ -19,6 +19,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolNotice
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -68,7 +71,8 @@ class SchoolPlansScreenTest {
         override suspend fun hasLessons(classId: String, from: LocalDate, to: LocalDate): Boolean = false
     }
 
-    private object NoSubstitutions : SubstitutionsRepository {
+    private class NoSubstitutions(private val notices: Flow<Map<LocalDate, SchoolNotice>>) : SubstitutionsRepository {
+        override fun observeNotices(day: LocalDate) = notices
         override suspend fun syncAll(): Result<Unit> = Result.success(Unit)
         override fun observeForDay(day: LocalDate): Flow<List<Substitution>> = flowOf(emptyList())
         override fun observeFrom(day: LocalDate): Flow<List<Substitution>> = flowOf(emptyList())
@@ -81,7 +85,8 @@ class SchoolPlansScreenTest {
         .format(date).replaceFirstChar { it.titlecase(Locale.forLanguageTag("pl-PL")) }
 
     /** Plany szkoły z prawdziwymi stronami planów (kopie w zasobach testu). */
-    private fun screen(look: GlassSetting = GlassSetting(enabled = false), start: suspend (SchoolSchedulesRepository) -> ScheduleTarget? = { null },
+    private fun screen(look: GlassSetting = GlassSetting(enabled = false), notices: Flow<Map<LocalDate, SchoolNotice>> = flowOf(emptyMap()),
+        start: suspend (SchoolSchedulesRepository) -> ScheduleTarget? = { null },
         check: ComposeHost.() -> Unit) {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val directory = File(app.cacheDir, "plans-${System.nanoTime()}").apply { mkdirs() }
@@ -96,7 +101,7 @@ class SchoolPlansScreenTest {
         val limit = System.nanoTime() + 10_000_000_000
         while (!loading.isCompleted && System.nanoTime() < limit) Thread.sleep(5)
         @Suppress("OPT_IN_USAGE") val first = loading.getCompleted()?.encoded
-        val model = SchoolPlansViewModel(School, schedules, NoSubstitutions)
+        val model = SchoolPlansViewModel(School, schedules, NoSubstitutions(notices))
         val store = ViewModelStore().apply { put("plans", model) }
         try {
             ComposeHost { ElektronTheme(darkTheme = false, glass = look) { SchoolPlansScreen(first, vm = model) {} } }.use { it.check() }
@@ -135,6 +140,26 @@ class SchoolPlansScreenTest {
             assertTrue("${texts()}", seen(heading(day)))
             assertNotNull(find("Odśwież plan"))
         }
+    }
+
+    /**
+     * Otwarty plan sali we wtorek o 13:30, a szkoła skraca dzisiejsze lekcje (ostatnia kończy się przed 13:30). Oglądany dzień zostaje:
+     * dawniej dzień startowy liczył się od nowa, a z nim numery stron, i zamiast wtorku pojawiała się środa.
+     */
+    @Test fun changedHoursDoNotMoveTheViewedDay() {
+        val tuesday = LocalDate.of(2026, 12, 1)
+        val notices = MutableStateFlow(emptyMap<LocalDate, SchoolNotice>())
+        AppClock.simulate(tuesday.atTime(13, 30))
+        try {
+            screen(notices = notices, start = { ScheduleTarget("s9", null) }) {
+                fun seen(date: LocalDate) = nodes().any { heading(date) in label(it) && it.boundsInRoot.overlaps(SCREEN) }
+                until("dzisiejszy plan") { frames(); seen(tuesday) }
+                notices.value = mapOf(tuesday to SchoolNotice("Lekcje skrócone do 30 minut."))
+                until("skrócone godziny") { frames(); nodes().any { "krócone" in label(it) } }
+                frames(20)
+                assertTrue("${texts()}", seen(tuesday) && !seen(tuesday.plusDays(1)))
+            }
+        } finally { AppClock.reset() }
     }
 
     @Test @Config(qualifiers = "w760dp-h360dp-land-mdpi") fun searchFitsAboveTheKeyboardInLandscape() = listOf(false, true).forEach { glass ->

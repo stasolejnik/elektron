@@ -33,7 +33,8 @@ import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
 @Composable
 internal fun FreeRoomsTab(vm: SchoolPlansViewModel, onOpen: (ScheduleTarget) -> Unit) {
     val state by vm.free.collectAsStateWithLifecycle()
-    val changes by vm.changes.collectAsStateWithLifecycle()
+    val loadedChanges by vm.changes.collectAsStateWithLifecycle()
+    val changes = loadedChanges.orEmpty()
     val today by remember { currentDateFlow() }.collectAsStateWithLifecycle(initialValue = AppClock.today())
     LaunchedEffect(today) { vm.loadFree() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding(horizontal = 0.dp, bottom = 16.dp)) {

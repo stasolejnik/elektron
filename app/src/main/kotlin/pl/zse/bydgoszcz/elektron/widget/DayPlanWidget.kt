@@ -92,7 +92,7 @@ class DayPlanWidget internal constructor(private val tickState: WidgetSnapshot<W
             when (state) {
                 WidgetState.Failed -> WidgetMessage("Nie udało się odczytać danych. Otwórz aplikację i spróbuj ponownie.")
                 WidgetState.NoClass -> WidgetMessage("Otwórz eLektron i wybierz klasę.")
-                is WidgetState.NoLessons -> WidgetMessage("Brak lekcji w najbliższych dniach.")
+                is WidgetState.NoLessons -> WidgetMessage(state.message)
                 is WidgetState.Ready -> Plan(state)
             }
         }

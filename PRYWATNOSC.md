@@ -25,6 +25,7 @@ z jakimi serwerami się łączy i co im przekazuje.
 | **Notatki do lekcji** i ustawienia ich przypomnień | Twoje notatki. Przy otwartym edytorze Android zachowuje szkic i numer edytowanej wersji, żeby starszy szkic nie nadpisał zmian. | tak |
 | **Ulubione ogłoszenia** z pobraną treścią | czytanie offline | tak |
 | **Wycofane zastępstwa:** identyfikator wpisu, data, numer lekcji, klasa, grupa i nieobecny nauczyciel | sprawdzenie powiadomień po przerwaniu synchronizacji, do czasu obsługi powiadomień | nie |
+| **Znane zastępstwa, ogłoszenia i informacje szkoły:** identyfikatory wpisów, a przy informacjach klasa i treść | ochrona przed ponownym powiadomieniem | nie |
 | **Kopia danych ze strony szkoły:** plan, zastępstwa, informacje szkoły, ogłoszenia, plany nauczycieli i sal | działanie bez internetu | nie |
 | **Ostatni wynik Przejazdów:** linie, godziny i przystanki | wynik widoczny od razu po otwarciu | nie |
 | **Raport ostatniej awarii** i informacje o odświeżaniu widżetów | diagnostyka, opisana [niżej](#raporty-błędów) | nie |

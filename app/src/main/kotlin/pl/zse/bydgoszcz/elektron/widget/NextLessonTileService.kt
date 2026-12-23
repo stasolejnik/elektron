@@ -96,8 +96,9 @@ class NextLessonTileService : TileService() {
             }
             else -> {
                 tile.label = "eLektron"
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = "Brak lekcji"
-                tile.contentDescription = "eLektron: Brak lekcji"
+                val text = if (state is WidgetState.NoLessons && state.noPlan) "Brak planu" else "Brak lekcji"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = text
+                tile.contentDescription = "eLektron: $text"
                 tile.state = Tile.STATE_INACTIVE
             }
         }

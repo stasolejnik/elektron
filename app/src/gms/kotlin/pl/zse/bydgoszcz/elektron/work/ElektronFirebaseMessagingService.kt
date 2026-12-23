@@ -19,6 +19,7 @@ import javax.inject.Inject
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionNotice
 import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
+import pl.zse.bydgoszcz.elektron.domain.repository.observeClassShort
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncRequest
 import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
@@ -87,7 +88,7 @@ class ElektronFirebaseMessagingService : FirebaseMessagingService() {
         if ((data["lessonNumber"]?.toIntOrNull() ?: return) !in 0..12) return
         if (date < LocalDate.now(AppClock.schoolZone).minusDays(1)) return
         val selected = settings.selectedClassId.first() ?: return
-        val short = timetableRepo.observeClasses().first().firstOrNull { it.id == selected }?.shortName ?: return
+        val short = timetableRepo.observeClassShort(selected, settings).first() ?: return
         if (unassigned) {
             // Zajęcia łączone bez klasy na stronie: sprawdzenie przypisze je z planu (może to być Twoja klasa)
             // albo zapisze w części "Bez przypisanej klasy". Bez żadnych powiadomień o zastępstwach - nic do roboty.

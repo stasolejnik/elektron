@@ -9,6 +9,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionRelevance
 import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
+import pl.zse.bydgoszcz.elektron.domain.repository.observeClassShort
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -61,7 +62,7 @@ class SubstitutionNotifier @Inject constructor(
         val lessons = if (classId == null) emptyList() else runCatchingCancellable {
             timetableRepo.getLessonsOnce(classId, subs.minOf { it.date }, subs.maxOf { it.date })
         }.getOrDefault(emptyList())
-        val short = classId?.let { id -> timetableRepo.observeClasses().first().firstOrNull { it.id == id }?.shortName }
+        val short = classId?.let { timetableRepo.observeClassShort(it, settings).first() }
         val own = current.filter { short != null && SubstitutionRelevance.matchesClass(it, short) }
         val visible = if (classId == null) lessons else LessonGroups.filter(lessons, settings.groupSelections(classId).first())
         val possible = subs.filter { sub -> visible.any { l -> l.date == sub.date && l.number == sub.lessonNumber &&
@@ -77,8 +78,7 @@ class SubstitutionNotifier @Inject constructor(
     /** Zastępstwa z [subs] dotyczące użytkownika (klasa, grupy, lekcja jeszcze trwa) + przedmiot. */
     private suspend fun relevant(subs: List<Substitution>): List<Change> {
         val classId = settings.selectedClassId.first() ?: return emptyList()
-        val short = timetableRepo.observeClasses().first().firstOrNull { it.id == classId }?.shortName
-            ?: return emptyList()
+        val short = timetableRepo.observeClassShort(classId, settings).first() ?: return emptyList()
         val forClass = subs.filter { SubstitutionRelevance.matchesClass(it, short) }
         if (forClass.isEmpty()) return emptyList()
         // Grupy zajęciowe: pomijamy zastępstwa dla grupy, do której użytkownik nie należy.

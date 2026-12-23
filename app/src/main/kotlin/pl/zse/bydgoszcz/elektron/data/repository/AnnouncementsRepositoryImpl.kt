@@ -30,6 +30,7 @@ import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import pl.zse.bydgoszcz.elektron.domain.model.ArticleContentException
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolPageChangedException
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -252,6 +253,8 @@ class AnnouncementsRepositoryImpl @Inject constructor(
                     val items = source.fetchArchivePage(page)
                     pagesChecked++
                     if (items.isEmpty()) {
+                        // Pierwsza strona zawsze ma wpisy: pusta to przerwa techniczna (kod 200) albo nowy układ, a nie koniec archiwum.
+                        if (page == 1) throw SchoolPageChangedException("ogłoszenia")
                         nextArchivePage = page
                         return@withLock AnnouncementsRepository.OlderResult(0, exhausted = true)
                     }

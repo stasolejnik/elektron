@@ -119,7 +119,7 @@ internal object DayPlanClassic {
             views.setViewVisibility(R.id.day_plan_message, View.VISIBLE)
             views.setTextViewText(R.id.day_plan_message, when (state) {
                 WidgetState.NoClass -> "Otwórz eLektron i wybierz klasę."
-                is WidgetState.NoLessons -> "Brak lekcji w najbliższych dniach."
+                is WidgetState.NoLessons -> state.message
                 else -> "Nie udało się odczytać danych. Otwórz aplikację i spróbuj ponownie."
             })
             DayPlanRowStore.save(context, id, emptyList())

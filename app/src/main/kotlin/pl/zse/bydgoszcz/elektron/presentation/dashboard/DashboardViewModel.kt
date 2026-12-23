@@ -36,6 +36,7 @@ import pl.zse.bydgoszcz.elektron.domain.repository.NotificationsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.SubstitutionsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
+import pl.zse.bydgoszcz.elektron.domain.repository.observeClassShort
 import pl.zse.bydgoszcz.elektron.domain.repository.UpdateRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.AppUpdate
 import pl.zse.bydgoszcz.elektron.presentation.common.currentDateFlow
@@ -150,11 +151,10 @@ class DashboardViewModel @Inject constructor(
 
     private val selected = settings.selectedClassId
 
-    // Skrót klasy niezależny od tego, czy plan lekcji już się zsynchronizował — pochodzi
-    // z listy klas (observeClasses), dostępnej od razu po sync sidebaru.
+    // Skrót klasy niezależny od tego, czy plan lekcji już się zsynchronizował - z listy klas albo z ustawień.
     private val classShortFlow: Flow<String?> = selected.flatMapLatest { cid: String? ->
         if (cid == null) flowOf(null)
-        else timetableRepo.observeClasses().map { list -> list.firstOrNull { it.id == cid }?.shortName }
+        else timetableRepo.observeClassShort(cid, settings)
     }
 
     private val lessonsFlow: Flow<List<Lesson>> = combine(selected, todayFlow) { cid, day -> cid to day }
@@ -281,7 +281,8 @@ class DashboardViewModel @Inject constructor(
                 else -> null
             },
             upcomingSubstitutions = upcoming,
-            substitutionsChecked = c.subsConfirmed,
+            // Bez skrótu klasy nie wiadomo, które zastępstwa są jej - to nie "Brak zastępstw".
+            substitutionsChecked = c.subsConfirmed && c.classShort != null,
             latestAnnouncements = c.anns.take(3),
             isRefreshing = c.refresh,
             lastSyncAt = c.lastSync,

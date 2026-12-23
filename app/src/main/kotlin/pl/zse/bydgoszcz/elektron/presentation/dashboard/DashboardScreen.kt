@@ -379,7 +379,7 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
         Column(Modifier.padding(18.dp)) {
             if (lesson == null) {
                 Text(if (SchoolCalendar.classFinished(state.className, AppClock.today())) SchoolCalendar.CLASS_FINISHED
-                    else "Brak nadchodzących lekcji", style = MaterialTheme.typography.bodyLarge,
+                    else if (state.className == null && SchoolCalendar.schoolSoon(AppClock.today())) "Brak zapisanego planu" else "Brak nadchodzących lekcji", style = MaterialTheme.typography.bodyLarge,
                     color = onContainer)
             } else {
                 Row(verticalAlignment = Alignment.Top) {

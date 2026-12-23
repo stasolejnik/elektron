@@ -34,6 +34,7 @@ import pl.zse.bydgoszcz.elektron.domain.repository.NotificationsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.SubstitutionsRepository
 import pl.zse.bydgoszcz.elektron.domain.repository.TimetableRepository
+import pl.zse.bydgoszcz.elektron.domain.repository.observeClassShort
 import pl.zse.bydgoszcz.elektron.presentation.common.currentDateFlow
 import pl.zse.bydgoszcz.elektron.presentation.common.visibleMinuteTicker
 import java.time.LocalDate
@@ -116,6 +117,8 @@ class SubstitutionsViewModel @Inject constructor(
         val days: List<DayGroup>,
         val todayHidden: Boolean,
         val ready: Boolean = true,
+        /** Bez skrótu klasy nie wiadomo, które zastępstwa są jej - to nie "Brak zastępstw". */
+        val classKnown: Boolean = true,
         /** Zastępstwa klasy dla grup, do których użytkownik nie należy (nie minione). */
         val otherGroups: List<Substitution> = emptyList()
     )
@@ -124,12 +127,8 @@ class SubstitutionsViewModel @Inject constructor(
     // Bieżąca data (przebudowywana po północy) — ViewModel żyje przez cały czas działania appki.
     private val startDay = currentDateFlow()
 
-    private val classInfoFlow = classIdFlow.flatMapLatest { cid ->
-        if (cid == null) flowOf(null to null)
-        else timetableRepo.observeClasses().map { list ->
-            val c = list.firstOrNull { it.id == cid }
-            c?.id to c?.shortName
-        }
+    private val classShortFlow = classIdFlow.flatMapLatest { cid ->
+        if (cid == null) flowOf(null) else timetableRepo.observeClassShort(cid, settings)
     }
 
     private val lessonsFlow = combine(classIdFlow, startDay) { cid, day -> cid to day }.flatMapLatest { (cid, day) ->
@@ -143,13 +142,13 @@ class SubstitutionsViewModel @Inject constructor(
     // czytana z bazy przy każdej zmianie, a potem i tak odrzucana (sub.date < today).
     // Ticker przelicza listę co 30 s, żeby zakończone dziś lekcje znikały na bieżąco.
     private val content: StateFlow<Content> = combine(
-        classInfoFlow,
+        classShortFlow,
         startDay.flatMapLatest { day -> combine(repo.observeFrom(day), repo.observeNotices(day)) { subs, notices -> subs to notices } },
         lessonsFlow,
         settings.activeGroupSelections,
         visibleMinuteTicker(visible)
-    ) { (_, short), (subs, notices), lessons, groups, _ ->
-        if (short == null) return@combine Content(emptyList(), false)
+    ) { short, (subs, notices), lessons, groups, _ ->
+        if (short == null) return@combine Content(emptyList(), false, classKnown = false)
         val now = AppClock.now()
         val today = now.toLocalDate()
         // Zastępstwo znika z zakładki po końcu SWOJEJ lekcji (dzwonki z planu klasy, także lekcje
@@ -244,6 +243,9 @@ class SubstitutionsViewModel @Inject constructor(
     /** Pierwsze dane już są - do tego czasu lista niewidoczna (bez mignięcia "Brak zastępstw"). */
     val ready: StateFlow<Boolean> = content.map { it.ready }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val classKnown: StateFlow<Boolean> = content.map { it.classKnown }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     /** Dzisiejsze zastępstwa schowane po ich lekcjach - ekran mówi, gdzie ich szukać. */
     val todayHidden: StateFlow<Boolean> = content.map { it.todayHidden }

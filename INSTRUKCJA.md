@@ -101,7 +101,7 @@ Jeśli nie wybierzesz swoich grup, przy zmianie dotyczącej jednej z nich zobacz
 „Grupa 2: J. Kowalski · s. 12” albo „Grupa 1 nie ma zajęć”. Pozostałe grupy mają wtedy zwykłą lekcję.
 
 **Możliwe zastępstwo.** Szkoła czasem nie podaje klasy przy zastępstwie, np. przy zajęciach łączonych.
-Gdy nauczyciel i numer lekcji takiego wpisu pasują do lekcji w Twoim planie, lekcja ma obramowanie
+Gdy nauczyciel i numer lekcji takiego wpisu pasują do lekcji w Twoim planie, w widoku dnia lekcja ma obramowanie
 i dopisek „Możliwe zastępstwo”, a w szczegółach - wyjaśnienie. To wskazówka, a nie pewne zastępstwo:
 sprawdź je w zakładce Zastępstwa albo zapytaj w szkole. Takie wpisy nie trafiają do powiadomień ani widżetów.
 
@@ -134,7 +134,7 @@ na tej lekcji. Obowiązuje to samo ustawienie co dla nowych zastępstw. Aplikacj
 odczyt tego dnia i pomija lekcje, które już się skończyły.
 
 Zakładka pokazuje zmiany dla Twojej klasy i grup na kolejne dni oraz **informacje szkoły** dopisane pod datą,
-zawsze w całości i z obrazkami. Dotknięcie zastępstwa otwiera tę lekcję w planie. Zastępstwo znika z zakładki
+bez skracania i z obrazkami. Linię, która wymienia klasy, widzą tylko te klasy. Dotknięcie zastępstwa otwiera tę lekcję w planie. Zastępstwo znika z zakładki
 po swojej lekcji, ale zostaje w planie. Nieobsadzony etat (w systemie szkoły „Vacat”) widać jako „wakat”.
 
 Uwagi szkoły widać pod szczegółami zastępstwa. Gdy szkoła wypisze uwagi dla kilku grup,
@@ -390,6 +390,7 @@ Sprawdź internet, odśwież listę albo włącz przesiadki i inne przystanki pr
 
 **Plan albo zastępstwa wyglądają na nieaktualne.**
 Przeciągnij ekran w dół. Gdy to nie pomaga, użyj **Ustawienia → Dane → Wyczyść dane podręczne**.
+Zrób to, gdy strona szkoły działa, bo dane pobiorą się od nowa.
 
 **Komunikat „Strona szkoły zmieniła wygląd”.**
 Aplikacja pokazuje ostatni zapisany plan, a poprawka pojawi się w aktualizacji.

@@ -135,7 +135,8 @@ class SchoolPlansViewModel @Inject constructor(
     private var regularBells = emptyMap<Int, Pair<LocalTime, LocalTime>>()
     /** Zastępstwa wybranego dnia - jedno źródło dla wyniku i jego odświeżania (zmiana zapisana między dwoma odczytami ginęła). */
     @Volatile private var daySubs: Pair<LocalDate, List<Substitution>>? = null
-    private val _changes = MutableStateFlow<Map<LocalDate, ShortenedLessons.Day>>(emptyMap())
+    private val _changes = MutableStateFlow<Map<LocalDate, ShortenedLessons.Day>?>(null)
+    /** Zmienione godziny z informacji szkoły; null - jeszcze nie odczytane (od nich zależy dzień startowy planu). */
     val changes = _changes.asStateFlow()
 
     init {
@@ -146,9 +147,10 @@ class SchoolPlansViewModel @Inject constructor(
                 }.toMap()
             }.flowOn(Dispatchers.Default).catch {
                 Log.w(TAG, "Nie udało się odczytać informacji szkoły")
+                if (_changes.value == null) _changes.value = emptyMap()
             }.collect { days ->
                 val date = _free.value.date
-                val changed = date != null && days[date] != _changes.value[date]
+                val changed = date != null && days[date] != _changes.value?.get(date)
                 _changes.value = days
                 if (date != null && changed && batch != null) selectDay(date)
             }
@@ -167,7 +169,7 @@ class SchoolPlansViewModel @Inject constructor(
         }
     }
 
-    private fun bellsFor(date: LocalDate?) = changes.value[date]?.activeBells(regularBells) ?: regularBells
+    private fun bellsFor(date: LocalDate?) = changes.value?.get(date)?.activeBells(regularBells) ?: regularBells
 
     /** Wczytuje plany wszystkich sal (z zapisu albo z sieci) i liczy wolne sale na bieżącą/najbliższą lekcję. */
     fun loadFree(force: Boolean = false) {

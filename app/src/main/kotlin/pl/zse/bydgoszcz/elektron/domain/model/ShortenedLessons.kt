@@ -49,8 +49,12 @@ object ShortenedLessons {
     }
 
     private val SHORT = Regex("skr[oó]c\\p{L}*\\s+(rozk[lł]ad|plan|lekcj|zaj[eę]ci)|(lekcj\\p{L}*|zaj[eę]ci\\p{L}*)\\s+(b[eę]d[aą]\\s+|zostan[aą]\\s+|s[aą]\\s+)?skr[oó]con")
-    // "nie będą skrócone", "nie będzie skróconych lekcji", "nie będą jednak skrócone", "bez skracania", "odwołane skrócone".
-    private val NEGATION = Regex("(nie\\s+(b[eę]d[aą]|b[eę]dzie|zostan[aą]|s[aą]|ma)\\s+(\\p{L}+\\s+){0,2}skr[oó]c|bez\\s+skr[oó]c|odwo[lł]an\\p{L}*\\s+skr[oó]con)")
+    // "nie będą skrócone", "nie będzie skróconych lekcji", "nie będą jednak skrócone", "bez skracania", "odwołane skrócone",
+    // "odwołujemy skrócone lekcje", "rezygnujemy ze skróconych lekcji", "lekcje skrócone odwołane", "skrócony plan zajęć dziś nie obowiązuje".
+    private val NEGATION = Regex("""nie\s+(?:b[eę]d[aą]|b[eę]dzie|zostan[aą]|s[aą]|ma)\s+(?:\p{L}+\s+){0,2}skr[oó]c|bez\s+skr[oó]c|odwo[lł]an\p{L}*\s+skr[oó]con|""" +
+        """(?<!nie\s)\b(?:odwo[lł]uj|rezygnuj)\p{L}*\s+(?:\p{L}+\s+){0,2}skr[oó]c|""" +
+        """skr[oó]c\p{L}*\s+(?:(?:lekcj|zaj[eę][cć]|plan|rozk[lł]ad)\p{L}*\s+){0,2}(?:(?:s[aą]|zostaj[aą]|zostan[aą]|zosta[lł]y?)\s+)?odwo[lł]an|""" +
+        """skr[oó]c\p{L}*\s+(?:\p{L}+\s+){0,3}nie\s+(?:b[eę]dzie\s+)?obowi[aą]z""")
     private val MINUTES = Regex("(\\d{2})\\s*(-\\s*)?(min\\b|minut)")
     // Część klas: "dla klas", "klasy 1", "1A", "I B" w tym samym zdaniu, ale nie "konferencja klasyfikacyjna".
     private val PARTIAL = Regex("(?i:klas(?!yfik)|grup|rocznik)|\\b[1-5]\\s?(?!h\\b)\\p{L}\\b|\\b(I{1,3}|IV|V)\\s?\\p{Lu}\\b")
@@ -66,6 +70,8 @@ object ShortenedLessons {
     private const val CANCELLED = """(?:zawieszon|odwo[lł]an)\p{L}*"""
     private val CLASS_WORD = Regex("""\b$CLASSES\b(?!\s+(?:dyre|nauczyciel))""")   // "Zajęcia dyrektora" to tylko jego lekcje.
     private val SUSPENDED_AT = listOf(
+        // "Zajęcia od godz. 11:40 zostają zawieszone" - ten sam szyk co przy numerze lekcji.
+        Regex("""$CLASSES\s+od\s+$CLOCK\s+(?:(?:zostaj[aą]|zostan[aą]|s[aą]|b[eę]d[aą])\s+)?$CANCELLED"""),
         Regex("""\bod?\s+$CLOCK\s+$CLASSES\s+(?:(?:zostaj[aą]|zostan[aą]|s[aą]|b[eę]d[aą])\s+)?$CANCELLED"""),
         Regex("""$CANCELLED\s+(?:$CLASSES\s+)?od\s+$CLOCK"""),
         Regex("""$CLASSES\s+(?:odb[eę]d[aą]\s+si[eę]\s+|trwaj[aą]\s+|b[eę]d[aą]\s+(?:trwa[lł]y\s+)?)?(?:tylko\s+)?do\s+$CLOCK""")
@@ -114,27 +120,50 @@ object ShortenedLessons {
      * a reszta tej części zdania to [GENERAL_WORD]. "Uczniowie oddający krew zwolnieni od 4 lekcji", "maturzyści", "zajęcia
      * z informatyki" i "SKS: zajęcia odwołane" to część szkoły - informację widać, ale lekcje zostają w planie.
      */
-    private fun concernsEveryone(text: String, change: MatchResult): Boolean {
+    private fun concernsEveryone(text: String, change: MatchResult): Boolean =
+        clause(text, change)?.let { range -> WORD.findAll(text.substring(range)).all { GENERAL_WORD.matches(it.value) } } == true
+
+    /** Część zdania, w której są [change] i "zajęcia" (albo "uczniowie"); null - nie mówi ani o jednych, ani o drugich. */
+    private fun clause(text: String, change: MatchResult): IntRange? {
         val nouns = (if ("zwolnien" in change.value) PUPIL_WORD else CLASS_WORD).findAll(text).map { it.range }.toList()
-        val noun = nouns.lastOrNull { it.first <= change.range.last } ?: nouns.firstOrNull() ?: return false
+        val noun = nouns.lastOrNull { it.first <= change.range.last } ?: nouns.firstOrNull() ?: return null
         val start = CLAUSE_BREAK.findAll(text.take(minOf(noun.first, change.range.first))).lastOrNull()?.range?.last?.plus(1) ?: 0
         val end = CLAUSE_BREAK.find(text, maxOf(noun.last, change.range.last) + 1)?.range?.first ?: text.length
-        return WORD.findAll(text.substring(start, end)).all { GENERAL_WORD.matches(it.value) }
+        return start until end
+    }
+
+    private val CALLED_OFF = Regex("""zawiesz|odwo[lł]|nie\s+odb""")
+    private val LASTING = Regex("""odb[eę]d|trwa""")
+    private val END_GIVEN = Regex("""^\s*[-–]\s*\d{1,2}[.:]\d{2}(?!\.)|(?<!\p{L})do\s+(?:godz\p{L}*\s+)?\d""")
+
+    /**
+     * Czy po [change] nie ma zajęć do końca dnia. "Zajęcia do 3 lekcji odwołane" i "zajęcia do godz. 10:00 nie odbędą się" mówią o początku
+     * dnia, a "zawieszone od godz. 8:00 do godz. 10:00" ma podany koniec: dawniej aplikacja odwoływała wtedy resztę dnia, która się odbywa.
+     */
+    private fun lastsTillEndOfDay(text: String, change: MatchResult): Boolean {
+        val range = clause(text, change) ?: return false
+        val after = text.substring(minOf(change.range.last + 1, range.last + 1), range.last + 1)
+        if (CALLED_OFF.containsMatchIn(change.value)) return !END_GIVEN.containsMatchIn(after)
+        // "Zajęcia do …" bez czasownika: koniec zajęć, chyba że zdanie je odwołuje albo skraca ("zajęcia do 5 lekcji skrócone").
+        return LASTING.containsMatchIn(change.value) || !CALLED_OFF.containsMatchIn(text.substring(range)) && !SHORTENED_WORD.containsMatchIn(after)
     }
 
     /** Pierwsza zmiana według [rule], która dotyczy całej szkoły; null - zdanie o części uczniów albo jednych zajęciach. */
     private fun findForEveryone(rule: Regex, sentence: String): MatchResult? {
         val text = sentence.lowercase().replace(ALL_CLASSES, " ").replace(REASON, " ")
-        return rule.findAll(text).firstOrNull { concernsEveryone(text, it) }
+        return rule.findAll(text).firstOrNull { concernsEveryone(text, it) && lastsTillEndOfDay(text, it) }
     }
 
     private val TIME_LINE = Regex("(?m)^\\s*(\\d{1,2})\\s*(?:[.)]|\\s*lekcja|\\s*h)?\\s*[-–:]?\\s*(\\d{1,2})[.:](\\d{2})\\s*[-–]\\s*(\\d{1,2})[.:](\\d{2})")
 
     private val WEEKDAYS = listOf(
         java.time.DayOfWeek.MONDAY to Regex("poniedzia[lł]"), java.time.DayOfWeek.TUESDAY to Regex("\\bwtor"),
-        java.time.DayOfWeek.WEDNESDAY to Regex("\\b[sś]rod"), java.time.DayOfWeek.THURSDAY to Regex("\\bczwart"),
-        java.time.DayOfWeek.FRIDAY to Regex("\\bpi[aą]t")
+        java.time.DayOfWeek.WEDNESDAY to Regex("""(?<!\p{L})[sś]rod(?:[aą]|y|[eę]|zie)(?!\p{L})"""),   // nie "Dzień Środowiska"
+        java.time.DayOfWeek.THURSDAY to Regex("\\bczwart(?:ek|k)"), java.time.DayOfWeek.FRIDAY to Regex("\\bpi[aą]t(?:ek|k)")   // nie "od czwartej", "po piątej lekcji"
     )
+    // "W czwartek i piątek", "od poniedziałku do środy": wyliczenie albo zakres dni.
+    private const val WEEKDAY = """(?:poniedzia[lł]\p{L}*|wtor\p{L}*|[sś]rod(?:[aą]|y|[eę]|zie)|czwart(?:ek|k)\p{L}*|pi[aą]t(?:ek|k)\p{L}*)"""
+    private val WEEKDAY_LIST = Regex("""$WEEKDAY(?:\s*(?:,|[-–]|i|oraz|do)\s*(?:we?\s+)?$WEEKDAY)+""")
     // Dzień, miesiąc cyframi, rok, nazwa miesiąca: "20.11", "20.11.26", "20 listopada". Sam dzień: "18" w "18-20 listopada".
     private val DAY = Regex("""(\d{1,2})(?:\.(\d{1,2})(?:\.(\d{2,4}))?|\s+($MONTH))?""")
     // Data, zakres albo wyliczenie ze słowem przed nimi: "dnia 20.11", "od 16 listopada", "w dniach 18-20.11.2026 r.", "18 i 19.11".
@@ -147,8 +176,16 @@ object ShortenedLessons {
     private fun aboutOtherDay(sentence: String, date: LocalDate?): Boolean {
         if (date == null) return false
         val l = sentence.lowercase().replace(MADE_UP_LATER, "")
+            .replace(WEEKDAY_LIST) { list -> if (date.dayOfWeek in weekdays(list.value)) "" else list.value }
         return WEEKDAYS.any { (day, re) -> day != date.dayOfWeek && re.containsMatchIn(l) } ||
             DATES.findAll(l).any { m -> includes(date, m.groupValues[1], m.groupValues[2]) == false }
+    }
+
+    /** Dni z [list]: wymienione ("w czwartek i piątek") albo cały zakres ("od poniedziałku do środy"). */
+    private fun weekdays(list: String): Set<java.time.DayOfWeek> {
+        val days = WEEKDAYS.flatMap { (day, re) -> re.findAll(list).map { it.range.first to day } }.sortedBy { it.first }.map { it.second }
+        if (" do " !in list && list.none { it in "-–" }) return days.toSet()
+        return generateSequence(days.first()) { it.plus(1) }.take(7).takeWhile { it != days.last() }.toSet() + days.last()
     }
 
     /** Czy [dates] ("20.11", "18-20 listopada") po słowach [before] obejmują [date]; null - to godzina albo nazwa święta. */
@@ -204,8 +241,8 @@ object ShortenedLessons {
             .split(SENTENCE_END).map { it.trim() }.filter { it.isNotEmpty() }
             .filterNot { aboutOtherDay(it, date) }
         // Zaprzeczenie liczy się tylko w zdaniach o tym dniu: "W piątek lekcje nie będą skrócone" pod datą czwartku
-        // nie kasuje skrócenia czwartku.
-        val negated = sentences.any { NEGATION.containsMatchIn(it.lowercase()) }
+        // nie kasuje skrócenia czwartku. "Skrócony plan nie obowiązuje klas piątych" też nie - to tylko część szkoły.
+        val negated = sentences.any { NEGATION.containsMatchIn(it.lowercase()) && !mentionsPart(it.replace(SHORTENED_WORD, "")) }
         val shortSentences = if (negated) emptyList() else sentences.filter { SHORT.containsMatchIn(it.lowercase()) }
         val shortened = shortSentences.isNotEmpty()
         val partial = shortSentences.any { mentionsPart(it.replace(SHORTENED_WORD, "")) }

@@ -1,11 +1,22 @@
 package pl.zse.bydgoszcz.elektron.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import pl.zse.bydgoszcz.elektron.domain.model.Lesson
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolClass
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolRoom
 import pl.zse.bydgoszcz.elektron.domain.model.Teacher
 import java.time.LocalDate
+
+/**
+ * Skrót wybranej klasy z listy klas. Gdy listy nie ma (wyczyszczone dane albo nowy telefon, a serwer planu nie odpowiada) - nazwa
+ * zapamiętana w ustawieniach. Strona zastępstw jest na innym serwerze, więc zastępstwa klasy mogą już być pobrane.
+ */
+fun TimetableRepository.observeClassShort(classId: String, settings: SettingsRepository): Flow<String?> =
+    combine(observeClasses(), settings.selectedClassName) { classes, saved ->
+        if (classes.isEmpty()) saved?.takeIf { it.isNotBlank() } else classes.firstOrNull { it.id == classId }?.shortName
+    }.distinctUntilChanged()
 
 interface TimetableRepository {
     suspend fun syncSidebar(): Result<Unit>

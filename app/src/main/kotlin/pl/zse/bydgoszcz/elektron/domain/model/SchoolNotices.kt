@@ -21,15 +21,17 @@ object SchoolNotices {
     /**
      * Informacja dla ucznia klasy [classShortName]: linia, która wymienia klasy ("Klasa 4d na wycieczce - … z klasą
      * 4e", "Klasa 5H+5J …"), zostaje tylko dla tych klas; linia bez klasy - dla wszystkich. Szkoła pisze każdą sprawę
-     * w osobnej linii. [mentioned] - klasy wymienione w linii (z listy klas szkoły). Bez wybranej klasy - całość.
+     * w osobnej linii. Sam nagłówek ("UWAGA:"), który został po usunięciu spraw innych klas, znika razem z nimi. [mentioned] - klasy wymienione w linii (z listy klas szkoły). Bez wybranej klasy - całość.
      */
     fun forClass(notice: SchoolNotice, classShortName: String?, mentioned: (String) -> List<String>): SchoolNotice {
         if (classShortName.isNullOrBlank() || notice.text.isBlank()) return notice
-        val kept = notice.text.lines().filter { line ->
+        val lines = notice.text.lines()
+        val kept = lines.filter { line ->
             val classes = mentioned(line)
             classes.isEmpty() || classes.any { it.equals(classShortName, ignoreCase = true) }
         }
-        return notice.copy(text = kept.joinToString("\n").trim())
+        val onlyHeading = kept.size < lines.size && kept.all { it.isBlank() || HEADING.matches(it) }
+        return notice.copy(text = if (onlyHeading) "" else kept.joinToString("\n").trim())
     }
 
     /**
@@ -49,6 +51,8 @@ object SchoolNotices {
      * "Informacja szkoły" z tą samą treścią.
      */
     internal fun comparable(text: String): String = text.lowercase().replace(NOT_TEXT, " ").trim()
+
+    private val HEADING = Regex("(?i).*:\\s*|\\P{L}*uwaga\\P{L}*")
 
     private val NOT_TEXT = Regex("[^\\p{L}\\d]+")
 

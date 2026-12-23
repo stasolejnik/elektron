@@ -20,7 +20,10 @@ object SubstitutionDisplay {
     fun isRoom(text: String): Boolean = ROOM.matches(text.trim())
 
     /** Informacja szkoły (nie numer sali), np. "Zajęcia w auli"; null przy samej sali. */
-    fun info(sub: Substitution): String? = sub.roomOrInfo.trim().takeIf { it.isNotEmpty() && !isRoom(it) }
+    fun info(sub: Substitution): String? = shownInfo(sub).takeIf { it.isNotEmpty() && !isRoom(it) }
+
+    /** Treść wpisu. Gdy w "okienku" jest jednak lekcja ([lessonInWindow]) - uwaga, która o niej mówi, a "Okienko dla uczniów" trafia do [notes]. */
+    private fun shownInfo(sub: Substitution): String = (if (lessonInWindow(sub)) sub.notes.orEmpty() else sub.roomOrInfo).trim()
 
     /**
      * [infoFirst] - widok dnia w planie: informacja szkoły jest nagłówkiem także przy wpisanym
@@ -37,7 +40,7 @@ object SubstitutionDisplay {
 
     /** Sama sala albo informacja szkoły ("s. 111", "Zajęcia Świetlicowe") - pole "Gdzie" obok osobno podanego zastępcy. */
     fun where(sub: Substitution): String? =
-        sub.roomOrInfo.trim().takeIf { it.isNotEmpty() }?.let { if (isRoom(it)) Rooms.label(it) else it }
+        shownInfo(sub).takeIf { it.isNotEmpty() }?.let { if (isRoom(it)) Rooms.label(it) else it }
 
     /** Sala lub informacja pod nagłówkiem (przy [infoFirst] - nauczyciel pod informacją); null, gdy nie ma czego dodać. */
     fun place(sub: Substitution, infoFirst: Boolean = false): String? {
@@ -50,6 +53,7 @@ object SubstitutionDisplay {
     private val DOUBLE_SEPARATOR = Regex("\\s*[;,]\\s*[;,]\\s*")
 
     fun notes(sub: Substitution): String? {
+        if (lessonInWindow(sub)) return sub.roomOrInfo.trim()
         val text = sub.notes?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val (segment, lesson) = lessonSegment(sub) ?: return text
         // Fragment z dopiskiem ("j. angielski z 0 h lek. sala 204") zostaje w całości - dopisek jest ważny.
@@ -104,13 +108,13 @@ object SubstitutionDisplay {
     /**
      * Wpisy, po których lekcja się dla ucznia NIE odbywa (zwolnienie klasy/grupy): bez zastępcy
      * i z informacją typu "Uczniowie zwolnieni do domu", "Uczniowie przychodzą później",
-     * "lekcja odwołana", "przeniesiona na 22.10.2026 (0)". "Przeniesione do sali" i "na salę 215" to zmiana
+     * "lekcja odwołana", "przeniesiona na 22.10.2026 (0)". "Przeniesione do sali", "na salę 215" i "na halę" to zmiana
      * sali, a "przeniesiona z czwartku" - lekcja, która się odbywa. "Zajęcia świetlicowe" to NIE zwolnienie
      * - uczniowie są w szkole. Przeniesiona lekcja nie pojawia się w nowym terminie, zostaje informacja w planie.
      */
     private val FREES = Regex(
         "zwolnien|przychodz\\p{L}* p[oó]\\p{L}*niej|odwo[lł]an|do domu|nie odbywa|wolne od zaj|" +
-            "(?:przeniesion|prze[lł]o[zż]on)\\p{L}* na (?!sal)",
+            "(?:przeniesion|prze[lł]o[zż]on)\\p{L}* na (?!sal|s\\.|hal|aul)",
         RegexOption.IGNORE_CASE
     )
 
@@ -120,14 +124,33 @@ object SubstitutionDisplay {
      * ma wtedy zajęcia, a nie wiadomo, której grupy z planu to dotyczy - lekcja zostaje z informacją szkoły.
      */
     private val WINDOW = Regex("okienk", RegexOption.IGNORE_CASE)
+
+    /**
+     * "Okienko dla uczniów" (nie ma nauczyciela), a uwagi mówią o lekcji w tej godzinie: "złączenie grup - matematyka w sali 105",
+     * "przeniesione z 0h lek.", "1A - j. angielski z p. Kowalską". "Na 1 godz. … z p. …" to inna godzina - okienko zostaje.
+     */
+    private val LESSON_IN_WINDOW = Regex("z[lł][aą]czeni\\p{L}* grup|(?:przeniesion|prze[lł]o[zż]on)\\p{L}* ze?\\b|\\bz p\\.", RegexOption.IGNORE_CASE)
+    private val HOUR_IN_NOTES = Regex("\\bna (\\d+)\\.? ?(?:h|godz|lek)", RegexOption.IGNORE_CASE)
+
+    private fun lessonInWindow(sub: Substitution): Boolean {
+        val notes = sub.notes ?: return false
+        return sub.substituteTeacher.isNullOrBlank() && WINDOW.containsMatchIn(sub.roomOrInfo) && !FREES.containsMatchIn(notes) &&
+            LESSON_IN_WINDOW.containsMatchIn(notes) && HOUR_IN_NOTES.findAll(notes).all { it.groupValues[1].toInt() == sub.lessonNumber }
+    }
+
+    /**
+     * Uwaga o części uczniów z wpisu, także gdy wpis ma numer grupy: "osoby uczęszczające na religię - świetlica; pozostałe osoby zwolnione
+     * do domu", "uczniowie uczestniczący w religii - świetlica". Reszta zostaje w szkole, więc lekcja zostaje z informacją szkoły.
+     */
+    private val PART_OF_STUDENTS = Regex("(?<!wszystkie )\\bosoby\\b|ucz[eę]szczaj|uczestnicz[aą]c", RegexOption.IGNORE_CASE)
     // Także "dot. uczęszczających na religię, reszta zwolniona do domu": część klasy zostaje w szkole.
     private val GROUP = Regex("grup|\\bgr\\.|\\breszt|\\bpozosta[lł]|\\bdot\\.|ucz[eę]szczaj|\\bosoby\\b", RegexOption.IGNORE_CASE)
 
     fun freesLesson(sub: Substitution): Boolean {
-        if (!sub.substituteTeacher.isNullOrBlank()) return false
+        if (!sub.substituteTeacher.isNullOrBlank() || PART_OF_STUDENTS.containsMatchIn(sub.notes ?: "")) return false
         val text = sub.roomOrInfo + " " + (sub.notes ?: "")
         if (sub.groupNumber == null && GROUP.containsMatchIn(text)) return false
-        return FREES.containsMatchIn(text) || WINDOW.containsMatchIn(text)
+        return FREES.containsMatchIn(text) || WINDOW.containsMatchIn(text) && !lessonInWindow(sub)
     }
 
     /**

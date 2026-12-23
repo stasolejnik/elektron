@@ -199,11 +199,11 @@ object LiveLesson {
             listOf(start) + day.flatMap { listOf(date.atTime(it.timeFrom), date.atTime(it.timeTo)) }
         }.filter { it > now }.minOrNull()
 
-    /** "Matematyka · s. 105" (przy zastępstwie sala z zastępstwa); po zwolnieniu części grup także "Grupa 1 nie ma zajęć". */
+    /** "Matematyka · s. 105" (przy zastępstwie sala albo informacja szkoły: "Fizyka · Zajęcia Świetlicowe"); po zwolnieniu części grup także "Grupa 1 nie ma zajęć". */
     private fun headline(lesson: Lesson, styles: Map<String, SubjectStyle>): String {
         val l = shown(lesson)
         // Sala z zastępstwa jednej grupy nie jest salą dla wszystkich - wtedy "Grupa 2: J. Nowak · s. 211".
-        val where = groupChanges(lesson).ifEmpty { listOfNotNull(room(l)?.let { Rooms.label(it) }) }
+        val where = groupChanges(lesson).ifEmpty { listOfNotNull(place(l)) }
         return (listOf(subject(l, styles)) + where + listOfNotNull(SubstitutionDisplay.groupRelease(lesson)?.label)).joinToString(" · ")
     }
 
@@ -224,9 +224,9 @@ object LiveLesson {
         val sub = l.substitution
         val who = if (sub != null) sub.substituteTeacher?.trim()?.takeIf { it.isNotEmpty() } ?: SubstitutionDisplay.info(sub)
             else JointGroups.teachers(l)
-        val roomText = room(l)?.let { Rooms.label(it) }
+        val where = place(l)?.takeIf { it != who }
         val parts = listOfNotNull(if (withSubject) "${l.number}. ${subject(l, styles)}" else null,
-            *(if (sub != null) arrayOf(who, roomText) else arrayOf(roomText, who)))
+            *(if (sub != null) arrayOf(who, where) else arrayOf(where, who)))
         return parts.joinToString(" · ")
     }
 
@@ -238,14 +238,9 @@ object LiveLesson {
         l.groups.mapNotNull { SubjectStyles.displayName(it.subject, styles) }.distinct().joinToString(" / ")
             .ifBlank { l.note ?: "Lekcja" }
 
-    private fun room(l: Lesson): String? {
-        val sub = l.substitution
-        if (sub != null) {
-            val text = sub.roomOrInfo.trim()
-            if (!sub.substituteTeacher.isNullOrBlank() && text.isNotEmpty() && SubstitutionDisplay.isRoom(text)) return text
-        }
-        return l.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }
-    }
+    /** Gdzie są zajęcia: przy zastępstwie nowa sala albo informacja szkoły ("Zajęcia Świetlicowe"), nie sala z planu - jak na Starcie i w widżecie. */
+    private fun place(l: Lesson): String? = l.substitution?.let(SubstitutionDisplay::where)
+        ?: l.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }?.let(Rooms::label)
 
     /** "Zastępstwo: J. Nowak · s. 211 · za ostatnią lekcję" - nauczyciel pierwszy, potem sala albo informacja. */
     private fun substitutionLine(lesson: Lesson, styles: Map<String, SubjectStyle>, prefix: String = "Zastępstwo"): String? {

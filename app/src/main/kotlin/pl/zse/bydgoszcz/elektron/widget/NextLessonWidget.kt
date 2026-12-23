@@ -94,7 +94,7 @@ class NextLessonWidget internal constructor(private val tickState: WidgetSnapsho
             when (state) {
                 WidgetState.Failed -> WidgetMessage("Nie udało się odczytać danych. Otwórz aplikację i spróbuj ponownie.")
                 WidgetState.NoClass -> WidgetMessage("Otwórz eLektron i wybierz klasę.")
-                is WidgetState.NoLessons -> WidgetMessage("Brak lekcji w najbliższych dniach.")
+                is WidgetState.NoLessons -> WidgetMessage(state.message)
                 is WidgetState.Ready -> {
                     val wide = LocalSize.current.width >= WIDE.width
                     val following = state.following

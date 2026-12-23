@@ -86,6 +86,7 @@ fun SubstitutionsScreen(
     val lastError by viewModel.lastError.collectAsStateWithLifecycle()
     val lastSuccess by viewModel.lastSuccess.collectAsStateWithLifecycle()
     val wasLoaded by viewModel.wasLoaded.collectAsStateWithLifecycle()
+    val classKnown by viewModel.classKnown.collectAsStateWithLifecycle()
     val refreshMessage by viewModel.refreshMessage.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(refreshMessage) {
@@ -165,9 +166,9 @@ fun SubstitutionsScreen(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(48.dp))
                                 Spacer(Modifier.size(12.dp))
-                                Text(if (!wasLoaded || lastError != null) "Brak potwierdzonych danych" else "Brak zastępstw", style = MaterialTheme.typography.titleMedium)
+                                Text(if (!wasLoaded || !classKnown || lastError != null) "Brak potwierdzonych danych" else "Brak zastępstw", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    if (!wasLoaded || lastError != null) "Nie udało się potwierdzić braku zmian. Pociągnij w dół, aby spróbować ponownie."
+                                    if (!wasLoaded || !classKnown || lastError != null) "Nie udało się potwierdzić braku zmian. Pociągnij w dół, aby spróbować ponownie."
                                     else if (todayHidden) "Dzisiejsze zastępstwa, które już minęły, są w planie lekcji."
                                     else if (otherGroups.isNotEmpty()) "Dla Twoich grup nie ma zaplanowanych zmian."
                                     else "Dla Twojej klasy nie ma zaplanowanych zmian.",

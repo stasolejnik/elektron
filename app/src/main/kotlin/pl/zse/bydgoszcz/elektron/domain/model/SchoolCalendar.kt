@@ -31,6 +31,9 @@ object SchoolCalendar {
             it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY && !isDayOff(it)
         }
 
+    /** Czy w ciągu tygodnia od [today] jest dzień nauki: pusty plan znaczy wtedy, że go nie pobrano, a nie że są wakacje. */
+    fun schoolSoon(today: LocalDate): Boolean = schoolDaysFrom(today).first() < today.plusDays(7)
+
     const val CLASS_FINISHED = "Zajęcia tej klasy już się skończyły"
 
     /**
