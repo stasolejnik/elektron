@@ -3,6 +3,7 @@ package pl.zse.bydgoszcz.elektron.domain.repository
 import kotlinx.coroutines.flow.Flow
 import pl.zse.bydgoszcz.elektron.domain.model.NotificationItem
 import java.time.Instant
+import java.time.LocalDate
 
 interface NotificationsRepository {
     fun observeAll(): Flow<List<NotificationItem>>
@@ -25,6 +26,13 @@ interface NotificationsRepository {
      */
     suspend fun getSeenSubstitutionFingerprints(): Set<String> = emptySet()
     suspend fun setSeenSubstitutionFingerprints(fingerprints: Set<String>) {}
+
+    /**
+     * Informacje szkoły, o których już wiadomo: dzień i tekst do porównania ([pl.zse.bydgoszcz.elektron.domain.model.SchoolNotices]),
+     * tak jak widzi je klasa [classId]. null - dla tej klasy jeszcze nie zapisano.
+     */
+    suspend fun getSeenNotices(classId: String): Map<LocalDate, String>? = null
+    suspend fun setSeenNotices(classId: String, texts: Map<LocalDate, String>) {}
 
     /**
      * Zastępstwa obejrzane w zakładce ([pl.zse.bydgoszcz.elektron.domain.model.SubstitutionChanges.key]) - punkt

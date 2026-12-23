@@ -31,7 +31,7 @@ class TestCoordinator(
 ) {
     val timetableRepo = TimetableRepositoryImpl(timetableSource, db.schoolClassDao(), db.teacherDao(), db.roomDao(),
         db.lessonDao(), db.lessonGroupDao(), db.substitutionDao(), db)
-    val substitutionsRepo = SubstitutionsRepositoryImpl(substitutionsSource, db.substitutionDao(), db)
+    val substitutionsRepo = SubstitutionsRepositoryImpl(substitutionsSource, db.substitutionDao(), db, settings = settings)
     val notificationsRepo = NotificationsRepositoryImpl(db.notificationDao(), db.syncStateDao())
     val announcementsRepo = AnnouncementsRepositoryImpl(announcementsSource, db.announcementDao(), db,
         FavoriteAnnouncementsStore(null), notificationsRepo)

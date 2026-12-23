@@ -23,6 +23,7 @@ object Changelog {
         "Przejazdy odnajdują pomijane kursy z wybranego przystanku i do niego. Po nieudanym wyszukiwaniu „Spróbuj ponownie” od razu sprawdza jeszcze raz.",
         "Powiadomienia o zastępstwach i notatkach pokazują datę i znikają po lekcji. Przypomnienie otwiera szczegóły lekcji.",
         "„Pokaż w planie” zamyka powiadomienie o zastępstwie, a otwarcie aplikacji z listy ostatnich nie wraca do starej lekcji. Zmiana samej interpunkcji w informacji szkoły nie wysyła powiadomienia.",
+        "Powiadomienie o informacji szkoły przychodzi także wtedy, gdy zamkniesz aplikację w trakcie odświeżania.",
         "Eksperymentalny motyw „Szkło” z rozmytym tłem i regulacją przezroczystości. Zachowuje wybrany kolor tła, akcentu i zastępstw. Włączysz go w Ustawieniach → Wygląd.",
         "Dotknięcie lekcji w widżecie otwiera plan na jej dzień. W Ustawieniach → Widżety → Po dotknięciu lekcji możesz wybrać szczegóły.",
         "W Ustawieniach → Powiadomienia → Notatki do lekcji wybierzesz, z ilu poprzednich dni zachować notatki (0, 1, 3, 7, 14 lub 30). Domyślnie wszystkie zostają.",

@@ -479,17 +479,21 @@ class SyncCoordinator @Inject constructor(
                         substitutionNotifier.notifyWithdrawn(removed)
                         substitutionNotifier.notifyFresh(fresh, currentSubs)
                     }
-                    if (noticesBefore != null && classId != null && settings.notifyNotices.first()) runCatchingCancellable {
-                        val today = LocalDate.now(AppClock.schoolZone)
-                        val after = substitutionsRepo.observeNotices(today).first()
-                        SchoolNotices.toNotify(noticesBefore, after, today)
-                            .forEach { (day, notice) -> sink.postSchoolNotice(day, notice) }
-                    }.onFailure { Log.w(TAG, "Nie udało się powiadomić o informacji szkoły", it) }
                     val freshAnns = currentAnns.filter { it.id !in seenAnns }
                     if (settings.notificationsAnnouncements.first() && freshAnns.isNotEmpty()) {
                         freshAnns.take(5).forEach { sink.postAnnouncement(it) }
                     }
                 }
+                // Znane informacje szkoły są w bazie ([noticesBefore] tylko do pierwszego zapisu). Przy porównaniu z samym stanem
+                // sprzed pobrania powiadomienie ginęło, gdy synchronizację przerwano po zapisaniu strony (zamknięcie aplikacji).
+                if (noticesBefore != null && classId != null && settings.selectedClassId.first() == classId) runCatchingCancellable {
+                    val today = LocalDate.now(AppClock.schoolZone)
+                    val current = substitutionsRepo.observeNotices(today).first()
+                    val known = notificationsRepo.getSeenNotices(classId)?.mapValues { SchoolNotice(it.value) } ?: noticesBefore
+                    if (initialDone && settings.notifyNotices.first()) SchoolNotices.toNotify(known, current, today)
+                        .forEach { (day, notice) -> sink.postSchoolNotice(day, notice) }
+                    notificationsRepo.setSeenNotices(classId, current.mapValues { SchoolNotices.comparable(it.value.text) })
+                }.onFailure { Log.w(TAG, "Nie udało się powiadomić o informacji szkoły", it) }
                 notificationsRepo.setSeenSubstitutionIds(currentSubs.map { it.id }.toSet())
                 notificationsRepo.setSeenSubstitutionFingerprints(
                     currentSubs.map(SubstitutionNotice::fingerprint).toSet())

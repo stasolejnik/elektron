@@ -202,7 +202,9 @@ godz. 17:09”, „Aktualizacja wt. 7:45”) nie są treścią: `ZastepstwaParse
 linię zaczynającą się od słowa kluczowego (także z literówką), po którym są wyłącznie dni tygodnia, daty,
 godziny i słowa pomocnicze. Test `everyArchivedPublicationMarkerIsNotContent` zawiera wszystkie warianty
 z archiwum watchera. Powiadomienie o informacji szkoły pojawia się tylko przy zmianie treści bez różnic
-w wielkości liter i odstępach (`SchoolNotices.comparable`).
+w wielkości liter i odstępach (`SchoolNotices.comparable`). Znane treści są zapisane razem z klasą
+(`setSeenNotices`), więc przerwana synchronizacja nie gubi powiadomienia. Po zmianie zasad porównania zmień
+też klucz `KEY_SEEN_NOTICES`, inaczej znane informacje przyjdą jako nowe.
 
 **Wpis dla kilku klas** („1A-j2,1B-j2 - …”) parser i watcher rozdzielają na osobne wpisy z klasą i grupą
 (`JOINT_RE` w obu miejscach - zmieniaj razem).

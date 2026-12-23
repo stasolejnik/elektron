@@ -20,6 +20,7 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - Przejazdy odnajdują pomijane kursy z wybranego przystanku i do niego. Po nieudanym wyszukiwaniu „Spróbuj ponownie” od razu sprawdza jeszcze raz.
 - Powiadomienia o zastępstwach i notatkach pokazują datę i znikają po lekcji. Przypomnienie otwiera szczegóły lekcji.
 - „Pokaż w planie” zamyka powiadomienie o zastępstwie, a otwarcie aplikacji z listy ostatnich nie wraca do starej lekcji. Zmiana samej interpunkcji w informacji szkoły nie wysyła powiadomienia.
+- Powiadomienie o informacji szkoły przychodzi także wtedy, gdy zamkniesz aplikację w trakcie odświeżania.
 - **Motyw „Szkło” (eksperymentalny).** Paski, karty, przyciski i okna wyglądają jak szkło, a treść pod paskiem i oknami jest rozmyta. Kolor tła, akcentu i zastępstw zostaje taki, jaki wybierzesz. Włączysz go w Ustawieniach → Wygląd, a suwakiem ustawisz przezroczystość. Rozmycie działa od Androida 13, na starszych telefonach szkło jest pełne.
 - **Dotknięcie lekcji w widżecie** otwiera plan na dzień tej lekcji bez okna szczegółów. W Ustawieniach → Widżety → Po dotknięciu lekcji możesz przywrócić otwieranie szczegółów.
 - **Automatyczne usuwanie notatek.** W Ustawieniach → Powiadomienia → Notatki do lekcji wybierzesz, z ilu poprzednich dni zachować notatki (0, 1, 3, 7, 14 lub 30). Domyślnie wszystkie zostają.

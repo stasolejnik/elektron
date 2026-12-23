@@ -39,7 +39,6 @@ import android.util.Log
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 
@@ -134,6 +133,8 @@ class SchoolPlansViewModel @Inject constructor(
     private var batch: SchoolSchedulesRepository.Batch? = null
     private var freeJob: Job? = null
     private var regularBells = emptyMap<Int, Pair<LocalTime, LocalTime>>()
+    /** Zastępstwa wybranego dnia - jedno źródło dla wyniku i jego odświeżania (zmiana zapisana między dwoma odczytami ginęła). */
+    @Volatile private var daySubs: Pair<LocalDate, List<Substitution>>? = null
     private val _changes = MutableStateFlow<Map<LocalDate, ShortenedLessons.Day>>(emptyMap())
     val changes = _changes.asStateFlow()
 
@@ -155,9 +156,14 @@ class SchoolPlansViewModel @Inject constructor(
         // Zastępstwa pobrane przy otwartej liście: sala, do której przeniesiono zajęcia, od razu z niej znika.
         viewModelScope.launch {
             _free.map { it.date }.distinctUntilChanged()
-                .flatMapLatest { date -> if (date == null) emptyFlow() else substitutions.observeForDay(date).distinctUntilChanged().drop(1) }
-                .catch { Log.w(TAG, "Nie udało się odczytać zastępstw") }
-                .collect { recompute() }
+                .flatMapLatest { date ->
+                    if (date == null) emptyFlow() else substitutions.observeForDay(date).catch {
+                        Log.w(TAG, "Nie udało się odczytać zastępstw")
+                        emit(emptyList())
+                    }.map { date to it }
+                }
+                .distinctUntilChanged()
+                .collect { daySubs = it; recompute() }
         }
     }
 
@@ -173,18 +179,14 @@ class SchoolPlansViewModel @Inject constructor(
         if (freeJob?.isActive == true) {
             // Wynik mógł już trafić na ekran, choć zadanie jeszcze się kończy.
             // Bez przeliczenia dla nowego dnia zostawał wtedy pusty ekran.
-            if (newDay) batch?.let { loaded ->
-                viewModelScope.launch {
-                    if (batch === loaded && _free.value.number == null) show(loaded, _free.value.refreshing)
-                }
-            }
+            if (newDay) batch?.let { show(it, _free.value.refreshing) }
             return
         }
         // Powrót do zakładki: plany sal już wczytane (świeże) - bez ponownego ładowania i migającego postępu.
         val loaded = batch
         if (!force && loaded != null && loaded.schedules.isNotEmpty() && loaded.failed == 0 && !loaded.offline &&
             loaded.isFresh() && _free.value.date in _free.value.days) {
-            viewModelScope.launch { if (newDay) show(loaded) else recompute() }
+            if (newDay) show(loaded) else recompute()
             return
         }
         freeJob = viewModelScope.launch {
@@ -239,7 +241,7 @@ class SchoolPlansViewModel @Inject constructor(
      * Wynik z zestawu planów sal: godziny lekcji, domyślny dzień i lekcja, wolne sale. [refreshing] - wynik z zapisanych
      * planów, a sprawdzanie trwa (w tym samym stanie, żeby stopka nie mignęła "Plany pobrane").
      */
-    private suspend fun show(loaded: SchoolSchedulesRepository.Batch, refreshing: Boolean = false) {
+    private fun show(loaded: SchoolSchedulesRepository.Batch, refreshing: Boolean = false) {
         batch = loaded
         regularBells = loaded.schedules.values.flatMap { it.schedule.bells.entries }
             .groupBy({ it.key }, { it.value }).mapValues { (_, v) -> v.first() }.toSortedMap()
@@ -262,21 +264,21 @@ class SchoolPlansViewModel @Inject constructor(
         val bells = bellsFor(date)
         val number = state.number?.takeIf { date == state.date && it in bells } ?: defaultNumber(date, bells)
         _free.value = state.copy(date = date, result = null, dayOff = null, number = number, bells = bells)
-        viewModelScope.launch { recompute() }
+        recompute()
     }
 
     fun selectNumber(number: Int) {
         _free.value = _free.value.copy(number = number, result = null)
-        viewModelScope.launch { recompute() }
+        recompute()
     }
 
-    private suspend fun recompute() {
+    private fun recompute() {
         val state = _free.value
         val date = state.date ?: return
         val number = state.number ?: return
         val loaded = batch ?: return
         val dayOff = SchoolCalendar.dayOff(date)?.takeIf { SchoolCalendar.isDayOff(date) }
-        val daySubs = runCatchingCancellable { substitutions.observeForDay(date).first() }.getOrDefault(emptyList())
+        val daySubs = daySubs?.takeIf { it.first == date }?.second ?: return   // wynik po odczycie zastępstw tego dnia
         val subs = daySubs.filter { it.lessonNumber == number }.map { it.roomOrInfo }
         // Zastępstwa na późniejszych lekcjach kończą "wolna do" (sala zajęta przez przeniesione zajęcia).
         val later = daySubs.filter { it.lessonNumber > number }.groupBy({ it.lessonNumber }, { it.roomOrInfo })

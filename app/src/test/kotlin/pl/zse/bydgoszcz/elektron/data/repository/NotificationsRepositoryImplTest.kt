@@ -1,6 +1,7 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -50,6 +51,19 @@ class NotificationsRepositoryImplTest {
     }
 
     @Test
+    fun seenNoticesAreRememberedForOneClass() = runTest {
+        val day = LocalDate.of(2027, 1, 12)
+        assertNull(repo.getSeenNotices("o3"))
+        // Pusty tekst: informacja tylko dla innych klas. Brak informacji to też zapisany stan, a nie jego brak.
+        val texts = mapOf(day to "lekcje skrócone do 30 min", day.plusDays(1) to "")
+        repo.setSeenNotices("o3", texts)
+        assertEquals(texts, repo.getSeenNotices("o3"))
+        assertNull("inna klasa widzi inne linie", repo.getSeenNotices("o4"))
+        repo.setSeenNotices("o3", emptyMap())
+        assertEquals(emptyMap<LocalDate, String>(), repo.getSeenNotices("o3"))
+    }
+
+    @Test
     fun parallelMarkLoadedKeepsAllResources() = runTest {
         // Bug audytu #5: równoległe markLoaded gubiły flagi (wyścig read-modify-write).
         repo.clearLoaded()
@@ -62,6 +76,7 @@ class NotificationsRepositoryImplTest {
             repo.setSeenSubstitutionIds(setOf("id"))
             repo.setSeenSubstitutionFingerprints(setOf("fp"))
             repo.setSeenAnnouncementIds(setOf("a", "b"))
+            repo.setSeenNotices("o3", mapOf(LocalDate.of(2027, 1, 12) to "apel"))
             repo.setViewedSubstitutions(emptySet())
             repo.setLastSyncError(null)
             repo.markLoaded("subs")

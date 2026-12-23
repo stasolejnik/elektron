@@ -157,7 +157,9 @@ class SyncCoordinatorTest {
 
     private class Anns : AnnouncementsSource {
         @Volatile var error: Exception? = null
-        override suspend fun fetchNewsFeed(): List<RssItemDto> { error?.let { throw it }; return emptyList() }
+        /** Kanał ogłoszeń odpowiada dopiero po otwarciu bramki (wolna strona szkoły). */
+        @Volatile var gate: CompletableDeferred<Unit>? = null
+        override suspend fun fetchNewsFeed(): List<RssItemDto> { gate?.await(); error?.let { throw it }; return emptyList() }
         override suspend fun fetchLatestFeed(): List<RssItemDto> { error?.let { throw it }; return emptyList() }
         override suspend fun fetchArticleHtml(url: String): String? = null
         override suspend fun fetchArchivePage(page: Int) = emptyList<ArchiveItemDto>()
@@ -225,6 +227,36 @@ class SyncCoordinatorTest {
         subs.notices = mapOf(day to SchoolNotice("Odwołany apel"))
         coordinator.sync(SyncRequest.full())
         assertEquals("wyłączone w ustawieniach", 2, sink.notices.size)
+    }
+
+    @Test
+    fun noticeSavedByAnInterruptedSyncIsNotifiedByTheNextOne() = runBlocking<Unit> {
+        settings.notifyNoticesFlow.value = true
+        coordinator.sync(SyncRequest.full())
+        // Strona zastępstw już zapisana, ogłoszenia jeszcze się pobierają - i ktoś zamyka albo obraca aplikację.
+        subs.notices = mapOf(nextMonday.format(fmt) to SchoolNotice("Lekcje skrócone do 30 min"))
+        anns.gate = CompletableDeferred()
+        val opened = async { coordinator.sync(SyncRequest.full()) }
+        eventually({ db.schoolNoticeDao().get(nextMonday.toEpochDay()) }) { it != null }
+        opened.cancelAndJoin()
+        eventually({ coordinator.isSyncing.first() }) { !it }
+        assertTrue(sink.notices.isEmpty())
+        repeat(2) { newCoordinator().coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS)) }
+        assertEquals(listOf("$nextMonday:Lekcje skrócone do 30 min"), sink.notices.toList())
+    }
+
+    @Test
+    fun noticesFoundAfterClassChangeAreNotNew() = runBlocking<Unit> {
+        settings.notifyNoticesFlow.value = true
+        subs.notices = mapOf(nextMonday.format(fmt) to SchoolNotice("Klasa 1E na wycieczce"))
+        coordinator.sync(SyncRequest.full())
+        // Pierwsza synchronizacja nowej klasy nie doszła do końca - następna nie traktuje zastanej informacji jak nowej.
+        settings.classIdFlow.value = "o4"
+        coordinator.sync(SyncRequest.full())
+        assertTrue(sink.notices.toString(), sink.notices.isEmpty())
+        subs.notices = mapOf(nextMonday.format(fmt) to SchoolNotice("Klasa 1E na wycieczce od 9:00"))
+        coordinator.sync(SyncRequest.full())
+        assertEquals(1, sink.notices.size)
     }
 
     // --- Nowy rok szkolny ---

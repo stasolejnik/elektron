@@ -15,6 +15,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.NotificationItem
 import pl.zse.bydgoszcz.elektron.domain.model.NotificationType
 import pl.zse.bydgoszcz.elektron.domain.repository.NotificationsRepository
 import java.time.Instant
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import pl.zse.bydgoszcz.elektron.domain.model.IncompleteSchoolDataException
@@ -67,6 +68,15 @@ class NotificationsRepositoryImpl @Inject constructor(
     }
     override suspend fun setSeenSubstitutionFingerprints(fingerprints: Set<String>) = withContext(Dispatchers.IO) {
         syncStateDao.putMarkerIfChanged(KEY_SEEN_SUB_FINGERPRINTS, Instant.now().epochSecond, encodeIds(fingerprints))
+    }
+    // Pierwsza linia to klasa, kolejne - dzień i tekst informacji (bez znaków nowej linii, patrz SchoolNotices.comparable).
+    override suspend fun getSeenNotices(classId: String): Map<LocalDate, String>? = withContext(Dispatchers.IO) {
+        syncStateDao.get(KEY_SEEN_NOTICES)?.message?.split(ID_SEPARATOR)?.takeIf { it.first() == classId }?.drop(1)
+            ?.associate { LocalDate.parse(it.substringBefore(' ')) to it.substringAfter(' ') }
+    }
+    override suspend fun setSeenNotices(classId: String, texts: Map<LocalDate, String>) = withContext(Dispatchers.IO) {
+        syncStateDao.putMarkerIfChanged(KEY_SEEN_NOTICES, Instant.now().epochSecond,
+            (listOf(classId) + texts.toSortedMap().map { (day, text) -> "$day $text" }).joinToString(ID_SEPARATOR))
     }
     override suspend fun getViewedSubstitutions(): Set<String>? = withContext(Dispatchers.IO) {
         syncStateDao.get(KEY_VIEWED_SUBS)?.let { decodeIds(it.message) }
@@ -163,6 +173,7 @@ class NotificationsRepositoryImpl @Inject constructor(
         private const val KEY_SEEN_SUBS = "seen_substitution_ids_v2"
         private const val KEY_SEEN_ANNS = "seen_announcement_ids_v2"
         private const val KEY_SEEN_SUB_FINGERPRINTS = "seen_substitution_fingerprints"
+        private const val KEY_SEEN_NOTICES = "seen_school_notices"
         private const val KEY_SEEN_STORE_READY = "seen_store_v2_ready"
         private const val KEY_VIEWED_SUBS = "viewed_substitutions"
         private const val ID_SEPARATOR = "\n"
