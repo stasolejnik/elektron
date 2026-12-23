@@ -18,12 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,13 +34,18 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberCopyText
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronWindowSurface
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronButton
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronOutlinedButton
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
 
 /** Okno po awarii aplikacji (raport z poprzedniego uruchomienia). */
 @Composable
 fun CrashReportDialog(report: String, onDismiss: () -> Unit) {
     ReportDialog(
         title = "Aplikacja nieoczekiwanie się zamknęła",
-        intro = "Wyślij raport - pomoże naprawić ten błąd. Napisz w wiadomości, co robiłeś/aś tuż przed awarią.",
+        intro = "Wyślij raport - pomoże naprawić ten błąd. Napisz w wiadomości, co działo się tuż przed awarią.",
+        contents = "wersję aplikacji, model telefonu, opis błędu i ostatnie logi aplikacji",
         report = report,
         issueUrl = remember(report) { CrashReport.issueUrl(report) },
         onDismiss = onDismiss
@@ -59,6 +60,8 @@ fun CrashReportDialog(report: String, onDismiss: () -> Unit) {
 fun ReportDialog(
     title: String,
     intro: String,
+    /** Co jest w raporcie: "Raport zawiera [contents] - bez danych osobowych". */
+    contents: String,
     report: String,
     issueUrl: String,
     onDismiss: () -> Unit
@@ -72,11 +75,7 @@ fun ReportDialog(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(0.94f),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh
-        ) {
+        ElektronWindowSurface(Modifier.fillMaxWidth(0.94f)) {
             // Całe okno przewijane - na małym ekranie / w poziomie przyciski nie mogą uciec poza ekran.
             Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) {
                 Text(title, style = MaterialTheme.typography.headlineSmall)
@@ -102,8 +101,7 @@ fun ReportDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    info ?: "Raport zawiera wersję aplikacji, model telefonu, opis błędu i ostatnie logi " +
-                        "aplikacji - bez danych osobowych. Nic nie zostanie wysłane bez Twojej zgody. " +
+                    info ?: "Raport zawiera $contents - bez danych osobowych. Nic nie zostanie wysłane bez Twojej zgody. " +
                         "Przy zgłoszeniu e-mailem raport kopiuje się do schowka - wklej go w treści " +
                         "wiadomości. Zgłoszenie na GitHubie jest publiczne.",
                     style = MaterialTheme.typography.bodySmall,
@@ -113,7 +111,7 @@ fun ReportDialog(
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // Raport do schowka, a w wiadomości prośba o wklejenie - pełne logi w treści
                     // e-maila (mailto / EXTRA_TEXT) programy pocztowe ucinały.
-                    Button(
+                    ElektronButton(
                         onClick = {
                             copy()
                             if (openEmail(context, CrashReport.emailSubject(report))) onDismiss()
@@ -121,12 +119,12 @@ fun ReportDialog(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Zgłoś przez e-mail") }
-                    OutlinedButton(
+                    ElektronOutlinedButton(
                         onClick = { if (openUrl(context, issueUrl)) onDismiss() else info = "Nie udało się otworzyć przeglądarki." },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Zgłoś na GitHubie") }
-                    OutlinedButton(onClick = copy, modifier = Modifier.fillMaxWidth()) { Text("Kopiuj logi") }
-                    TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Zamknij") }
+                    ElektronOutlinedButton(onClick = copy, modifier = Modifier.fillMaxWidth()) { Text("Kopiuj logi") }
+                    ElektronTextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Zamknij") }
                 }
             }
         }
@@ -135,7 +133,7 @@ fun ReportDialog(
 
 /** Treść e-maila ze zgłoszeniem - raport jest w schowku (skopiowany przed otwarciem poczty). */
 internal const val EMAIL_BODY =
-    "Opisz, co się stało i co robiłeś/aś tuż przed tym:\n\n\n\n" +
+    "Opisz, co się stało i co działo się tuż przed tym:\n\n\n\n" +
         "--- Raport techniczny ---\n" +
         "Logi aplikacji zostały automatycznie skopiowane do schowka - wklej je tutaj (przytrzymaj palec i wybierz Wklej).\n"
 

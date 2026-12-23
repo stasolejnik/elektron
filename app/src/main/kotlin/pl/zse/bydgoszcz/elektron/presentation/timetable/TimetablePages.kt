@@ -16,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,6 +48,9 @@ import java.time.LocalDate
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
 import androidx.compose.foundation.rememberScrollState
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
+import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalTopInset
 
 // Strony planu: dzień (lista lekcji, dzień wolny, skrócone lekcje) i tydzień (siatka) oraz karty komunikatów.
 
@@ -72,7 +74,7 @@ internal fun DayPage(
     var showPlan by rememberSaveable(date, dayOff) { mutableStateOf(false) }
     LazyColumn(
         modifier,
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = screenPadding(horizontal = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         // Podgląd nie zmienia ustawień dnia ani przypomnień.
@@ -122,7 +124,7 @@ internal fun DayPage(
 private fun HiddenLessonRow(number: Int, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(onClick = onClick, shape = MaterialTheme.shapes.large,
-        color = colors.surfaceContainerLow, contentColor = colors.onSurfaceVariant) {
+        color = colors.surfaceContainerLow, contentColor = colors.onSurfaceVariant, border = glassBorder()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(20.dp))
@@ -148,17 +150,17 @@ internal fun WeekPage(
     if (week == null || week.all { it.lessons.isEmpty() }) {
         // Przewijalne jak lista w widoku dnia: ruch na krawędzi przełącza tydzień (edgePaging).
         // Dawniej z pustego albo wczytywanego tygodnia nie dało się wyjść gestem.
-        Box(modifier.verticalScroll(rememberScrollState()).padding(12.dp)) { EmptyOrLoading(loading, pastWeek) }
+        Box(modifier.verticalScroll(rememberScrollState()).padding(screenPadding(horizontal = 12.dp, top = 12.dp, bottom = 12.dp))) { EmptyOrLoading(loading, pastWeek) }
         return
     }
     // Siatka jak w eduVulcan: godziny po lewej, 5 dni, same nazwy przedmiotów.
-    WeekGrid(week, modifier, notes, onNote, onLessonClick, focusedDay, openingId, now = clock)
+    WeekGrid(week, modifier.padding(top = LocalTopInset.current), notes, onNote, onLessonClick, focusedDay, openingId, now = clock)
 }
 
 /** Dzień bez zajęć mimo planu: powód, a zwykły plan tygodnia ze strony szkoły dopiero po dotknięciu. */
 @Composable
 internal fun DayOffCard(reason: String, showPlan: Boolean, onTogglePlan: (() -> Unit)?) {
-    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, border = glassBorder()) {
         Column(
             Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp, start = 16.dp, end = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -181,7 +183,7 @@ internal fun DayOffCard(reason: String, showPlan: Boolean, onTogglePlan: (() -> 
 @Composable
 private fun ShortenedDayCard(title: String, text: String) {
     Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer), border = glassBorder()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.semantics { heading() })
@@ -192,7 +194,7 @@ private fun ShortenedDayCard(title: String, text: String) {
 
 @Composable
 private fun NoLessonsCard() {
-    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, border = glassBorder()) {
         Text("Brak lekcji w tym dniu",
             Modifier.padding(16.dp),
             style = MaterialTheme.typography.bodyLarge,
@@ -220,7 +222,7 @@ private fun EmptyOrLoading(loading: Boolean, pastWeek: Boolean) {
 
 @Composable
 private fun MessageCard(loading: Boolean, text: String, hint: String? = null) {
-    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, border = glassBorder()) {
         Column(
             Modifier.padding(16.dp).fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,

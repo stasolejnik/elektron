@@ -411,12 +411,12 @@ class SyncCoordinator @Inject constructor(
                     }
                 }.distinct()
                 // Plan i zastępstwa nie udały się teraz oba - jedno zdanie ("planu i zastępstw") zamiast dwóch
-                // prawie takich samych; zaległy błąd z wcześniejszej próby zostaje osobną linią.
+                // prawie takich samych; zaległy błąd z wcześniejszej próby o innej przyczynie zostaje osobną linią.
                 val bothNow = SyncOutcome.TIMETABLE in outcome.failures && SyncOutcome.SUBSTITUTIONS in outcome.failures
                 val message = when {
                     unresolved.isEmpty() -> outcome.userError()
-                    unresolved.size > 1 && bothNow -> SyncOutcome.errorMessage(outcome.failures) ?: unresolved.joinToString("\n")
-                    else -> unresolved.joinToString("\n")
+                    unresolved.size > 1 && bothNow -> SyncOutcome.errorMessage(outcome.failures) ?: SyncOutcome.joined(unresolved)
+                    else -> SyncOutcome.joined(unresolved)
                 }
                 notificationsRepo.setLastSyncError(message)
             }

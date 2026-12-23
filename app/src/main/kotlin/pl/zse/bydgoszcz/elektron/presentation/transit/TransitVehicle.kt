@@ -1,11 +1,13 @@
 package pl.zse.bydgoszcz.elektron.presentation.transit
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Point
 import android.graphics.RectF
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -22,7 +24,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -30,15 +37,10 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Overlay
 import pl.zse.bydgoszcz.elektron.R
 import pl.zse.bydgoszcz.elektron.domain.model.VehicleTrack
-import pl.zse.bydgoszcz.elektron.presentation.common.findActivity
 import pl.zse.bydgoszcz.elektron.presentation.common.EdgeToEdgeDialogWindow
-import android.content.Context
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import pl.zse.bydgoszcz.elektron.presentation.common.findActivity
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassIcons
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassGap
 
 /**
  * Gdzie jest teraz autobus albo tramwaj kursu (po dotknięciu karty w Przejazdach): mapa z pojazdem, trasą
@@ -88,7 +90,7 @@ internal fun VehicleSheet(viewModel: TransitViewModel) {
                         Text("Kierunek: $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                IconButton(onClick = viewModel::closeVehicle) { Icon(Icons.Filled.Close, "Zamknij") }
+                GlassIcons(Modifier.padding(start = glassGap(8.dp))) { IconButton(onClick = viewModel::closeVehicle) { Icon(Icons.Filled.Close, "Zamknij") } }
             }
             when {
                 current.vehicleId == null -> Text("BUSearch jeszcze nie śledzi tego kursu. Pozycja pojawi się zwykle kilkanaście minut przed odjazdem.",
@@ -164,8 +166,7 @@ private fun VehicleMap(track: VehicleTrack, platformId: String, shape: List<Pair
         contentDescription = "Mapa z pozycją pojazdu linii ${track.position.line}"
     }) {
         AndroidView(factory = { map }, modifier = Modifier.fillMaxSize())
-        Surface(Modifier.align(Alignment.TopEnd).padding(8.dp), shape = RoundedCornerShape(12.dp), shadowElevation = 2.dp,
-            color = colors.surface) {
+        MapButtons(Modifier.align(Alignment.TopEnd)) {
             IconButton(onClick = { map.controller.animateTo(GeoPoint(track.position.latitude, track.position.longitude)) }) {
                 Icon(Icons.Filled.MyLocation, "Pokaż pojazd", tint = colors.onSurface)
             }

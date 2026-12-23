@@ -46,19 +46,33 @@ data class SyncOutcome(
         fun freshDataLoaded(succeeded: Set<String>): Boolean =
             TIMETABLE in succeeded || SUBSTITUTIONS in succeeded
 
+        private const val PLAN = "planu lekcji"
+        private const val SUBS = "zastępstw"
+        private const val BOTH = "planu i zastępstw"
+        private fun failed(what: String) = "Nie udało się odświeżyć $what. "
+
+        /**
+         * Zapisane błędy planu i zastępstw z osobnych prób (zastępstwa sprawdzamy częściej): ta sama przyczyna, np. brak
+         * internetu, to jedno zdanie, a różne przyczyny to osobne linie.
+         */
+        fun joined(messages: List<String>): String {
+            val reasons = messages.map { it.removePrefix(failed(PLAN)).removePrefix(failed(SUBS)) }.distinct()
+            return if (messages.size > 1 && reasons.size == 1) failed(BOTH) + reasons.single() else messages.joinToString("\n")
+        }
+
         /** null - plan i zastępstwa bez błędów. */
         fun errorMessage(failures: Map<String, Throwable>): String? {
             val important = failures[SUBSTITUTIONS] ?: failures[TIMETABLE] ?: return null
             val what = when {
-                failures.containsKey(SUBSTITUTIONS) && failures.containsKey(TIMETABLE) -> "planu i zastępstw"
-                failures.containsKey(SUBSTITUTIONS) -> "zastępstw"
-                else -> "planu lekcji"
+                failures.containsKey(SUBSTITUTIONS) && failures.containsKey(TIMETABLE) -> BOTH
+                failures.containsKey(SUBSTITUTIONS) -> SUBS
+                else -> PLAN
             }
             return when {
                 important is SchoolPageChangedException -> SchoolPageChangedException.USER_MESSAGE
                 // Same niepełne zastępstwa: odświeżenie się udało - jedno zdanie zamiast "Nie udało się… Nie udało się…".
                 important is IncompleteSchoolDataException && TIMETABLE !in failures -> IncompleteSchoolDataException.USER_MESSAGE
-                else -> "Nie udało się odświeżyć $what. ${SyncErrors.userMessage(important)}"
+                else -> failed(what) + SyncErrors.userMessage(important)
             }
         }
     }

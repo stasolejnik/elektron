@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.settings
 
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import pl.zse.bydgoszcz.elektron.R
 import pl.zse.bydgoszcz.elektron.launcher.AppIcon
 import pl.zse.bydgoszcz.elektron.launcher.AppIcons
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
 
 /** Wiersz "Ikona aplikacji" w sekcji Wygląd i okno wyboru z podglądem. */
 @Composable
@@ -44,7 +46,7 @@ internal fun AppIconRow() {
 @Composable
 private fun AppIconDialog(selected: AppIcon, onSelect: (AppIcon) -> Unit, onDismiss: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    AlertDialog(
+    ElektronDialog(
         onDismissRequest = onDismiss,
         title = { Text("Ikona aplikacji") },
         text = {
@@ -70,7 +72,7 @@ private fun AppIconDialog(selected: AppIcon, onSelect: (AppIcon) -> Unit, onDism
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } }
+        confirmButton = { ElektronTextButton(onClick = onDismiss) { Text("Anuluj") } }
     )
 }
 

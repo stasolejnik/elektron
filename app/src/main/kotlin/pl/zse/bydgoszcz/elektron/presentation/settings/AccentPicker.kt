@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -30,7 +30,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -57,6 +56,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.AccentMath
 import pl.zse.bydgoszcz.elektron.domain.model.AccentSetting
 import pl.zse.bydgoszcz.elektron.presentation.common.theme.AccentTones
 import pl.zse.bydgoszcz.elektron.presentation.common.theme.Accents
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
 
 internal val ACCENT_LABELS = mapOf(
     AccentColor.BLUE to "Niebieski",
@@ -152,7 +152,7 @@ internal fun CustomAccentDialog(initial: Long, onSave: (Long) -> Unit, onDismiss
     val tones = if (dark) Accents.dark(setting) else Accents.light(setting)
     val low = lowWindow()
 
-    AlertDialog(
+    ElektronDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -172,8 +172,8 @@ internal fun CustomAccentDialog(initial: Long, onSave: (Long) -> Unit, onDismiss
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(seed) }) { Text("Zapisz") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } }
+        confirmButton = { ElektronTextButton(onClick = { onSave(seed) }) { Text("Zapisz") } },
+        dismissButton = { ElektronTextButton(onClick = onDismiss) { Text("Anuluj") } }
     )
 }
 

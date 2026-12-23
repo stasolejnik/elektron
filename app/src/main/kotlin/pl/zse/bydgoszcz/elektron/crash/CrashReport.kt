@@ -125,7 +125,7 @@ object CrashReport {
         val subject = enc(title(report))
         var text = if (report.length > maxLength) report.take(maxLength) + "\n… (przycięto)" else report
         while (true) {
-            val body = "Co robiłeś/aś tuż przed awarią?\n\n\n---\n```\n$text\n```"
+            val body = "Co działo się tuż przed awarią?\n\n\n---\n```\n$text\n```"
             val url = "$ISSUES_URL?title=$subject&body=${enc(body)}&labels=crash"
             if (url.length <= maxLength || text.length < 200) return url
             text = text.take(text.length * 3 / 4).trimEnd() + "\n… (przycięto)"

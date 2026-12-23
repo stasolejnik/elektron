@@ -18,6 +18,8 @@ import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionChanges
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
 import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
 import java.time.format.DateTimeFormatter
+import androidx.compose.foundation.shape.CircleShape
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
 
 private val shortDate = DateTimeFormatter.ofPattern("dd.MM")
 
@@ -42,7 +44,7 @@ internal fun SubstitutionContent(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(SubstitutionDisplay.headline(s), style = type.titleMedium.copy(lineBreak = LineBreak.Heading))
                 if (mark != null) {
-                    Surface(shape = RoundedCornerShape(7.dp), color = colors.primaryContainer) {
+                    Surface(shape = if (LocalGlass.current == null) RoundedCornerShape(7.dp) else CircleShape, color = colors.primaryContainer) {
                         Text(mark.label, style = type.labelSmall, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
                     }

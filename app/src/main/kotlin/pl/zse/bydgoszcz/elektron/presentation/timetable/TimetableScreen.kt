@@ -16,10 +16,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import pl.zse.bydgoszcz.elektron.presentation.common.tourTarget
 import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
-import androidx.compose.material3.DropdownMenu
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarHost
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSnackbarHost
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
@@ -59,18 +59,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import pl.zse.bydgoszcz.elektron.presentation.common.PlanModeSwitch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -85,10 +81,16 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.flow.onStart
 import pl.zse.bydgoszcz.elektron.presentation.schoolplans.LocalSchoolPlans
-import androidx.compose.material3.AlertDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import java.time.DayOfWeek
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassIcons
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassGap
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.quietIconColor
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronScaffold
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTopBar
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
 
 private val polish = Locale.forLanguageTag("pl-PL")
 private val dayMonthName = DateTimeFormatter.ofPattern("d MMMM", polish)
@@ -159,15 +161,15 @@ fun TimetableScreen(
                 viewModel.setLessonHidden(lesson.id, !lesson.hidden)
                 showDetails(null)
             },
-            onOpenSchedule = { id -> detailsBeforePlans = detailsRef; detailsRef = null; schoolPlans.openPlan(id) },
+            onOpenSchedule = { id -> detailsBeforePlans = detailsRef; detailsRef = null; schoolPlans.openPlan(id, lesson.date) },
             userNote = notesState.notes.firstOrNull { it.key == LessonNote.key(lesson) },
             onEditNote = if (notesState.ready && !notesState.error &&
                 (LessonNote.canEdit(lesson, AppClock.now()) || noteIndex.containsKey(LessonNote.key(lesson)))) ({ editNote(lesson) }) else null
         ) { showDetails(null) }
-        else if (detailWeek != null) AlertDialog(
+        else if (detailWeek != null) ElektronDialog(
             onDismissRequest = { showDetails(null) }, title = { Text("Lekcja nie jest już w Twoim planie") },
             text = { Text("Plan lub wybrane grupy się zmieniły. Zapisane notatki pozostają w bibliotece.") },
-            confirmButton = { TextButton(onClick = { showDetails(null) }) { Text("OK") } }
+            confirmButton = { ElektronTextButton(onClick = { showDetails(null) }) { Text("OK") } }
         )
     }
     // Lekcja otwarta z zastępstwa (zakładka Zastępstwa, widżet) - żądanie jednorazowe.
@@ -268,19 +270,13 @@ fun TimetableScreen(
     // Komunikat po nieudanym odświeżeniu (brak internetu, strona szkoły nie odpowiada).
     val snackbar = remember { SnackbarHostState() }
     val refreshMessage by viewModel.refreshMessage.collectAsStateWithLifecycle()
-    LaunchedEffect(refreshMessage) {
-        refreshMessage?.let {
-            viewModel.consumeRefreshMessage()
-            snackbar.showSnackbar(it)
-        }
-    }
+    // Najpierw pokazanie, potem czyszczenie: wyczyszczony wcześniej zmieniał klucz efektu i zrywał własne pokazywanie.
+    LaunchedEffect(refreshMessage) { refreshMessage?.let { snackbar.showSnackbar(it); viewModel.consumeRefreshMessage(it) } }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+    ElektronScaffold(
+        snackbarHost = { ElektronSnackbarHost(snackbar) },
+        topBar = { Column {
+            ElektronTopBar(
                 title = {
                     // Data ma własny wiersz, żeby nie znikała pod przyciskami na wąskim ekranie.
                     BoxWithConstraints(Modifier.pressable(onClickLabel = if (dayMode) "Pokaż dzisiejszy dzień" else "Pokaż bieżący tydzień") {
@@ -303,7 +299,7 @@ fun TimetableScreen(
                         }
                     }
                 },
-                actions = {
+                actions = { GlassIcons(Modifier.padding(end = glassGap(6.dp))) {
                     if (dayMode && state.selectedClassId != null) {
                         val date = headerDate
                         val off = date in daysOff
@@ -342,111 +338,110 @@ fun TimetableScreen(
                             Icon(Icons.Filled.Refresh, contentDescription = "Odśwież")
                         }
                     }
-                }
+                } }
             )
-        }
-    ) { padding ->
-        if (state.selectedClassId == null) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("Wybierz klasę w Ustawieniach", style = MaterialTheme.typography.bodyLarge)
-            }
-            return@Scaffold
-        }
-
-        val edgePaging = rememberEdgePagingConnection(pagerState)
-        val syncingWeek by viewModel.syncingWeek.collectAsStateWithLifecycle()
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            Column(Modifier.fillMaxSize()) {
+            if (state.selectedClassId != null) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     PlanModeSwitch(!dayMode, { week ->
                         viewModel.setMode(if (week) TimetableViewModel.ViewMode.WEEK else TimetableViewModel.ViewMode.DAY)
                     }, Modifier.weight(1f).tourTarget("plan:mode"))
-                    IconButton(onClick = { showNotes = true }, enabled = notesState.ready && !notesState.error,
-                        modifier = Modifier.tourTarget("plan:notes")) {
-                        Icon(Icons.Filled.EditNote, contentDescription = "Moje notatki")
-                    }
-                    IconButton(onClick = { schoolPlans.openList() }) {
-                        Icon(Icons.Outlined.Apartment, contentDescription = "Plany nauczycieli i sal")
-                    }
-                    val plan = visiblePlan?.takeIf {
-                        it.page == pagerState.currentPage && it.page == pagerState.targetPage && it.weekMode == (mode == TimetableViewModel.ViewMode.WEEK) &&
-                            it.lessons.isNotEmpty() && it.lessons.all { lesson -> lesson.classId == state.selectedClassId }
-                    }
-                    // Udostępnianie: tekst oglądanego dnia/tygodnia albo plik kalendarza (.ics) z lekcjami na dłuższy okres.
-                    var shareMenu by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { shareMenu = true }, colors = IconButtonDefaults.iconButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                            Icon(Icons.Filled.Share, contentDescription = "Udostępnij plan")
+                    GlassIcons(Modifier.padding(start = glassGap(8.dp)), inset = 0.dp) {
+                        IconButton(onClick = { showNotes = true }, enabled = notesState.ready && !notesState.error,
+                            modifier = Modifier.tourTarget("plan:notes")) {
+                            Icon(Icons.Filled.EditNote, contentDescription = "Moje notatki")
                         }
-                        DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(if (mode == TimetableViewModel.ViewMode.WEEK) "Tekst planu tygodnia" else "Tekst planu dnia") },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Notes, contentDescription = null) },
-                                enabled = plan != null,
-                                onClick = {
-                                    shareMenu = false
-                                    plan?.let {
-                                        val text = if (it.weekMode) TimetableShare.weekText(it.date, it.lessons, shareStyles)
-                                            else TimetableShare.text(it.date, it.lessons, shareStyles)
-                                        val intent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, text)
+                        IconButton(onClick = { schoolPlans.openList() }) {
+                            Icon(Icons.Outlined.Apartment, contentDescription = "Plany nauczycieli i sal")
+                        }
+                        val plan = visiblePlan?.takeIf {
+                            it.page == pagerState.currentPage && it.page == pagerState.targetPage && it.weekMode == (mode == TimetableViewModel.ViewMode.WEEK) &&
+                                it.lessons.isNotEmpty() && it.lessons.all { lesson -> lesson.classId == state.selectedClassId }
+                        }
+                        // Udostępnianie: tekst oglądanego dnia/tygodnia albo plik kalendarza (.ics) z lekcjami na dłuższy okres.
+                        var shareMenu by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { shareMenu = true }, colors = IconButtonDefaults.iconButtonColors(
+                                contentColor = quietIconColor())) {
+                                Icon(Icons.Filled.Share, contentDescription = "Udostępnij plan")
+                            }
+                            ElektronMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(if (mode == TimetableViewModel.ViewMode.WEEK) "Tekst planu tygodnia" else "Tekst planu dnia") },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Notes, contentDescription = null) },
+                                    enabled = plan != null,
+                                    onClick = {
+                                        shareMenu = false
+                                        plan?.let {
+                                            val text = if (it.weekMode) TimetableShare.weekText(it.date, it.lessons, shareStyles)
+                                                else TimetableShare.text(it.date, it.lessons, shareStyles)
+                                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_TEXT, text)
+                                            }
+                                            shareContext.startActivity(Intent.createChooser(intent,
+                                                if (it.weekMode) "Udostępnij plan tygodnia" else "Udostępnij plan dnia"))
                                         }
-                                        shareContext.startActivity(Intent.createChooser(intent,
-                                            if (it.weekMode) "Udostępnij plan tygodnia" else "Udostępnij plan dnia"))
                                     }
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Eksport do kalendarza (.ics)") },
-                                leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
-                                onClick = { shareMenu = false; showCalendarExport = true }
-                            )
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Eksport do kalendarza (.ics)") },
+                                    leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
+                                    onClick = { shareMenu = false; showCalendarExport = true }
+                                )
+                            }
                         }
                     }
                 }
+            }
+        } }
+    ) { padding ->
+        if (state.selectedClassId == null) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text("Wybierz klasę w Ustawieniach", style = MaterialTheme.typography.bodyLarge)
+            }
+            return@ElektronScaffold
+        }
 
-                // Dni/tygodnie jako strony pionowe: przewijasz listę lekcji, a po dojechaniu
-                // do końca dalsze przeciąganie przynosi następny dzień (na początku - poprzedni).
-                // Strony obok są wyrenderowane z wyprzedzeniem.
-                VerticalPager(
-                    state = pagerState,
-                    beyondViewportPageCount = 1,
-                    userScrollEnabled = false,
-                    key = { if (dayMode) "day-$it" else "week-$it" },
-                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }
-                ) { page ->
-                    val pageModifier = Modifier.fillMaxSize().nestedScroll(edgePaging)
-                    val date = if (dayMode) TimetableViewModel.dayForPage(base, page)
-                        else TimetableViewModel.mondayForPage(base, page)
-                    val monday = date.with(DayOfWeek.MONDAY)
-                    val week = key(monday, state.selectedClassId) {
-                        val flow = remember { viewModel.week(monday) }
-                        val initial = remember { viewModel.cachedWeek(monday) }
-                        val data by flow.collectAsStateWithLifecycle(initialValue = initial)
-                        remember(data) {
-                            data?.takeIf { days -> days.all { day -> day.lessons.all { it.classId == state.selectedClassId } } }
-                        }
-                    }
-                    val loading = week == null || syncingWeek == monday || state.isRefreshing
-                    val pastWeek = TimetableViewModel.isPastWeek(monday, today)
-                    val current = page == pagerState.currentPage
-                    when (mode) {
-                        TimetableViewModel.ViewMode.DAY -> {
-                            val lessons = week?.firstOrNull { it.date == date }?.lessons.orEmpty()
-                            SideEffect { if (current) visiblePlan = VisiblePlan(page, false, date, lessons) }
-                            DayPage(date, date in daysOff, week, clock, loading, pastWeek, pageModifier, noteIndex, editNote) { showDetails(it) }
-                        }
-                        TimetableViewModel.ViewMode.WEEK -> {
-                            val lessons = week.orEmpty().flatMap { it.lessons }
-                            SideEffect { if (current) visiblePlan = VisiblePlan(page, true, monday, lessons) }
-                            // Dzień do pokazania: startowy albo otwarty z lekcji (jump), nie anchorDate - ten po
-                            // przewinięciu tygodnia wskazuje ten sam dzień tygodnia w nowym tygodniu.
-                            WeekPage(week, clock, loading, pastWeek, pageModifier, noteIndex, editNote, jump?.day ?: today, jump?.id) { showDetails(it) }
-                        }
-                    }
+        val edgePaging = rememberEdgePagingConnection(pagerState)
+        val syncingWeek by viewModel.syncingWeek.collectAsStateWithLifecycle()
+        // Dni/tygodnie jako strony pionowe: przewijasz listę lekcji, a po dojechaniu
+        // do końca dalsze przeciąganie przynosi następny dzień (na początku - poprzedni).
+        // Strony obok są wyrenderowane z wyprzedzeniem.
+        VerticalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
+            userScrollEnabled = false,
+            key = { if (dayMode) "day-$it" else "week-$it" },
+            modifier = Modifier.fillMaxSize().padding(padding).graphicsLayer { alpha = fade.value }
+        ) { page ->
+            val pageModifier = Modifier.fillMaxSize().nestedScroll(edgePaging)
+            val date = if (dayMode) TimetableViewModel.dayForPage(base, page)
+                else TimetableViewModel.mondayForPage(base, page)
+            val monday = date.with(DayOfWeek.MONDAY)
+            val week = key(monday, state.selectedClassId) {
+                val flow = remember { viewModel.week(monday) }
+                val initial = remember { viewModel.cachedWeek(monday) }
+                val data by flow.collectAsStateWithLifecycle(initialValue = initial)
+                remember(data) {
+                    data?.takeIf { days -> days.all { day -> day.lessons.all { it.classId == state.selectedClassId } } }
+                }
+            }
+            val loading = week == null || syncingWeek == monday || state.isRefreshing
+            val pastWeek = TimetableViewModel.isPastWeek(monday, today)
+            val current = page == pagerState.currentPage
+            when (mode) {
+                TimetableViewModel.ViewMode.DAY -> {
+                    val lessons = week?.firstOrNull { it.date == date }?.lessons.orEmpty()
+                    SideEffect { if (current) visiblePlan = VisiblePlan(page, false, date, lessons) }
+                    DayPage(date, date in daysOff, week, clock, loading, pastWeek, pageModifier, noteIndex, editNote) { showDetails(it) }
+                }
+                TimetableViewModel.ViewMode.WEEK -> {
+                    val lessons = week.orEmpty().flatMap { it.lessons }
+                    SideEffect { if (current) visiblePlan = VisiblePlan(page, true, monday, lessons) }
+                    // Dzień do pokazania: startowy albo otwarty z lekcji (jump), nie anchorDate - ten po
+                    // przewinięciu tygodnia wskazuje ten sam dzień tygodnia w nowym tygodniu.
+                    WeekPage(week, clock, loading, pastWeek, pageModifier, noteIndex, editNote, jump?.day ?: today, jump?.id) { showDetails(it) }
                 }
             }
         }

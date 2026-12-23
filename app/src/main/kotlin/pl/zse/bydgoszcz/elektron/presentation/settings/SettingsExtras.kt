@@ -2,14 +2,8 @@ package pl.zse.bydgoszcz.elektron.presentation.settings
 
 import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
-import androidx.compose.material3.SliderState
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.semantics.contentDescription
-import kotlin.math.roundToInt
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.material3.Slider
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolClass
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,12 +20,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.AlertDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -108,6 +101,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.saveable.rememberSaveable
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronRadio
 
 // Sekcje Ustawień dodane w 0.6: ekran startowy, przypomnienia, ciche godziny, widżety.
 
@@ -422,7 +417,6 @@ internal fun RemindersSection(current: ReminderSettings, status: LessonReminderS
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WidgetsSection(current: WidgetLook, onChange: (WidgetLook) -> Unit) {
     var choosingTap by rememberSaveable { mutableStateOf(false) }
@@ -438,25 +432,9 @@ internal fun WidgetsSection(current: WidgetLook, onChange: (WidgetLook) -> Unit)
         }
         RowDivider()
         // Suwak pokazuje przezroczystość (0% = pełne tło, 100% = bez tła); zapisujemy krycie.
-        // Widżety odświeżają się po puszczeniu suwaka, nie przy każdym ruchu palca.
-        var transparency by remember(current.opacity) { mutableFloatStateOf((100 - current.opacity).toFloat()) }
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Przezroczystość tła", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text("${transparency.roundToInt()}%", style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PercentRow("Przezroczystość tła", 100 - current.opacity, description = "Przezroczystość tła widżetów") {
+            onChange(current.copy(opacity = 100 - it))
         }
-        val slider = remember { SliderState(transparency, 0, 0f..100f) }
-        SideEffect { if (slider.value != transparency) slider.value = transparency }
-        Slider(
-            state = slider,
-            onValueChange = { transparency = (it / 5f).roundToInt() * 5f },
-            onValueChangeFinished = { onChange(current.copy(opacity = 100 - transparency.roundToInt())) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                .semantics { contentDescription = "Przezroczystość tła widżetów" }
-        )
         RowDivider()
         SwitchRow("Pokazuj salę", current.showRoom) { onChange(current.copy(showRoom = it)) }
         RowDivider()
@@ -543,7 +521,7 @@ internal fun ClassCard(classes: List<SchoolClass>, selectedId: String?, onSelect
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2
                 )
             }
-            if (classes.isNotEmpty()) Text("Zmień", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+            if (classes.isNotEmpty()) Text("Zmień", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, color = colors.primary)
         }
         RowDivider()
         ActionRow("Grupy zajęciowe", leading = Icons.Outlined.Group, supporting = hint("Wybierz swoje zajęcia"), trailingChevron = true, onClick = onOpenGroups)
@@ -561,12 +539,12 @@ internal fun ClassCard(classes: List<SchoolClass>, selectedId: String?, onSelect
             }, onDismiss = { choosing = false })
     }
     pending?.let { target ->
-        AlertDialog(
+        ElektronDialog(
             onDismissRequest = { pendingId = null },
             title = { Text("Zmienić klasę na ${target.fullName}?") },
             text = { Text("Aplikacja pobierze plan i zastępstwa tej klasy i poprosi o wybór grup. Grupy obecnej klasy zostaną zapamiętane.") },
-            confirmButton = { TextButton(onClick = { pendingId = null; onSelect(target.id) }) { Text("Zmień klasę") } },
-            dismissButton = { TextButton(onClick = { pendingId = null }) { Text("Anuluj") } }
+            confirmButton = { ElektronTextButton(onClick = { pendingId = null; onSelect(target.id) }) { Text("Zmień klasę") } },
+            dismissButton = { ElektronTextButton(onClick = { pendingId = null }) { Text("Anuluj") } }
         )
     }
 }
@@ -607,7 +585,7 @@ internal fun <T> ChoiceDialog(
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    ElektronDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -623,13 +601,13 @@ internal fun <T> ChoiceDialog(
                             .padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(selected = value == selected, onClick = null)
+                        ElektronRadio(value == selected)
                         Text(label, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } }
+        confirmButton = { ElektronTextButton(onClick = onDismiss) { Text("Anuluj") } }
     )
 }
 
@@ -637,13 +615,13 @@ internal fun <T> ChoiceDialog(
 @Composable
 internal fun TimeDialog(title: String, initial: LocalTime, onPick: (LocalTime) -> Unit, onDismiss: () -> Unit) {
     val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
-    AlertDialog(
+    ElektronDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         // TimeInput zamiast tarczy zegara - tarcza nie mieści się w oknie na wąskich ekranach.
         text = { TimeInput(state = state) },
-        confirmButton = { TextButton(onClick = { onPick(LocalTime.of(state.hour, state.minute)) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } }
+        confirmButton = { ElektronTextButton(onClick = { onPick(LocalTime.of(state.hour, state.minute)) }) { Text("OK") } },
+        dismissButton = { ElektronTextButton(onClick = onDismiss) { Text("Anuluj") } }
     )
 }
 

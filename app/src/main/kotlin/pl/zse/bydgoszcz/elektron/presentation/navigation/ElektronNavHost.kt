@@ -79,12 +79,28 @@ import pl.zse.bydgoszcz.elektron.presentation.common.useNavigationRail
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.SnackbarHost
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassFade
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.LocalDockInset
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.LocalGlassBackdrop
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassSource
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.rememberGlassBackdrop
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.LocalOverScreen
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.OverScreen
 
 /**
  * Główny układ aplikacji: sekcje jako strony poziomego pagera — przesunięcie palcem
@@ -154,7 +170,7 @@ fun ElektronNavHost(
     }
     var showGroups by rememberSaveable { mutableStateOf(false) }
     var showSubjects by rememberSaveable { mutableStateOf(false) }
-    // Plany szkoły (warstwa jak "Twoje grupy"): SchoolPlansLauncher.LIST - lista, inaczej id planu do otwarcia.
+    // Plany szkoły (warstwa jak "Twoje grupy"): SchoolPlansLauncher.LIST - lista, inaczej plan do otwarcia (ScheduleTarget).
     var schoolPlans by rememberSaveable { mutableStateOf<String?>(null) }
     val overlayOpen = showGroups || showSubjects || schoolPlans != null
 
@@ -243,13 +259,29 @@ fun ElektronNavHost(
         }
     }
 
+    // Motyw "Szkło": treść stron sięga pod pływający pasek i jest widoczna przez szkło paska i panelu "Więcej".
+    val glass = LocalGlass.current != null
+    val pages = if (LocalGlassBackdrop.current != null) rememberGlassBackdrop() else null
+    val pageDragged by pagerState.interactionSource.collectIsDraggedAsState()
+    // Kapsułka zaznaczenia idzie za palcem między zakładkami sąsiednich stron (strony z "Więcej" mają środek tego przycisku).
+    val pillFollow: () -> Float? = follow@{
+        if (!pageDragged) return@follow null
+        val at = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, currentDestinations.lastIndex.toFloat())
+        val from = dock.centerOf(currentDestinations.getOrNull(at.toInt())?.route) ?: return@follow null
+        val to = dock.centerOf(currentDestinations.getOrNull(at.toInt() + 1)?.route) ?: from
+        from + (to - from) * (at - at.toInt())
+    }
+
+    // Szerokie okno (poziomo, tablet): pasek boczny zamiast dolnego, treść wyśrodkowana z ograniczoną szerokością.
+    val rail = useNavigationRail()
     // Przewodnik po prawdziwej aplikacji: kroki zależą od pasku i Przejazdów, przechodzi po zakładkach sam.
+    // Pasek boczny pokazuje wszystkie zakładki, więc nie ma na nim "Więcej".
     val tour = remember { TourState() }
     val latestTourFinished by rememberUpdatedState(onTourFinished)
     tour.stepsProvider = {
         tourSteps(
-            moreEnabled = navPrefs.moreEnabled && MoreMenu.ROUTE in barRoutes && panelRoutes.isNotEmpty(),
-            transitVisible = navPrefs.visible, onBar = { it in barRoutes })
+            moreEnabled = !rail && navPrefs.moreEnabled && MoreMenu.ROUTE in barRoutes && panelRoutes.isNotEmpty(),
+            transitVisible = navPrefs.visible, onBar = { if (rail) shownOnBar(it) else it in barRoutes })
     }
     // Przewodnik przewija zakładki (bez przenikania dalszych - pod przyciemnieniem wyglądało jak mignięcie).
     val slideTo: (String) -> Unit = { route ->
@@ -275,8 +307,6 @@ fun ElektronNavHost(
     CompositionLocalProvider(LocalTour provides tour,
         LocalSchoolPlans provides SchoolPlansLauncher(schoolPlans != null) { schoolPlans = it }) {
     Box(Modifier.fillMaxSize()) {
-        // Szerokie okno (poziomo, tablet): pasek boczny zamiast dolnego, treść wyśrodkowana z ograniczoną szerokością.
-        val rail = useNavigationRail()
         // Plany szkoły w pełni na ekranie (po animacji wejścia): treść pod nimi nie jest rysowana - klatki przewijania
         // planów nie przerysowują zasłoniętych zakładek.
         val plansVisible = remember { MutableTransitionState(false) }
@@ -288,15 +318,27 @@ fun ElektronNavHost(
             // Początek okna zabezpiecza już NavigationRail. Zachowaj przeciwległą krawędź.
             contentWindowInsets = if (rail) ScaffoldDefaults.contentWindowInsets.only(
                 WindowInsetsSides.Vertical + WindowInsetsSides.End) else ScaffoldDefaults.contentWindowInsets,
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = {
+                CompositionLocalProvider(LocalOverScreen provides if (glass) OverScreen(pages) else null) { ElektronSnackbarHost(snackbar) }
+            },
             bottomBar = {
-                if (!rail) ElektronBottomBar(currentRoute, goTo, dock, commitLayout)
+                if (!rail) ElektronBottomBar(currentRoute, goTo, dock, commitLayout, pages, pillFollow)
             }
         ) { padding ->
           Row(Modifier.fillMaxSize()) {
           if (rail) ElektronNavigationRail(
               bottomDestinations.filter { shownOnBar(it.route) }, currentRoute, goTo)
-          val body = Modifier.weight(1f).fillMaxHeight().padding(padding).consumeWindowInsets(padding)
+          // Szklany pasek (a w poziomie kreska gestów) nie zabiera wysokości: strony dostają to miejsce jako odstęp na końcu
+          // list (LocalDockInset).
+          val bottom = padding.calculateBottomPadding()
+          val dockInset = if (glass) bottom else 0.dp
+          // Góra należy do pasków tytułu stron: przewijana treść przechodzi pod nimi aż do górnej krawędzi ekranu.
+          val direction = LocalLayoutDirection.current
+          val start = padding.calculateStartPadding(direction)
+          val end = padding.calculateEndPadding(direction)
+          val around = if (glass) PaddingValues(start, 0.dp, end, 0.dp) else padding
+          val body = Modifier.weight(1f).fillMaxHeight().padding(around)
+              .consumeWindowInsets(if (glass) PaddingValues(start, 0.dp, end, bottom) else padding)
           Box(if (rail) body.consumeWindowInsets(ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Start)) else body) {
             HorizontalPager(
                 state = pagerState,
@@ -311,11 +353,15 @@ fun ElektronNavHost(
                 key = { destinationPageKey(currentDestinations, it) },
                 // consumeWindowInsets: sekcje mają własne Scaffoldy — bez tego dolne wcięcie
                 // (pasek nawigacji) liczyłoby się podwójnie.
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = sectionAlpha.value }
+                // Tło pod stronami: szkło ma pod sobą pełny obraz także na brzegach i przy przenikaniu zakładek.
+                modifier = Modifier.fillMaxSize().then(if (pages == null) Modifier
+                    else Modifier.glassSource(pages).background(MaterialTheme.colorScheme.background))
+                    .graphicsLayer { alpha = sectionAlpha.value }
             ) { page ->
                 CompositionLocalProvider(
                     LocalScreenVisible provides
-                        (pagerState.settledPage == page && !overlayOpen)
+                        (pagerState.settledPage == page && !overlayOpen),
+                    LocalDockInset provides dockInset
                 ) {
                 // Na szerokim ekranie treść nie rozciąga się na całą szerokość (karty po 2400 px były nieczytelne).
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -348,13 +394,14 @@ fun ElektronNavHost(
                 }
                 }
             }
+            if (glass && !rail) GlassFade(MaterialTheme.colorScheme.background, dockInset)
             // Panel "Więcej" nad paskiem (w obszarze treści, więc jego dół to górna krawędź pasku).
-            if (!rail) MorePanel(currentRoute, dock, goTo, commitLayout)
+            if (!rail) MorePanel(currentRoute, dock, goTo, commitLayout, pages, dockInset)
           }
           }
         }
         // Przeciągana ikona ponad paskiem i panelem.
-        if (!rail) DockDragLayer(dock, currentRoute)
+        if (!rail) DockDragLayer(dock, currentRoute, pages)
 
         AnimatedVisibility(
             visible = showGroups,
@@ -396,7 +443,7 @@ fun ElektronNavHost(
                 awaitPointerEventScope { while (true) awaitPointerEvent() }
             }) {
                 key(shownPlans) {
-                    SchoolPlansScreen(initialId = shownPlans?.takeIf { it != SchoolPlansLauncher.LIST }) { schoolPlans = null }
+                    SchoolPlansScreen(initialPlan = shownPlans?.takeIf { it != SchoolPlansLauncher.LIST }) { schoolPlans = null }
                 }
             }
         }

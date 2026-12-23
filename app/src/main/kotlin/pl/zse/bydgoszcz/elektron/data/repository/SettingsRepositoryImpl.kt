@@ -46,6 +46,7 @@ import javax.inject.Singleton
 import pl.zse.bydgoszcz.elektron.domain.model.BaseLook
 import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColor
+import pl.zse.bydgoszcz.elektron.domain.model.GlassSetting
 
 // Uszkodzony plik ustawień (np. przerwany zapis) - zaczynamy od domyślnych zamiast wysypywać
 // każdy ekran, widżet i worker czytający ustawienia.
@@ -122,6 +123,8 @@ class SettingsRepositoryImpl internal constructor(
         val NOTIFY_NOTICES = booleanPreferencesKey("notify_notices")
         val SHOW_NOTICES = booleanPreferencesKey("show_notices")
         val SHOW_HINTS = booleanPreferencesKey("show_hints")
+        val GLASS_THEME = booleanPreferencesKey("glass_theme")
+        val GLASS_TRANSPARENCY = intPreferencesKey("glass_transparency")
         val LIVE_HIDDEN_DAY = longPreferencesKey("live_hidden_day")
         val TOUR_PENDING = booleanPreferencesKey("tour_pending")
         fun groups(classId: String) = stringPreferencesKey("groups_$classId")
@@ -355,6 +358,17 @@ class SettingsRepositoryImpl internal constructor(
     override val showHints: Flow<Boolean> = prefs.map { it[Keys.SHOW_HINTS] ?: true }.distinctUntilChanged()
     override suspend fun setShowHints(enabled: Boolean) {
         safeEdit { it[Keys.SHOW_HINTS] = enabled }
+    }
+
+    override val glass: Flow<GlassSetting> = prefs.map {
+        GlassSetting(it[Keys.GLASS_THEME] ?: false,
+            (it[Keys.GLASS_TRANSPARENCY] ?: GlassSetting.DEFAULT_TRANSPARENCY).coerceIn(0, 100))
+    }.distinctUntilChanged()
+    override suspend fun setGlassEnabled(enabled: Boolean) {
+        safeEdit { it[Keys.GLASS_THEME] = enabled }
+    }
+    override suspend fun setGlassTransparency(percent: Int) {
+        safeEdit { it[Keys.GLASS_TRANSPARENCY] = percent.coerceIn(0, 100) }
     }
 
     override val notifyUpdates: Flow<Boolean> = prefs.map { it[Keys.NOTIFY_UPDATES] ?: false }.distinctUntilChanged()

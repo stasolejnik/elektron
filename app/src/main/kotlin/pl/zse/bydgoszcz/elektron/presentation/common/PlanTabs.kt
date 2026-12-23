@@ -7,17 +7,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
 
 /** Obie etykiety pozostają w jednym wierszu również przy powiększonej czcionce. */
 @Composable
@@ -27,8 +25,13 @@ internal fun PlanModeSwitch(week: Boolean, onSelect: (Boolean) -> Unit, modifier
 
 @Composable
 internal fun PlanTabs(labels: List<String>, index: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+    LocalGlass.current?.let { glass ->
+        GlassSegments(glass, labels, index, onSelect, modifier, Role.Tab)
+        return
+    }
     val colors = MaterialTheme.colorScheme
-    val textSize = remember { TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 15.sp, stepSize = 0.5.sp) }
+    val font = MaterialTheme.typography.labelLarge
+    val textSize = rememberSameTextSize(labels, font)
     Row(modifier.selectableGroup().background(colors.surfaceContainerHighest, MaterialTheme.shapes.large)) {
         labels.forEachIndexed { option, title ->
             val selected = option == index
@@ -38,11 +41,11 @@ internal fun PlanTabs(labels: List<String>, index: Int, onSelect: (Int) -> Unit,
                     .selectable(selected, role = Role.Tab, onClick = { onSelect(option) })
                     .padding(4.dp)
                     .then(if (selected) Modifier.background(colors.primary, MaterialTheme.shapes.medium) else Modifier)
-                    .padding(horizontal = 2.dp, vertical = 4.dp),
+                    .padding(4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(title,
-                    style = MaterialTheme.typography.labelLarge, maxLines = 1, autoSize = textSize,
+                    style = font, maxLines = 1, autoSize = textSize,
                     color = if (selected) colors.onPrimary else colors.onSurfaceVariant)
             }
         }

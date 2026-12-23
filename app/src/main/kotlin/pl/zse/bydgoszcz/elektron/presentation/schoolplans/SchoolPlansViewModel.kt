@@ -37,11 +37,17 @@ import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 
 /**
  * Plany nauczycieli i sal oraz wolne sale. Listy nauczycieli i sal pochodzą z listy planów zapisanej przy
  * synchronizacji; same plany - z sieci na żądanie ([SchoolSchedulesRepository], zapis na dobę).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SchoolPlansViewModel @Inject constructor(
     private val timetable: TimetableRepository,
@@ -145,6 +151,13 @@ class SchoolPlansViewModel @Inject constructor(
                 _changes.value = days
                 if (date != null && changed && batch != null) selectDay(date)
             }
+        }
+        // Zastępstwa pobrane przy otwartej liście: sala, do której przeniesiono zajęcia, od razu z niej znika.
+        viewModelScope.launch {
+            _free.map { it.date }.distinctUntilChanged()
+                .flatMapLatest { date -> if (date == null) emptyFlow() else substitutions.observeForDay(date).distinctUntilChanged().drop(1) }
+                .catch { Log.w(TAG, "Nie udało się odczytać zastępstw") }
+                .collect { recompute() }
         }
     }
 

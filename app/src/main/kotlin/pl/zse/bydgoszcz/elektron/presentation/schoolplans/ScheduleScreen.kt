@@ -1,74 +1,87 @@
 package pl.zse.bydgoszcz.elektron.presentation.schoolplans
 
-import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
-import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
-import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
-import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
-import pl.zse.bydgoszcz.elektron.presentation.common.PlanModeSwitch
-import pl.zse.bydgoszcz.elektron.presentation.common.LessonNumber
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import kotlinx.coroutines.launch
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import pl.zse.bydgoszcz.elektron.data.remote.sources.zse.SchoolEndpoints
-import pl.zse.bydgoszcz.elektron.domain.model.LessonClock
-import pl.zse.bydgoszcz.elektron.domain.model.ScheduleSubstitutions
-import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
-import pl.zse.bydgoszcz.elektron.domain.model.SchoolSchedule
-import pl.zse.bydgoszcz.elektron.domain.model.ScheduleLesson
-import pl.zse.bydgoszcz.elektron.domain.util.AppClock
-import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
-import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import pl.zse.bydgoszcz.elektron.data.remote.sources.zse.SchoolEndpoints
 import pl.zse.bydgoszcz.elektron.data.repository.SchoolSchedulesRepository
+import pl.zse.bydgoszcz.elektron.domain.model.DateTexts
 import pl.zse.bydgoszcz.elektron.domain.model.DayOfWeek
 import pl.zse.bydgoszcz.elektron.domain.model.Lesson
+import pl.zse.bydgoszcz.elektron.domain.model.LessonClock
 import pl.zse.bydgoszcz.elektron.domain.model.LessonGroup
+import pl.zse.bydgoszcz.elektron.domain.model.ScheduleLesson
+import pl.zse.bydgoszcz.elektron.domain.model.ScheduleSubstitutions
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
+import pl.zse.bydgoszcz.elektron.domain.model.SchoolSchedule
+import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
 import pl.zse.bydgoszcz.elektron.domain.model.Substitution
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
+import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronScaffold
+import pl.zse.bydgoszcz.elektron.presentation.common.LessonNumber
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalTopInset
+import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
+import pl.zse.bydgoszcz.elektron.presentation.common.PlanModeSwitch
+import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassIcons
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassGap
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberTitleSize
+import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
 import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel
 import pl.zse.bydgoszcz.elektron.presentation.timetable.WeekGrid
 import pl.zse.bydgoszcz.elektron.presentation.timetable.rememberEdgePagingConnection
-import kotlinx.coroutines.flow.Flow
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.text.buildAnnotatedString
 
 // Plan nauczyciela albo sali: nagłówek, Dzień/Tydzień, dni i tygodnie przewijane jak w zakładce Plan.
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScheduleScreen(
     vm: SchoolPlansViewModel, target: ScheduleTarget, weekMode: Boolean, onWeekMode: (Boolean) -> Unit,
-    onBack: () -> Unit, onOpen: (ScheduleTarget) -> Unit
+    onBack: () -> Unit,
+    /** Kolejny plan ze szczegółów lekcji i ten plan z oglądanym dniem (do niego wraca Wstecz). */
+    onOpen: (ScheduleTarget, ScheduleTarget) -> Unit
 ) {
     val id = target.id
     val context = LocalContext.current
@@ -82,6 +95,7 @@ internal fun ScheduleScreen(
     val namesById = remember(teachers, aliases) {
         teachers.orEmpty().associate { it.id to (aliases.names[it.name] ?: it.name) }
     }
+    val teacherName: (String) -> String? = namesById::get
     val person = teachers?.firstOrNull { it.id == id }
     val alias = person?.let { aliases.names[it.name] }
     val place = rooms?.firstOrNull { it.id == id }
@@ -96,98 +110,124 @@ internal fun ScheduleScreen(
         place != null -> listOfNotNull(place.description?.let(::roomDescription) ?: "Sala", place.guardians?.let { "opiekun: $it" }).joinToString(" · ")
         else -> null
     }
+    val ready = state as? SchoolPlansViewModel.ScheduleState.Ready
+    val pages = ready?.let { rememberSchedulePages(it.loaded.schedule, target, changes[AppClock.today()], weekMode) }
 
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz") }
-        Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-            subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
-        }
-        val refreshing = (state as? SchoolPlansViewModel.ScheduleState.Ready)?.refreshing == true || state is SchoolPlansViewModel.ScheduleState.Loading
-        IconButton(onClick = { vm.open(id, force = true) }, enabled = !refreshing) {
-            if (refreshing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Icon(Icons.Filled.Refresh, contentDescription = "Odśwież plan")
-        }
-        IconButton(onClick = {
-            SafeUrls.open(context, if (kind == SchoolSchedule.Kind.TEACHER) SchoolEndpoints.Timetable.teacherPlan(id) else SchoolEndpoints.Timetable.roomPlan(id))
-        }) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Otwórz na stronie szkoły") }
-    }
-
-    val today = AppClock.today()
-    when (state) {
-        SchoolPlansViewModel.ScheduleState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        is SchoolPlansViewModel.ScheduleState.Failed -> Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Nie udało się pobrać planu. ${state.message}", style = MaterialTheme.typography.bodyMedium)
-            PagingButton("Spróbuj ponownie", retry = true) { vm.open(id, force = true) }
-        }
-        is SchoolPlansViewModel.ScheduleState.Ready -> {
-            val loaded = state.loaded
-            val schedule = loaded.schedule
-            val teacherName: (String) -> String? = namesById::get
-            // Dzień startowy: z wolnych sal, dziś, a po ostatniej lekcji tego planu - następny dzień nauki (jak w zakładce Plan).
-            val base = remember(target.encoded, schedule.id, changes[today]) {
-                val bells = schedule.forDay(changes[today]).bells
-                val lastBell = bells.values.maxOfOrNull { it.second }
-                    ?: LocalTime.MIN.takeIf { schedule.bells.isNotEmpty() }
-                target.date ?: TimetableViewModel.preferredDay(today, AppClock.time(), lastBell)
-            }
-            // Ostatnio oglądany dzień - przełączenie Dzień/Tydzień zostaje przy nim.
-            var anchor by rememberSaveable(target.encoded) { mutableLongStateOf(base.toEpochDay()) }
-            // Szczegóły lekcji (dotknięcie w dniu albo tygodniu): "dzień epoki|numer lekcji".
-            var details by rememberSaveable(target.encoded) { mutableStateOf<String?>(null) }
-            details?.let { d ->
-                val date = LocalDate.ofEpochDay(d.substringBefore('|').toLong())
-                val number = d.substringAfter('|').toInt()
-                val adjusted = remember(schedule, changes[date]) { schedule.forDay(changes[date]) }
-                if (number !in adjusted.bells) LaunchedEffect(d) { details = null }
-                else ScheduleLessonSheet(adjusted, date, number, owner = place?.label?.let(::roomShort) ?: title, teacherName = teacherName,
-                    substitutions = vm::substitutions,
-                    onOpen = { other -> details = null; onOpen(ScheduleTarget(other)) }, onDismiss = { details = null })
-            }
-            key(weekMode) {
-                val initial = if (weekMode) TimetableViewModel.pageForWeek(base, LocalDate.ofEpochDay(anchor))
-                    else TimetableViewModel.pageForDay(base, LocalDate.ofEpochDay(anchor))
-                val pager = rememberPagerState(initialPage = initial) { TimetableViewModel.PAGE_COUNT }
-                val scope = rememberCoroutineScope()
-                LaunchedEffect(pager.settledPage) {
-                    anchor = (if (weekMode) TimetableViewModel.mondayForPage(base, pager.settledPage).let { m ->
-                        LocalDate.ofEpochDay(anchor).let { a -> m.plusDays((a.dayOfWeek.value - 1L).coerceIn(0, 4)) } }
-                        else TimetableViewModel.dayForPage(base, pager.settledPage)).toEpochDay()
+    ElektronScaffold(topBar = { PlansTopBar {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp + glassGap(6.dp), end = 4.dp + glassGap(6.dp), top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlassIcons { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz") } }
+            Column(Modifier.weight(1f).padding(start = 4.dp + glassGap(6.dp), end = glassGap(8.dp))) {
+                // Przy największych literach na małym ekranie tytuł maleje, zamiast się urywać ("Adamc…"). Zwykłe nazwisko
+                // zostaje w jednej linii, dwie są na dłuższe własne nazwy.
+                val font = MaterialTheme.typography.headlineSmall
+                Text(title, style = font, fontWeight = FontWeight.SemiBold, maxLines = if (title.length < 18) 1 else 2,
+                    overflow = TextOverflow.Ellipsis, autoSize = rememberTitleSize(font), modifier = Modifier.semantics { heading() })
+                subtitle?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
                 }
-                // Dzień / Tydzień i strzałki poprzedni / następny - jak w zakładce Plan.
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PlanModeSwitch(weekMode, onWeekMode, Modifier.weight(1f))
-                    IconButton(enabled = pager.currentPage > 0,
-                        onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage - 1).coerceAtLeast(0)) } }) {
-                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = if (weekMode) "Poprzedni tydzień" else "Poprzedni dzień")
-                    }
-                    IconButton(enabled = pager.currentPage < pager.pageCount - 1,
-                        onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage + 1).coerceAtMost(pager.pageCount - 1)) } }) {
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = if (weekMode) "Następny tydzień" else "Następny dzień")
-                    }
+            }
+            val refreshing = ready?.refreshing == true || state is SchoolPlansViewModel.ScheduleState.Loading
+            GlassIcons {
+                IconButton(onClick = { vm.open(id, force = true) }, enabled = !refreshing) {
+                    if (refreshing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Filled.Refresh, contentDescription = "Odśwież plan")
                 }
-                val home: () -> Unit = { scope.launch { pager.animateScrollToPage(
-                    if (weekMode) TimetableViewModel.pageForWeek(base, base) else TimetableViewModel.pageForDay(base, base)) } }
-                val edgePaging = rememberEdgePagingConnection(pager)
+                IconButton(onClick = {
+                    SafeUrls.open(context, if (kind == SchoolSchedule.Kind.TEACHER) SchoolEndpoints.Timetable.teacherPlan(id) else SchoolEndpoints.Timetable.roomPlan(id))
+                }) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Otwórz na stronie szkoły") }
+            }
+        }
+        // Dzień / Tydzień i strzałki poprzedni / następny - jak w zakładce Plan.
+        if (pages != null) Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp + glassGap(6.dp), top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            PlanModeSwitch(weekMode, onWeekMode, Modifier.weight(1f))
+            GlassIcons(Modifier.padding(start = glassGap(8.dp)), inset = 0.dp) {
+                IconButton(enabled = pages.pager.currentPage > 0, onClick = { pages.turn(-1) }) {
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = if (weekMode) "Poprzedni tydzień" else "Poprzedni dzień")
+                }
+                IconButton(enabled = pages.pager.currentPage < pages.pager.pageCount - 1, onClick = { pages.turn(1) }) {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = if (weekMode) "Następny tydzień" else "Następny dzień")
+                }
+            }
+        }
+    } }) { padding ->
+        when (state) {
+            SchoolPlansViewModel.ScheduleState.Loading -> Box(Modifier.fillMaxSize().padding(padding).padding(top = LocalTopInset.current),
+                contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            is SchoolPlansViewModel.ScheduleState.Failed -> Column(
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(screenPadding(top = 16.dp, bottom = 16.dp)),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Nie udało się pobrać planu. ${state.message}", style = MaterialTheme.typography.bodyMedium)
+                PagingButton("Spróbuj ponownie", retry = true) { vm.open(id, force = true) }
+            }
+            is SchoolPlansViewModel.ScheduleState.Ready -> if (pages != null) {
+                val loaded = state.loaded
+                val schedule = loaded.schedule
+                // Szczegóły lekcji (dotknięcie w dniu albo tygodniu): "dzień epoki|numer lekcji".
+                var details by rememberSaveable(target.encoded) { mutableStateOf<String?>(null) }
+                details?.let { d ->
+                    val date = LocalDate.ofEpochDay(d.substringBefore('|').toLong())
+                    val number = d.substringAfter('|').toInt()
+                    val adjusted = remember(schedule, changes[date]) { schedule.forDay(changes[date]) }
+                    if (number !in adjusted.bells) LaunchedEffect(d) { details = null }
+                    else ScheduleLessonSheet(adjusted, date, number, owner = place?.label?.let(::roomShort) ?: title, teacherName = teacherName,
+                        substitutions = vm::substitutions,
+                        onOpen = { other -> details = null; onOpen(ScheduleTarget(other, date), target.copy(seen = date)) }, onDismiss = { details = null })
+                }
+                val edgePaging = rememberEdgePagingConnection(pages.pager)
                 // Dni / tygodnie jako strony pionowe: po dojechaniu do końca listy dalsze przeciągnięcie przynosi następny
                 // dzień (na początku - poprzedni), tak samo jak w planie ucznia.
-                VerticalPager(state = pager, beyondViewportPageCount = 1, userScrollEnabled = false, key = { it },
-                    modifier = Modifier.fillMaxSize()) { page ->
-                    val pageModifier = Modifier.fillMaxSize().nestedScroll(edgePaging)
-                    if (weekMode) {
-                        val monday = TimetableViewModel.mondayForPage(base, page)
-                        ScheduleWeek(schedule, monday, changes, focusDate = target.date, modifier = pageModifier, onHeading = home,
-                            onLesson = { number, d -> details = "${monday.plusDays(d - 1L).toEpochDay()}|$number" })
-                    } else {
-                        val date = TimetableViewModel.dayForPage(base, page)
-                        ScheduleDay(loaded, date, changes[date], focus = target.number?.takeIf { date == target.date }, teacherName = teacherName,
-                            substitutions = vm::substitutions, roomLabel = place?.label,
-                            onLesson = { number -> details = "${date.toEpochDay()}|$number" }, onHeading = home, modifier = pageModifier)
+                key(weekMode) {
+                    VerticalPager(state = pages.pager, beyondViewportPageCount = 1, userScrollEnabled = false, key = { it },
+                        modifier = Modifier.fillMaxSize().padding(padding)) { page ->
+                        val pageModifier = Modifier.fillMaxSize().nestedScroll(edgePaging)
+                        if (weekMode) {
+                            val monday = TimetableViewModel.mondayForPage(pages.base, page)
+                            ScheduleWeek(schedule, monday, changes, focusDate = target.date, modifier = pageModifier, onHeading = pages::home,
+                                onLesson = { number, d -> details = "${monday.plusDays(d - 1L).toEpochDay()}|$number" })
+                        } else {
+                            val date = TimetableViewModel.dayForPage(pages.base, page)
+                            ScheduleDay(loaded, date, changes[date], focus = target.number?.takeIf { date == target.date }, teacherName = teacherName,
+                                substitutions = vm::substitutions, roomLabel = place?.label,
+                                onLesson = { number -> details = "${date.toEpochDay()}|$number" }, onHeading = pages::home, modifier = pageModifier)
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** Dni albo tygodnie planu jako strony. [base] - dzień startowy, od niego liczone są numery stron. */
+private class SchedulePages(val base: LocalDate, val week: Boolean, val pager: PagerState, private val scope: CoroutineScope) {
+    fun turn(by: Int) { scope.launch { pager.animateScrollToPage((pager.currentPage + by).coerceIn(0, pager.pageCount - 1)) } }
+    /** Dotknięcie nagłówka dnia albo tygodnia: powrót do dnia startowego. */
+    fun home() {
+        scope.launch { pager.animateScrollToPage(if (week) TimetableViewModel.pageForWeek(base, base) else TimetableViewModel.pageForDay(base, base)) }
+    }
+}
+
+@Composable
+private fun rememberSchedulePages(schedule: SchoolSchedule, target: ScheduleTarget, change: ShortenedLessons.Day?, weekMode: Boolean): SchedulePages {
+    val today = AppClock.today()
+    // Dzień startowy: z wolnych sal albo ze szczegółów lekcji, dziś, a po ostatniej lekcji tego planu - następny dzień
+    // nauki (jak w zakładce Plan).
+    val base = remember(target.encoded, schedule.id, change) {
+        val lastBell = schedule.forDay(change).bells.values.maxOfOrNull { it.second } ?: LocalTime.MIN.takeIf { schedule.bells.isNotEmpty() }
+        target.date ?: TimetableViewModel.preferredDay(today, AppClock.time(), lastBell)
+    }
+    // Ostatnio oglądany dzień - przełączenie Dzień/Tydzień i powrót z kolejnego planu zostają przy nim.
+    var anchor by rememberSaveable(target.encoded) { mutableLongStateOf((target.seen ?: base).toEpochDay()) }
+    val scope = rememberCoroutineScope()
+    return key(target.encoded, weekMode) {
+        val initial = LocalDate.ofEpochDay(anchor)
+        val pager = rememberPagerState(if (weekMode) TimetableViewModel.pageForWeek(base, initial) else TimetableViewModel.pageForDay(base, initial)) { TimetableViewModel.PAGE_COUNT }
+        LaunchedEffect(pager.settledPage) {
+            anchor = (if (weekMode) TimetableViewModel.mondayForPage(base, pager.settledPage).let { m ->
+                LocalDate.ofEpochDay(anchor).let { a -> m.plusDays((a.dayOfWeek.value - 1L).coerceIn(0, 4)) } }
+                else TimetableViewModel.dayForPage(base, pager.settledPage)).toEpochDay()
+        }
+        remember(base, pager) { SchedulePages(base, weekMode, pager, scope) }
     }
 }
 
@@ -230,7 +270,7 @@ private fun ScheduleDay(
         } }
         if (index >= 0) listState.scrollToItem(index + 1, scrollOffset = -40)
     }
-    LazyColumn(modifier, state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+    LazyColumn(modifier, state = listState, contentPadding = screenPadding(horizontal = 12.dp, top = 4.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item(key = "summary") {
             val lessons = rows.filterIsInstance<SchoolSchedule.Row.Lessons>()
@@ -282,7 +322,8 @@ private fun ScheduleDay(
 private fun MovedRow(number: Int, bell: Pair<LocalTime, LocalTime>?, subs: List<Substitution>) {
     val colors = MaterialTheme.colorScheme
     Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer)) {
+        colors = CardDefaults.cardColors(containerColor = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer),
+        border = glassBorder()) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             LessonNumber(number, substitution = true)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -323,7 +364,7 @@ private fun GapRow(gap: SchoolSchedule.Row.Gap, schedule: SchoolSchedule, focuse
     Surface(
         shape = MaterialTheme.shapes.large,
         color = if (focused) colors.secondaryContainer else Color.Transparent,
-        border = if (focused) null else BorderStroke(1.dp, colors.outlineVariant),
+        border = if (focused) glassBorder() else BorderStroke(1.dp, colors.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -344,7 +385,7 @@ private fun ScheduleWeek(
     onLesson: (number: Int, day: Int) -> Unit
 ) {
     val week = remember(schedule, monday, changes) { weekColumns(schedule, monday, changes) }
-    Column(modifier.padding(top = 4.dp)) {
+    Column(modifier.padding(top = 4.dp + LocalTopInset.current)) {
         Box(Modifier.padding(horizontal = 12.dp)) {
             DayHeading("Tydzień", "${monday.format(DM)} - ${monday.plusDays(4).format(DM)}", onHeading)
         }
@@ -405,7 +446,7 @@ private fun LessonRow(
         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).then(open).semantics(mergeDescendants = true) {},
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = bg, contentColor = fg),
-        border = if (ongoing) BorderStroke(1.5.dp, emphasis) else null
+        border = if (ongoing) BorderStroke(1.5.dp, emphasis) else glassBorder()
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {

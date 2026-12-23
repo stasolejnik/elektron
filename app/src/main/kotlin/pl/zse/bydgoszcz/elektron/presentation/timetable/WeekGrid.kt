@@ -66,6 +66,9 @@ import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.rememberTextMeasurer
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.LocalDockInset
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassRim
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
 
 /** Przy dużej czcionce rośnie też liczba wierszy potrzebna na nazwę w wąskiej kolumnie. */
 private fun minuteHeight(scale: Float): Dp = (1.15f * (1f + 2f * (scale.coerceIn(1f, 2f) - 1f))).dp
@@ -117,7 +120,7 @@ internal fun WeekGrid(
         WeekHeader(days, today)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         // Margines pod siatką - ostatnią lekcję da się przewinąć nad pasek nawigacji.
-        Row(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).padding(bottom = 24.dp)) {
+        Row(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).padding(bottom = 24.dp + LocalDockInset.current)) {
             TimeColumn(startMin, endMin, perMinute)
             days.forEach { day ->
                 DayGridColumn(
@@ -310,8 +313,10 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
         others.forEach { append(", $it") }
         release?.let { append(", ${it.label}") }
     }
+    // W motywie "Szkło" kafelek ma większe zaokrąglenia i cienką, jasną krawędź, jak karty.
+    val shape = RoundedCornerShape(if (LocalGlass.current == null) 6.dp else 10.dp)
     Row(
-        modifier.padding(horizontal = 2.dp, vertical = 1.dp).clip(RoundedCornerShape(6.dp)).background(bg)
+        modifier.padding(horizontal = 2.dp, vertical = 1.dp).clip(shape).background(bg).glassRim(shape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Dodaj lub edytuj notatkę").semantics(mergeDescendants = true) { contentDescription = description }
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(bar))

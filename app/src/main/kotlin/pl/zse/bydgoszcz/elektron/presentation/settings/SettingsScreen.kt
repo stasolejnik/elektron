@@ -2,9 +2,6 @@ package pl.zse.bydgoszcz.elektron.presentation.settings
 
 
 import pl.zse.bydgoszcz.elektron.presentation.common.hint
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
@@ -15,14 +12,9 @@ import pl.zse.bydgoszcz.elektron.crash.CrashReport
 import android.os.Build
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +46,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.saveable.rememberSaveable
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSegments
 
 internal const val REPO_URL = "https://github.com/stasolejnik/elektron"
 internal const val PRIVACY_URL = "https://github.com/stasolejnik/elektron/blob/main/PRYWATNOSC.md"
@@ -106,6 +99,7 @@ fun SettingsScreen(
         ReportDialog(
             title = "Zgłoś problem",
             intro = "Opisz w wiadomości, co nie działa. Raport techniczny poniżej zostanie dołączony.",
+            contents = "wersję aplikacji, model telefonu, wybraną klasę, stan synchronizacji i ostatnie logi aplikacji",
             report = report,
             issueUrl = CrashReport.feedbackUrl(
                 BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.FLAVOR,
@@ -187,23 +181,9 @@ fun SettingsScreen(
                     item(key = "look") {
                         GroupedSection("Wygląd", icon = Icons.Outlined.Palette,
                             footer = hint("Kolory dotyczą też widżetów.")) {
-                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                                val options = listOf(ThemeMode.SYSTEM to "Auto", ThemeMode.LIGHT to "Jasny", ThemeMode.DARK to "Ciemny")
-                                options.forEachIndexed { i, (mode, label) ->
-                                    SegmentedButton(
-                                        selected = state.themeMode == mode,
-                                        onClick = { viewModel.setTheme(mode) },
-                                        shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                                        icon = {}
-                                    ) {
-                                        // Przy dużych literach nazwa maleje zamiast dzielić się na dwie linie ("Ciem-ny").
-                                        val size = LocalTextStyle.current.fontSize
-                                        Text(label, maxLines = 1, autoSize = remember(size) {
-                                            TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = size, stepSize = 0.5.sp)
-                                        })
-                                    }
-                                }
-                            }
+                            val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
+                            ElektronSegments(listOf("Auto", "Jasny", "Ciemny"), modes.indexOf(state.themeMode), { viewModel.setTheme(modes[it]) },
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
                             // Kolory akcentu i wyglądy zawsze widoczne. Przy kolorach z tapety żaden nie jest
                             // zaznaczony, a wybór wyłącza kolory z tapety.
                             RowDivider()
@@ -222,6 +202,9 @@ fun SettingsScreen(
                                 SwitchRow("Kolory z tapety", state.dynamicColor, supporting = hint("Zastępują wybrane tło i akcent")) { viewModel.setDynamicColor(it) }
                             }
                         }
+                    }
+                    item(key = "glass") {
+                        GlassSection(state.glass, viewModel::setGlassEnabled, viewModel::setGlassTransparency)
                     }
                     item(key = "substitution_color") {
                         GroupedSection("Zastępstwa", footer = hint("Kolor zastępstw działa też przy kolorach z tapety.")) {

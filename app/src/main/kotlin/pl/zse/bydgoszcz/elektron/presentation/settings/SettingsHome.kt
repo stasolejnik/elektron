@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,7 +26,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -74,6 +72,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.rememberTopAppBarState
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronScaffold
+import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassRim
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 
 
 // Lista kategorii Ustawień (karta klasy i grup na górze) i szkielet strony kategorii.
@@ -83,9 +89,8 @@ import androidx.compose.material3.rememberTopAppBarState
 @Composable
 internal fun SettingsSubpage(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
+    ElektronScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             LargeTitleBar(title = title, scrollBehavior = scrollBehavior, navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -97,7 +102,7 @@ internal fun SettingsSubpage(title: String, onBack: () -> Unit, content: LazyLis
         CompositionLocalProvider(LocalSectionPageTitle provides title) {
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+                contentPadding = screenPadding(top = 8.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp),
                 content = content
             )
@@ -120,25 +125,37 @@ internal fun SettingsHome(
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(barState)
     val ctx = LocalContext.current
-    // Przewodnik: wskazywana kategoria na ekranie (lista mogła być przewinięta albo O aplikacji jest niżej).
-    val tourTarget = LocalTour.current?.currentTarget
+    // Przewodnik: wskazywana kategoria w całości na ekranie. W poziomie i przy dużych literach zwykle trzeba do niej przewinąć.
+    val tour = LocalTour.current
+    val tourTarget = tour?.currentTarget
+    val list = remember { mutableStateOf<LayoutCoordinates?>(null) }
     LaunchedEffect(tourTarget) {
-        when (tourTarget) {
-            "settings:class" -> listState.animateScrollToItem(0)
-            "settings:about" -> listState.animateScrollToItem(2)
-            "settings:notifications", "settings:look", "settings:widgets" ->
-                if (listState.firstVisibleItemIndex > 1) listState.animateScrollToItem(1)
+        val group = when (tourTarget) {
+            "settings:class" -> 0
+            "settings:notifications", "settings:look", "settings:widgets" -> 1
+            "settings:about" -> 2
+            else -> return@LaunchedEffect
         }
+        if (group == 0 || listState.layoutInfo.visibleItemsInfo.none { it.index == group }) listState.animateScrollToItem(group)
+        withFrameNanos { }
+        val view = list.value?.takeIf { it.isAttached } ?: return@LaunchedEffect
+        val row = tour.placeOf(tourTarget) ?: return@LaunchedEffect
+        val top = view.localPositionOf(row, Offset.Zero).y
+        val info = listState.layoutInfo
+        val start = info.beforeContentPadding
+        val end = info.viewportSize.height - info.afterContentPadding
+        // Tylko tyle, ile brakuje: wiersz staje przy krawędzi, więc obok zostaje najwięcej miejsca na dymek.
+        val move = if (top < start) top - start else (top + row.size.height - end).coerceAtLeast(0f)
+        if (move != 0f) listState.animateScrollBy(move)
     }
-    Scaffold(
+    ElektronScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
         topBar = { LargeTitleBar(title = "Ustawienia", scrollBehavior = scrollBehavior) }
     ) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding).revealWhen(state.ready),
+            Modifier.fillMaxSize().padding(padding).onGloballyPositioned { list.value = it }.revealWhen(state.ready),
             state = listState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+            contentPadding = screenPadding(top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             // Klasa i grupy osobno, na samej górze - od nich zależy wszystko inne.
@@ -163,9 +180,10 @@ internal fun SettingsHome(
                     CategoryDivider()
                     val wallpaper = state.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     val theme = when (state.themeMode) { ThemeMode.SYSTEM -> "Auto"; ThemeMode.LIGHT -> "Jasny"; ThemeMode.DARK -> "Ciemny" }
+                    val colors = if (wallpaper) listOf("kolory z tapety")
+                        else listOf(ACCENT_LABELS[state.accent.color].orEmpty().lowercase(), LOOK_LABELS[state.baseLook.look].orEmpty().lowercase())
                     CategoryRow(Icons.Outlined.Palette, "Wygląd", modifier = Modifier.tourTarget("settings:look"), summary =
-                        if (wallpaper) "$theme · kolory z tapety"
-                        else "$theme · ${ACCENT_LABELS[state.accent.color].orEmpty().lowercase()} · ${LOOK_LABELS[state.baseLook.look].orEmpty().lowercase()}") { onOpen(SettingsPage.LOOK) }
+                        (listOfNotNull(theme, "szkło".takeIf { state.glass.enabled }) + colors).joinToString(" · ")) { onOpen(SettingsPage.LOOK) }
                     CategoryDivider()
                     CategoryRow(Icons.Outlined.CalendarMonth, "Plan lekcji", "Przedmioty, nauczyciele, kolory") { onOpen(SettingsPage.PLAN) }
                     CategoryDivider()
@@ -213,7 +231,7 @@ internal fun CategoryRow(icon: ImageVector, title: String, summary: String,
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Jeden spokojny kolor (tło wyróżnienia w kolorze akcentu) zamiast osobnej barwy dla każdej kategorii.
-        Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(colors.secondaryContainer),
+        Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(colors.secondaryContainer).glassRim(RoundedCornerShape(9.dp)),
             contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = colors.onSecondaryContainer, modifier = Modifier.size(19.dp))
         }

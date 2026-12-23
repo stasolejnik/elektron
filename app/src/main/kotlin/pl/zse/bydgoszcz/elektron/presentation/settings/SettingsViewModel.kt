@@ -44,6 +44,8 @@ import pl.zse.bydgoszcz.elektron.work.LiveLessonScheduler
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import pl.zse.bydgoszcz.elektron.domain.model.GlassSetting
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassSupport
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -163,7 +165,8 @@ class SettingsViewModel @Inject constructor(
                 "Klasa" to className,
                 "Ostatnia udana synchronizacja" to (lastSync?.atZone(ZoneId.systemDefault())
                     ?.toLocalDateTime()?.withNano(0)?.toString()?.replace('T', ' ') ?: "brak"),
-                "Ostatni błąd synchronizacji" to (lastError ?: "brak")
+                "Ostatni błąd synchronizacji" to (lastError ?: "brak"),
+                "Motyw Szkło" to (if (s.glass.enabled) "${s.glass.transparency}%, ${GlassSupport.check(appContext).report}" else "wyłączony")
             )
             _feedbackReport.value = withContext(Dispatchers.IO) { Diagnostics.feedbackReport(appContext, details) }
         }
@@ -199,6 +202,7 @@ class SettingsViewModel @Inject constructor(
         val notifyNotices: Boolean = false,
         val showNotices: Boolean = true,
         val showHints: Boolean = true,
+        val glass: GlassSetting = GlassSetting(),
         /** Pierwsze dane już są (do tego czasu ekran jest niewidoczny, bez mignięć). */
         val ready: Boolean = false
     )
@@ -223,7 +227,8 @@ class SettingsViewModel @Inject constructor(
         settings.showNotices,
         settings.showFollowingLesson,
         settings.notifyUnassigned,
-        settings.showHints
+        settings.showHints,
+        settings.glass
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         State(
@@ -252,7 +257,8 @@ class SettingsViewModel @Inject constructor(
             showNotices = values[21] as Boolean,
             showFollowingLesson = values[22] as Boolean,
             notifUnassigned = values[23] as Boolean,
-            showHints = values[24] as Boolean
+            showHints = values[24] as Boolean,
+            glass = values[25] as GlassSetting
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())
 
@@ -390,6 +396,8 @@ class SettingsViewModel @Inject constructor(
     fun setNotifNotices(b: Boolean) = writeSetting { settings.setNotifyNotices(b) }
     fun setShowNotices(b: Boolean) = writeSetting { settings.setShowNotices(b) }
     fun setShowHints(b: Boolean) = writeSetting { settings.setShowHints(b) }
+    fun setGlassEnabled(b: Boolean) = writeSetting { settings.setGlassEnabled(b) }
+    fun setGlassTransparency(percent: Int) = writeSetting { settings.setGlassTransparency(percent) }
     fun setNotifAnn(b: Boolean) = writeSetting { settings.setNotificationsAnnouncements(b) }
     fun setShowNextLesson(b: Boolean) = writeSetting { settings.setShowNextLesson(b) }
     fun setShowSubstitutions(b: Boolean) = writeSetting { settings.setShowSubstitutions(b) }

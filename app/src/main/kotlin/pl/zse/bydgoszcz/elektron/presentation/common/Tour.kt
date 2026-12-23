@@ -4,79 +4,87 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
 import pl.zse.bydgoszcz.elektron.presentation.navigation.ElektronRoutes
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.geometry.lerp
-import kotlin.math.abs
 
 /**
  * Krok przewodnika: [target] - element zgłoszony przez [tourTarget] (null - dymek na środku),
@@ -141,10 +149,13 @@ class TourState {
     /** Element wskazywany teraz (do przewinięcia list). */
     val currentTarget: String? get() = step?.target
 
-    /** Start od [from] (po obróceniu ekranu - od zapisanego kroku). */
-    fun start(from: Int = 0) {
+    /**
+     * Start od [from]. Po obróceniu ekranu - od kroku [title]: w poziomie nie ma "Więcej" ani jego kroku, więc ten sam
+     * krok może mieć inny numer.
+     */
+    fun start(from: Int = 0, title: String? = null) {
         steps = stepsProvider()
-        index = from.coerceIn(0, (steps.size - 1).coerceAtLeast(0))
+        index = steps.indexOfFirst { it.title == title }.takeIf { it >= 0 } ?: from.coerceIn(0, (steps.size - 1).coerceAtLeast(0))
         active = steps.isNotEmpty()
     }
 
@@ -155,6 +166,9 @@ class TourState {
         active = false
         onFinished()
     }
+
+    /** Element [key] w układzie ekranu, także ten poza jego widoczną częścią (null - jeszcze go nie ma). */
+    internal fun placeOf(key: String): LayoutCoordinates? = targets.entries.firstOrNull { it.key.first == key && it.value.isAttached }?.value
 
     /** Położenie [key] najbardziej widoczne w [screen] (null - brak na ekranie). */
     fun rectFor(key: String, screen: Rect): Rect? =
@@ -183,13 +197,18 @@ fun Modifier.tourTarget(key: String): Modifier = composed {
 @Composable
 internal fun TourStart(tour: TourState, auto: Boolean) {
     var saved by rememberSaveable { mutableIntStateOf(-1) }
-    LaunchedEffect(Unit) { if (saved >= 0 && !tour.active) tour.start(saved) }
+    var savedTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { if (saved >= 0 && !tour.active) tour.start(saved, savedTitle) }
     LaunchedEffect(auto) { if (auto && !tour.active) { delay(600); if (!tour.active) tour.start() } }
-    LaunchedEffect(tour.active, tour.index) { saved = if (tour.active) tour.index else -1 }
+    LaunchedEffect(tour.active, tour.index) { saved = if (tour.active) tour.index else -1; savedTitle = tour.step?.title }
 }
 
 /** Wycięcie: prostokąt i zaokrąglenie (0 - zaokrąglony prostokąt, 1 - koło). */
 private data class Hole(val rect: Rect, val round: Float)
+
+/** Największa szerokość dymku: w poziomie szeroki, więc niski - zostaje miejsce na wskazywany element. */
+private val CARD_WIDTH = 560.dp
+private val CARD_MARGIN = 16.dp
 
 /** Położenia z ostatniej klatki (zwykłe pola - zapis w trakcie rysowania nie wywołuje ponownej kompozycji). */
 private class TourGeometry {
@@ -197,9 +216,9 @@ private class TourGeometry {
     var width = 0f
     var height = 0f
     var from: Hole? = null
-    var fromY: Float? = null
+    var fromCard: Offset? = null
     var last: Hole? = null
-    var lastY: Float? = null
+    var lastCard: Offset? = null
     /** Krok, dla którego zapamiętano punkt startowy, i krok, którego przejście już trwa. */
     var stepIndex = -1
     var animIndex = -1
@@ -225,14 +244,18 @@ fun TourOverlay(tour: TourState) {
     val corner = with(density) { 20.dp.toPx() }
     val gap = with(density) { 12.dp.toPx() }
     val roundTolerance = with(density) { 12.dp.toPx() }
+    val largestIcon = with(density) { 72.dp.toPx() }
     val stroke = with(density) { 1.5.dp.toPx() }
     val safe = WindowInsets.safeDrawing
+    val direction = LocalLayoutDirection.current
+    val widest = with(density) { (CARD_WIDTH + CARD_MARGIN * 2).toPx() }
     val geo = remember { TourGeometry() }
     val progress = remember { Animatable(1f) }
     val reveal = remember { Animatable(0f) }
     val scrimIn = remember { Animatable(0f) }
     var missing by remember { mutableStateOf(false) }
     var below by remember { mutableStateOf(false) }
+    var beside by remember { mutableStateOf(false) }
     var cardHeight by remember { mutableIntStateOf(0) }
     // Położenia elementów nie są stanem - nakładka odświeża się w każdej klatce, póki przewodnik trwa.
     var tick by remember { mutableLongStateOf(0L) }
@@ -241,23 +264,36 @@ fun TourOverlay(tour: TourState) {
     fun targetHole(): Hole? {
         val key = tour.step?.target ?: return null
         val local = tour.rectFor(key, geo.screen)?.translate(-geo.origin) ?: return null
-        return if (abs(local.width - local.height) < roundTolerance)
+        // Koło tylko wokół ikon: kwadratowa karta (duże litery na wąskim ekranie) straciłaby w nim rogi.
+        return if (abs(local.width - local.height) < roundTolerance && local.width < largestIcon)
             // Koło ciasno wokół ikony - większe przecinało podpis pod ikoną na pasku.
             Hole(Rect(local.center, maxOf(local.width, local.height) / 2 + roundPad), 1f)
         else Hole(local.inflate(pad), 0f)
+    }
+    /** Dymek obok ikony (pasek boczny), jeśli mieści się tam cały: pod albo nad nią zasłaniałby zakładki, a czasem i ją. */
+    fun fitsBeside(hole: Hole): Boolean =
+        hole.round == 1f && hole.rect.right + gap + minOf(widest, geo.width) <= geo.width - safe.getRight(density, direction)
+    /** Przesunięcie dymku ze środka ekranu ku wskazanemu elementowi - gdy jest węższy od ekranu (w poziomie, na tablecie). */
+    fun cardXFor(hole: Hole?): Float {
+        val half = minOf(widest, geo.width) / 2
+        if (hole != null && fitsBeside(hole)) return hole.rect.right + gap + half - geo.width / 2
+        val from = safe.getLeft(density, direction) + half
+        val to = geo.width - safe.getRight(density, direction) - half
+        return if (hole == null || from >= to) 0f else hole.rect.center.x.coerceIn(from, to) - geo.width / 2
     }
     fun cardYFor(hole: Hole?, under: Boolean): Float {
         val top = safe.getTop(density) + gap
         val bottom = geo.height - safe.getBottom(density) - gap
         val y = when {
             hole == null -> (geo.height - cardHeight) / 2
+            fitsBeside(hole) -> hole.rect.center.y - cardHeight / 2
             under -> hole.rect.bottom + gap
             else -> hole.rect.top - gap - cardHeight
         }
         return y.coerceIn(top, (bottom - cardHeight).coerceAtLeast(top))
     }
     /** Wycięcie i położenie dymku w tej klatce (z zapamiętaniem na początek następnego kroku). */
-    fun frame(): Pair<Hole?, Float> {
+    fun frame(): Pair<Hole?, Offset> {
         // Do startu animacji nowego kroku - punkt startowy (bez przeskoku w pierwszej klatce).
         // progress.value czytane zawsze - inaczej rysowanie nie odświeżałoby się, gdy animacja ruszy.
         val raw = progress.value
@@ -271,17 +307,18 @@ fun TourOverlay(tour: TourState) {
             from == null -> to
             else -> Hole(lerp(from.rect, to.rect, p), from.round + (to.round - from.round) * p)
         }
-        val toY = if (to == null) geo.fromY ?: cardYFor(null, false) else cardYFor(to.takeUnless { missing }, below)
-        val y = geo.fromY?.let { it + (toY - it) * p } ?: toY
+        val shown = to.takeUnless { missing }
+        val place = geo.fromCard.takeIf { to == null } ?: Offset(cardXFor(shown), cardYFor(shown, below))
+        val card = geo.fromCard?.let { lerp(it, place, p) } ?: place
         geo.last = hole
-        geo.lastY = y
-        return hole to y
+        geo.lastCard = card
+        return hole to card
     }
 
     // Punkt startowy zapamiętany w chwili zmiany kroku - przed narysowaniem pierwszej klatki z nowym celem.
     if (geo.stepIndex != tour.index) {
         geo.from = geo.last
-        geo.fromY = geo.lastY
+        geo.fromCard = geo.lastCard
         geo.stepIndex = tour.index
     }
     LaunchedEffect(Unit) { scrimIn.animateTo(1f, tween(260)) }
@@ -295,6 +332,7 @@ fun TourOverlay(tour: TourState) {
         val found = targetHole()
         missing = found == null
         below = found != null && found.rect.center.y <= geo.height / 2
+        beside = found != null && fitsBeside(found)
         if (reveal.value < 1f) launch { reveal.animateTo(1f, tween(300, easing = FastOutSlowInEasing)) }
         progress.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
     }
@@ -308,6 +346,7 @@ fun TourOverlay(tour: TourState) {
     ) {
         geo.width = constraints.maxWidth.toFloat()
         geo.height = constraints.maxHeight.toFloat()
+        val room = with(density) { (constraints.maxHeight - safe.getTop(density) - safe.getBottom(density) - gap * 2).toDp() }
         val ring = MaterialTheme.colorScheme.primary
         Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
             drawRect(Color.Black.copy(alpha = 0.7f * scrimIn.value))
@@ -319,17 +358,19 @@ fun TourOverlay(tour: TourState) {
             drawRoundRect(ring, r.topLeft, r.size, radius, style = Stroke(stroke), alpha = 0.7f * reveal.value)
         }
         Box(Modifier.fillMaxWidth()
-            .offset { IntOffset(0, frame().second.toInt()) }
+            .offset { frame().second.round() }
             .graphicsLayer { alpha = if (cardHeight == 0) 0f else reveal.value }
             .onSizeChanged { cardHeight = it.height }, contentAlignment = Alignment.TopCenter) {
-            TourCard(tour, step, tour.index, below = below && !missing, above = !below && !missing,
-                caretX = { geo.last?.rect?.center?.x })
+            TourCard(tour, step, tour.index, below = below && !missing && !beside, above = !below && !missing && !beside, room,
+                caretX = { frame().first?.rect?.center?.x })
         }
     }
 }
 
+/** Dymek nie wyższy niż [room]: przy największych literach przewija się sam tekst, przyciski zostają na ekranie. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TourCard(tour: TourState, step: TourStep, index: Int, below: Boolean, above: Boolean, caretX: () -> Float?) {
+private fun TourCard(tour: TourState, step: TourStep, index: Int, below: Boolean, above: Boolean, room: Dp, caretX: () -> Float?) {
     val last = index == tour.steps.lastIndex
     val colors = MaterialTheme.colorScheme
     val bubble = colors.primaryContainer
@@ -349,26 +390,30 @@ private fun TourCard(tour: TourState, step: TourStep, index: Int, below: Boolean
         }, bubble)
     }
     Column(
-        Modifier.padding(horizontal = 16.dp).widthIn(max = 440.dp).fillMaxWidth()
+        Modifier.padding(horizontal = CARD_MARGIN).widthIn(max = CARD_WIDTH).fillMaxWidth().heightIn(max = room)
             .onGloballyPositioned { left[0] = it.positionInWindow().x; left[1] = it.size.width.toFloat() }
     ) {
         Canvas(Modifier.fillMaxWidth().height(9.dp)) { if (below) caret(up = true) }
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = bubble, shadowElevation = 10.dp) {
+        Surface(Modifier.fillMaxWidth().weight(1f, fill = false),
+            shape = RoundedCornerShape(if (LocalGlass.current == null) 22.dp else 28.dp), color = bubble,
+            border = glassBorder(), shadowElevation = 10.dp) {
             Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 10.dp)
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-                Text(step.title, style = MaterialTheme.typography.titleMedium, color = colors.onPrimaryContainer,
-                    modifier = Modifier.padding(end = 8.dp))
-                Spacer(Modifier.height(4.dp))
-                Text(step.text, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.85f),
-                    modifier = Modifier.padding(end = 8.dp))
+                Column(Modifier.weight(1f, fill = false).padding(end = 8.dp).verticalScroll(remember(index) { ScrollState(0) })) {
+                    Text(step.title, style = MaterialTheme.typography.titleMedium, color = colors.onPrimaryContainer)
+                    Spacer(Modifier.height(4.dp))
+                    Text(step.text, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.85f))
+                }
                 Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // Przy dużych literach przyciski przechodzą pod kropki, zamiast ściskać się obok nich.
+                FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                     TourDots(index, tour.steps.size, colors.onPrimaryContainer)
-                    Spacer(Modifier.weight(1f))
-                    if (!last) TextButton(onClick = tour::finish,
-                        colors = ButtonDefaults.textButtonColors(contentColor = colors.onPrimaryContainer)) { Text("Pomiń") }
-                    Spacer(Modifier.width(4.dp))
-                    Button(onClick = tour::next) { Text(if (last) "Gotowe" else "Dalej") }
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                        if (!last) TextButton(onClick = tour::finish,
+                            colors = ButtonDefaults.textButtonColors(contentColor = colors.onPrimaryContainer)) { Text("Pomiń", maxLines = 1) }
+                        Spacer(Modifier.width(4.dp))
+                        ElektronButton(onClick = tour::next) { Text(if (last) "Gotowe" else "Dalej", maxLines = 1) }
+                    }
                 }
             }
         }

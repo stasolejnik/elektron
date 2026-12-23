@@ -45,6 +45,7 @@ import pl.zse.bydgoszcz.elektron.data.remote.sources.TimetableSource
 import pl.zse.bydgoszcz.elektron.data.repository.inMemoryDb
 import pl.zse.bydgoszcz.elektron.domain.model.Announcement
 import pl.zse.bydgoszcz.elektron.domain.model.Substitution
+import pl.zse.bydgoszcz.elektron.domain.model.SyncErrors
 import pl.zse.bydgoszcz.elektron.domain.model.SyncOutcome
 import pl.zse.bydgoszcz.elektron.testutil.FakeSettings
 import pl.zse.bydgoszcz.elektron.testutil.TestCoordinator
@@ -766,6 +767,19 @@ class SyncCoordinatorTest {
         val error = t.notificationsRepo.observeLastSyncError().first()!!
         assertTrue(error, error.startsWith("Nie udało się odświeżyć planu i zastępstw."))
         assertFalse(error, "\n" in error)
+    }
+
+    /** Plan nie udał się wcześniej, teraz bez internetu sprawdzane są same zastępstwa. */
+    @Test fun sameFailureOfPlanAndSubstitutionsInSeparateSyncsGivesOneSentence() = runBlocking<Unit> {
+        timetable.error = IOException("offline")
+        coordinator.sync(SyncRequest.of(SyncOutcome.TIMETABLE))
+        subs.error = IOException("offline")
+        coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS))
+        assertEquals("Nie udało się odświeżyć planu i zastępstw. ${SyncErrors.OFFLINE}", t.notificationsRepo.observeLastSyncError().first())
+        subs.error = IOException("Zastępstwa: HTTP 503")
+        coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS))
+        assertEquals("Nie udało się odświeżyć planu lekcji. ${SyncErrors.OFFLINE}\nNie udało się odświeżyć zastępstw. ${SyncErrors.SERVER}",
+            t.notificationsRepo.observeLastSyncError().first())
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

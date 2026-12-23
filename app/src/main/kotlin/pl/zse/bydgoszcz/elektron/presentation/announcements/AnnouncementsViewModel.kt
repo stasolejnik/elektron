@@ -75,7 +75,9 @@ class AnnouncementsViewModel @Inject constructor(
         /** Pierwsze dane już są (do tego czasu ekran jest niewidoczny, bez mignięć). */
         val ready: Boolean = false,
         /** Brak internetu: lista z pamięci telefonu, bez dociągania archiwum; ogłoszenie bez pobranej treści pokazuje zapowiedź. */
-        val offline: Boolean = false
+        val offline: Boolean = false,
+        /** Ostatnie pobranie się nie udało - pusta lista nie oznacza wtedy, że szkoła nic nie ogłosiła. */
+        val failed: Boolean = false
     ) {
         val isSearching: Boolean get() = query.isNotBlank()
     }
@@ -85,7 +87,8 @@ class AnnouncementsViewModel @Inject constructor(
     private data class Selection(val items: List<Indexed>, val saved: List<Indexed>, val query: String,
         val favoriteCount: Int, val searching: Boolean)
 
-    private data class Flags(val loadingMore: Boolean, val error: Boolean, val exhausted: Boolean, val initialPending: Boolean)
+    private data class Flags(val loadingMore: Boolean, val error: Boolean, val exhausted: Boolean, val initialPending: Boolean,
+        val failed: Boolean)
 
     // Filtr i długość strony muszą trafić do UI w tej samej emisji.
     private data class Page(val favorites: Boolean, val count: Int = PAGE_SIZE)
@@ -191,8 +194,9 @@ class AnnouncementsViewModel @Inject constructor(
         network.online,
         page,
         refreshing,
-        combine(loadingMore, loadMoreError, archiveExhausted, coordinator.initialSyncPending) { l, e, x, p ->
-            Flags(l, e, x, p)
+        combine(loadingMore, loadMoreError, archiveExhausted, coordinator.initialSyncPending,
+            coordinator.observeSourceError(SyncOutcome.ANNOUNCEMENTS)) { l, e, x, p, failure ->
+            Flags(l, e, x, p, failure != null)
         }
     ) { (found, saved, q, favoriteCount, searching), online, (favorites, count), refresh, flags ->
         val all = if (favorites) saved else found
@@ -216,6 +220,7 @@ class AnnouncementsViewModel @Inject constructor(
             isLoadingMore = loading,
             loadMoreError = error,
             isInitialLoading = !favorites && flags.initialPending,
+            failed = flags.failed,
             ready = true
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())

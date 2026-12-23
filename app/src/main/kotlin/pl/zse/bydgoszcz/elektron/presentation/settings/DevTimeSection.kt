@@ -5,7 +5,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,8 +24,10 @@ import androidx.compose.ui.unit.dp
 import pl.zse.bydgoszcz.elektron.work.DeveloperTools
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.compose.material3.OutlinedTextField
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
+import pl.zse.bydgoszcz.elektron.presentation.common.fieldShape
 
 /**
  * Tryb dewelopera: symulowany czas. Wybrany dzień i godzina dalej płyną; plan, zastępstwa,
@@ -54,12 +55,12 @@ internal fun DevTimeRows(offset: Long, onSimulate: (LocalDateTime) -> Unit, onRe
         DatePickerDialog(
             onDismissRequest = { pickingDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                ElektronTextButton(onClick = {
                     state.selectedDateMillis?.let { pickedDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay() }
                     pickingDate = false
                 }, enabled = state.selectedDateMillis != null) { Text("Dalej") }
             },
-            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Anuluj") } }
+            dismissButton = { ElektronTextButton(onClick = { pickingDate = false }) { Text("Anuluj") } }
         ) { DatePicker(state = state) }
     }
     pickedDay?.let { day ->
@@ -103,35 +104,35 @@ internal fun DevSimulationDialogs(
             var teacher by rememberSaveable { mutableStateOf("J. Testowy") }
             var room by rememberSaveable { mutableStateOf("108") }
             var notes by rememberSaveable { mutableStateOf("") }
-            AlertDialog(
+            ElektronDialog(
                 onDismissRequest = onDismiss,
                 title = { Text("Własne zastępstwo") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Na najbliższej lekcji. Puste pole zastępcy - lekcja bez zastępcy (np. zwolnienie).")
-                        OutlinedTextField(teacher, { teacher = it.take(80) }, label = { Text("Zastępca") }, singleLine = true)
-                        OutlinedTextField(room, { room = it.take(80) }, label = { Text("Sala lub informacja") }, singleLine = true)
-                        OutlinedTextField(notes, { notes = it.take(200) }, label = { Text("Uwagi") })
+                        OutlinedTextField(teacher, { teacher = it.take(80) }, shape = fieldShape(), label = { Text("Zastępca") }, singleLine = true)
+                        OutlinedTextField(room, { room = it.take(80) }, shape = fieldShape(), label = { Text("Sala lub informacja") }, singleLine = true)
+                        OutlinedTextField(notes, { notes = it.take(200) }, shape = fieldShape(), label = { Text("Uwagi") })
                     }
                 },
-                confirmButton = { TextButton(onClick = { onSubstitution(DeveloperTools.SubstitutionDraft(teacher, room, notes)) }) { Text("Symuluj") } },
-                dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } }
+                confirmButton = { ElektronTextButton(onClick = { onSubstitution(DeveloperTools.SubstitutionDraft(teacher, room, notes)) }) { Text("Symuluj") } },
+                dismissButton = { ElektronTextButton(onClick = onDismiss) { Text("Anuluj") } }
             )
         }
         SettingsViewModel.DevDialog.CustomAnnouncement -> {
             var title by rememberSaveable { mutableStateOf("Symulowane ogłoszenie") }
             var text by rememberSaveable { mutableStateOf("") }
-            AlertDialog(
+            ElektronDialog(
                 onDismissRequest = onDismiss,
                 title = { Text("Własne ogłoszenie") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(title, { title = it.take(200) }, label = { Text("Tytuł") }, singleLine = true)
-                        OutlinedTextField(text, { text = it.take(2000) }, label = { Text("Treść") }, minLines = 3)
+                        OutlinedTextField(title, { title = it.take(200) }, shape = fieldShape(), label = { Text("Tytuł") }, singleLine = true)
+                        OutlinedTextField(text, { text = it.take(2000) }, shape = fieldShape(), label = { Text("Treść") }, minLines = 3)
                     }
                 },
-                confirmButton = { TextButton(onClick = { onAnnouncement(title, text, null) }) { Text("Symuluj") } },
-                dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } }
+                confirmButton = { ElektronTextButton(onClick = { onAnnouncement(title, text, null) }) { Text("Symuluj") } },
+                dismissButton = { ElektronTextButton(onClick = onDismiss) { Text("Anuluj") } }
             )
         }
     }

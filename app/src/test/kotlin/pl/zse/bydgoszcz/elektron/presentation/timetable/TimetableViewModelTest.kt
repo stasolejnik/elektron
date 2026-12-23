@@ -327,7 +327,9 @@ class TimetableViewModelTest {
         assertNotNull(vm.refreshMessage.value)
         val failedChecks = repo.checks
         repo.hasLessonsError = false
-        vm.consumeRefreshMessage()
+        vm.consumeRefreshMessage("Starszy komunikat")
+        assertNotNull(vm.refreshMessage.value)
+        vm.consumeRefreshMessage(vm.refreshMessage.value)
         vm.onDaySettled(day.plusWeeks(1))
         advanceUntilIdle()
         assertTrue(repo.checks > failedChecks)

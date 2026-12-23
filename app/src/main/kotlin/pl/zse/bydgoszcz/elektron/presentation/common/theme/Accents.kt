@@ -101,7 +101,10 @@ object Looks {
         // Klasyczny = dotychczasowa paleta bez zmian (także secondary i kolory odwrócone).
         val tinted = if (look.look == BaseLook.CLASSIC) base
             else apply(base, if (dark) BaseLooks.dark(look) else BaseLooks.light(look))
-        return Accents.apply(tinted, if (dark) Accents.dark(accent) else Accents.light(accent))
+        val scheme = Accents.apply(tinted, if (dark) Accents.dark(accent) else Accents.light(accent))
+        // Jasne tło nie jest białe, a w kolorowych wyglądach jeszcze ciemniejsze: akcent odrobinę ciemniejszy, gdy małe
+        // napisy byłyby na nim za słabe. W ciemnym wszystkie odcienie są czytelne.
+        return if (dark) scheme else scheme.copy(primary = Contrast.readable(scheme.primary, scheme.background, dark = false))
     }
 }
 
@@ -109,13 +112,14 @@ object Looks {
 /** Kolor zastępstw (Ustawienia -> Wygląd) na schemacie Material: tertiary i tertiaryContainer. */
 object SubstitutionTheme {
     fun apply(base: ColorScheme, color: SubstitutionColor, custom: Long, dark: Boolean): ColorScheme {
-        val tones = (if (dark) SubstitutionColors.dark(color, custom)
-            else SubstitutionColors.light(color, custom)) ?: return base
-        return base.copy(
+        val tones = if (dark) SubstitutionColors.dark(color, custom) else SubstitutionColors.light(color, custom)
+        val scheme = if (tones == null) base else base.copy(
             tertiary = Color(tones.color),
             onTertiary = Color(tones.onColor),
             tertiaryContainer = Color(tones.container),
             onTertiaryContainer = Color(tones.onContainer)
         )
+        // Jak akcent w Looks.scheme.
+        return if (dark) scheme else scheme.copy(tertiary = Contrast.readable(scheme.tertiary, scheme.background, dark = false))
     }
 }

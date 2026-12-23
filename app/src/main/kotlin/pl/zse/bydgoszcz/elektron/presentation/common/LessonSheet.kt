@@ -30,6 +30,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
 
 private val polish = Locale.forLanguageTag("pl-PL")
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", polish)
@@ -75,7 +76,7 @@ internal fun LessonSheet(
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    ModalBottomSheet(
+    ElektronSheet(
         onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState(),
         containerColor = colors.surface, contentColor = colors.onSurface,
         dragHandle = {
@@ -116,7 +117,7 @@ internal fun LessonSheet(
 @Composable
 internal fun LessonPanel(content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface) {
+        color = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface, border = glassBorder()) {
         Column(Modifier.padding(vertical = 4.dp), content = content)
     }
 }
@@ -159,7 +160,7 @@ internal fun LessonNoticeNote(note: String?) {
 internal fun LessonNotice(icon: ImageVector, title: String, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        color = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer) {
+        color = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer, border = glassBorder()) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(icon, null, modifier = Modifier.size(22.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -37,6 +37,7 @@ import pl.zse.bydgoszcz.elektron.data.repository.TransitPreferencesRepository
 import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
 import pl.zse.bydgoszcz.elektron.work.NoteReminderScheduler
 import android.util.Log
+import pl.zse.bydgoszcz.elektron.domain.model.GlassSetting
 
 @HiltViewModel
 class ElektronAppViewModel @Inject constructor(
@@ -54,6 +55,8 @@ class ElektronAppViewModel @Inject constructor(
         val dynamicColor: Boolean = false,
         val accent: AccentSetting = AccentSetting(),
         val look: LookSetting = LookSetting(),
+        /** Motyw "Szkło" (eksperymentalny). */
+        val glass: GlassSetting = GlassSetting(),
         val selectedClassId: String? = null,
         /** Klasa, dla której przeszedł krok wyboru grup — różna od selectedClassId => pokaż krok. */
         val groupsConfiguredFor: String? = null,
@@ -139,9 +142,10 @@ class ElektronAppViewModel @Inject constructor(
     },
         startRoute,
         settings.accent,
-        settings.look
-    ) { app, route, accent, look ->
-        val withAccent = app.copy(accent = accent, look = look)
+        settings.look,
+        settings.glass
+    ) { app, route, accent, look, glass ->
+        val withAccent = app.copy(accent = accent, look = look, glass = glass)
         if (route == null) withAccent.copy(isReady = false) else withAccent.copy(startRoute = route)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppState(isReady = false))
 

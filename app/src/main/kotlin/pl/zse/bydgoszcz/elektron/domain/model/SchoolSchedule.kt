@@ -112,7 +112,8 @@ object ScheduleSubstitutions {
 
 /** Pozycja listy sal: numer (albo krótka nazwa) i reszta nazwy ze strony planu. */
 object SchoolRoomNames {
-    private val GUARDIANS = Regex("\\s+-\\s*(\\p{L}{1,3}(?:\\s*,\\s*\\p{L}{1,3})*)\\s*$")
+    /** Szkoła bywa niedokładna: "306 chemia - Ry,", "pc5 prac. komp.- Kt, Pt", "W-5 warsztat W-5, - Kj, Sm". */
+    private val GUARDIANS = Regex(",?(?:\\s+|(?<=\\.))-\\s*(\\p{L}{1,3}(?:\\s*,\\s*\\p{L}{1,3})*)\\s*,?\\s*$")
     private val SPACES = Regex("\\s+")
     private val COMMA = Regex("\\s*,\\s*")
 

@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSheet
 import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -20,6 +22,9 @@ import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.text.selection.SelectionContainer
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberCopyText
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronButton
+import pl.zse.bydgoszcz.elektron.presentation.common.fieldShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,7 +42,7 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
     val dismiss = { if (!saving) { if (dirty) confirmDiscard = true else onDismiss() } }
     val available by viewModel.editorAvailable.collectAsStateWithLifecycle()
     val sheetState = rememberNoteSheetState(dirty, saving) { confirmDiscard = true }
-    ModalBottomSheet(onDismissRequest = dismiss, sheetState = sheetState) {
+    ElektronSheet(onDismissRequest = dismiss, sheetState = sheetState) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Notatka do lekcji", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
@@ -47,7 +52,7 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
                 style = MaterialTheme.typography.bodyMedium)
             if (note != null && note.subject != LessonNote.subject(lesson)) Text(
                 "Plan tej lekcji się zmienił. Notatka była zapisana dla: ${LessonNote.subjectLabel(note.subject, LocalPersonalization.current.styles)}.", color = MaterialTheme.colorScheme.tertiary)
-            OutlinedTextField(value = text, onValueChange = { proposed ->
+            OutlinedTextField(value = text, shape = fieldShape(), onValueChange = { proposed ->
                 truncated = proposed.length > LessonNote.MAX_LENGTH
                 viewModel.editText(limitNoteEdit(text, proposed))
             },
@@ -60,7 +65,7 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
             error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error)
                 val copyText = rememberCopyText()
-                TextButton(onClick = { copyText(text) }) { Text("Kopiuj szkic") }
+                ElektronTextButton(onClick = { copyText(text) }) { Text("Kopiuj szkic") }
             }
             val status = when {
                 !LessonNote.canEdit(lesson, now) -> "Lekcja już się zaczęła. Przypomnienie nie zostanie wysłane."
@@ -69,21 +74,20 @@ internal fun LessonNoteEditor(lesson: Lesson, state: LessonNotesViewModel.State,
             }
             status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End)) {
-                if (note != null) TextButton(onClick = { confirmDelete = true }, enabled = !saving,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Usuń") }
-                TextButton(onClick = dismiss, enabled = !saving) { Text("Anuluj") }
-                Button(onClick = { viewModel.save(lesson, text, onDismiss) }, enabled = !saving && available && text.isNotBlank() && dirty) {
+                if (note != null) ElektronTextButton(onClick = { confirmDelete = true }, enabled = !saving, destructive = true) { Text("Usuń") }
+                ElektronTextButton(onClick = dismiss, enabled = !saving) { Text("Anuluj") }
+                ElektronButton(onClick = { viewModel.save(lesson, text, onDismiss) }, enabled = !saving && available && text.isNotBlank() && dirty) {
                     Text(if (saving) "Zapisuję…" else "Zapisz")
                 }
             }
         }
     }
-    if (confirmDelete && note != null) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Usunąć notatkę?") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.delete(note, onDismiss) }) { Text("Usuń", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Anuluj") } })
-    if (confirmDiscard) AlertDialog(onDismissRequest = { confirmDiscard = false }, title = { Text("Odrzucić niezapisane zmiany?") },
-        confirmButton = { TextButton(onClick = { confirmDiscard = false; onDismiss() }) { Text("Odrzuć", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Wróć do notatki") } })
+    if (confirmDelete && note != null) ElektronDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Usunąć notatkę?") },
+        confirmButton = { ElektronTextButton(onClick = { confirmDelete = false; viewModel.delete(note, onDismiss) }, destructive = true) { Text("Usuń") } },
+        dismissButton = { ElektronTextButton(onClick = { confirmDelete = false }) { Text("Anuluj") } })
+    if (confirmDiscard) ElektronDialog(onDismissRequest = { confirmDiscard = false }, title = { Text("Odrzucić niezapisane zmiany?") },
+        confirmButton = { ElektronTextButton(onClick = { confirmDiscard = false; onDismiss() }, destructive = true) { Text("Odrzuć") } },
+        dismissButton = { ElektronTextButton(onClick = { confirmDiscard = false }) { Text("Wróć do notatki") } })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,21 +122,21 @@ internal fun RestoredNoteDraft(viewModel: LessonNotesViewModel) {
     val text by viewModel.editorText.collectAsStateWithLifecycle()
     val copyText = rememberCopyText()
     var discard by rememberSaveable { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = { discard = true }, sheetState = rememberNoteSheetState(true, false) { discard = true }) {
+    ElektronSheet(onDismissRequest = { discard = true }, sheetState = rememberNoteSheetState(true, false) { discard = true }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Zachowany szkic notatki", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             Text("Nie udało się odnaleźć lekcji. Skopiuj treść, zanim odrzucisz szkic.")
             SelectionContainer { Text(text) }
             FlowRow {
-                TextButton(onClick = { copyText(text) }) { Text("Kopiuj szkic") }
-                TextButton(onClick = { discard = true }) { Text("Odrzuć szkic", color = MaterialTheme.colorScheme.error) }
+                ElektronTextButton(onClick = { copyText(text) }) { Text("Kopiuj szkic") }
+                ElektronTextButton(onClick = { discard = true }, destructive = true) { Text("Odrzuć szkic") }
             }
         }
     }
-    if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("Odrzucić zachowany szkic?") },
-        confirmButton = { TextButton(onClick = { viewModel.closeEditor() }) { Text("Odrzuć", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { discard = false }) { Text("Wróć") } })
+    if (discard) ElektronDialog(onDismissRequest = { discard = false }, title = { Text("Odrzucić zachowany szkic?") },
+        confirmButton = { ElektronTextButton(onClick = { viewModel.closeEditor() }, destructive = true) { Text("Odrzuć") } },
+        dismissButton = { ElektronTextButton(onClick = { discard = false }) { Text("Wróć") } })
 }
 
 /** Skróć wstawiany fragment, bez kasowania końca istniejącej notatki ani rozcinania emoji. */

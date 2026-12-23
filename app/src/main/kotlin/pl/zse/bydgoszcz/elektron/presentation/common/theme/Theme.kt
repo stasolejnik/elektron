@@ -13,6 +13,8 @@ import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
+import androidx.compose.runtime.CompositionLocalProvider
+import pl.zse.bydgoszcz.elektron.domain.model.GlassSetting
 
 /**
  * Motyw eLektrona — spójna identyfikacja z logo zamiast kolorów z tapety,
@@ -35,6 +37,8 @@ fun ElektronTheme(
     accent: AccentSetting = AccentSetting(),
     /** Główny wygląd (Ustawienia -> Wygląd); nie dotyczy kolorów z tapety. */
     look: LookSetting = LookSetting(),
+    /** Motyw "Szkło" (Ustawienia -> Wygląd): te same kolory, ale szklany pasek, karty i okna. */
+    glass: GlassSetting = GlassSetting(),
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -47,10 +51,10 @@ fun ElektronTheme(
     val scheme = remember(base, darkTheme, accent.substitution, accent.substitutionCustom) {
         SubstitutionTheme.apply(base, accent.substitution, accent.substitutionCustom, darkTheme)
     }
+    val material = remember(scheme, darkTheme, glass) { if (glass.enabled) GlassTheme.glass(scheme, darkTheme, glass.transparency) else null }
     MaterialTheme(
-        colorScheme = scheme,
+        colorScheme = remember(scheme, darkTheme, glass) { if (glass.enabled) GlassTheme.scheme(scheme, darkTheme, glass.transparency) else scheme },
         typography = ElektronTypography,
-        shapes = ElektronShapes,
-        content = content
-    )
+        shapes = if (glass.enabled) GlassShapes else ElektronShapes
+    ) { CompositionLocalProvider(LocalGlass provides material, content = content) }
 }

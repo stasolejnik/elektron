@@ -15,6 +15,7 @@ import org.robolectric.annotation.Config
 import pl.zse.bydgoszcz.elektron.data.local.AppDatabase
 import pl.zse.bydgoszcz.elektron.data.remote.dto.SubstitutionDto
 import pl.zse.bydgoszcz.elektron.data.remote.sources.SubstitutionsSource
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import pl.zse.bydgoszcz.elektron.data.local.LessonEntity
@@ -234,6 +235,48 @@ class SubstitutionsRepositoryImplTest {
         }
         assertTrue(SubstitutionsRepositoryImpl(pageSource, db.substitutionDao(), db).syncAll().isSuccess)
         assertEquals(listOf("1D"), repo.getAllFrom(d).map { it.classShortName })
+    }
+
+    /** Plan klasy 2D z jedną lekcją w każdym z [days]. */
+    private suspend fun savePlan(vararg days: LocalDate) {
+        db.teacherDao().upsertAll(listOf(TeacherEntity("SN", "S.Nowak", "https://plan.zse.bydgoszcz.pl/plany/n999.html")))
+        db.lessonDao().upsertAll(days.map { LessonEntity("o3|${it.toEpochDay()}|1", "o3", "2D", it.toEpochDay(), it.dayOfWeek.value,
+            1, "08:00", "08:45", null) })
+    }
+
+    /** Zapisane zastępstwo 2D, a potem strona szkoły już bez niego - z samym wpisem bez klasy w tym dniu. */
+    private suspend fun classesAfterCancellation(d: LocalDate): List<String> {
+        source.items = listOf(dto(d, 3))
+        repo.syncAll().getOrThrow()
+        val joined = SubstitutionDto(d.format(fmt), "Sławomira Nowak", 4, "", null, "Zajęcia Świetlicowe", null, null)
+        val page = object : SubstitutionsSource {
+            override suspend fun fetchSubstitutions() = emptyList<SubstitutionDto>()
+            override suspend fun fetchPage() = SubstitutionsPage(setOf(d.format(fmt)), emptyList(), classless = listOf(joined))
+        }
+        SubstitutionsRepositoryImpl(page, db.substitutionDao(), db).syncAll().getOrThrow()
+        return repo.getAllFrom(d).map { it.classShortName }.sorted()
+    }
+
+    @Test fun cancelledSubstitutionDisappearsAlsoFromADayWithoutLessons() = runTest {
+        // Klasa nie ma lekcji w piątek: dzień wyglądał jak dzień bez zapisanego planu i odwołane zastępstwo zostawało na stałe.
+        val friday = today.plusWeeks(1).with(DayOfWeek.FRIDAY)
+        savePlan(friday.minusDays(4), friday.minusDays(1))
+        assertEquals(listOf(""), classesAfterCancellation(friday))
+        // Wolny poniedziałek przy planie zapisanym także tydzień wcześniej.
+        val monday = friday.plusDays(3)
+        savePlan(monday.plusDays(1))
+        assertEquals(listOf(""), classesAfterCancellation(monday))
+    }
+
+    @Test fun dayWithoutSavedPlanKeepsKnownSubstitutions() = runTest {
+        val monday = today.plusWeeks(2).with(DayOfWeek.MONDAY)
+        // Plan tylko na poprzedni tydzień.
+        savePlan(monday.minusDays(7), monday.minusDays(3))
+        assertEquals(listOf("", "2D"), classesAfterCancellation(monday))
+        // Nowy plan obowiązuje dopiero od środy, a wcześniejszych tygodni nie ma w telefonie.
+        val later = monday.plusWeeks(3)
+        savePlan(later.plusDays(2), later.plusDays(3))
+        assertEquals(listOf("", "2D"), classesAfterCancellation(later))
     }
 
     @Test

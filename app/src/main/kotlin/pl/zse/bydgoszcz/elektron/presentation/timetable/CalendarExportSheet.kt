@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSheet
 import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -44,6 +45,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronButton
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTonalButton
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronRadio
 
 /**
  * Eksport planu do kalendarza: zakres, przypomnienie i plik .ics - otwarcie w aplikacji kalendarza,
@@ -138,7 +143,7 @@ internal fun CalendarExportSheet(
 
     val writing = working || destination != null
     val confirm = rememberNoteSheetConfirmation(false, writing) {}
-    ModalBottomSheet(onDismissRequest = { if (!writing) onDismiss() }, sheetState = rememberExpandedSheetState(confirm)) {
+    ElektronSheet(onDismissRequest = { if (!writing) onDismiss() }, sheetState = rememberExpandedSheetState(confirm)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -203,7 +208,7 @@ internal fun CalendarOptions(
         return
     }
     SectionLabel("Zakres")
-    Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh) {
+    Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh, border = glassBorder()) {
         Column(Modifier.selectableGroup()) {
             CalendarExport.Range.entries.forEachIndexed { index, r ->
                 if (index > 0) HorizontalDivider(Modifier.padding(start = 52.dp), color = colors.outlineVariant)
@@ -232,7 +237,8 @@ internal fun CalendarOptions(
                             modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                             shape = MaterialTheme.shapes.medium,
                             color = if (active) colors.primary else colors.surfaceContainerHigh,
-                            contentColor = if (active) colors.onPrimary else colors.onSurface) {
+                            contentColor = if (active) colors.onPrimary else colors.onSurface,
+                            border = if (active) null else glassBorder()) {
                             Box(Modifier.padding(6.dp), contentAlignment = Alignment.Center) {
                                 Text(minutes?.let { "$it min" } ?: "Bez", style = MaterialTheme.typography.labelLarge)
                             }
@@ -248,7 +254,7 @@ internal fun CalendarOptions(
     }
     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     val ready = !busy && !current?.lessons.isNullOrEmpty()
-    Button(onClick = onOpen, enabled = ready, shape = MaterialTheme.shapes.medium,
+    ElektronButton(onClick = onOpen, enabled = ready, shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
@@ -265,7 +271,7 @@ internal fun CalendarOptions(
 
 @Composable
 private fun CalendarButton(label: String, icon: ImageVector, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, enabled = enabled, shape = MaterialTheme.shapes.medium,
+    ElektronTonalButton(onClick = onClick, enabled = enabled, shape = MaterialTheme.shapes.medium,
         modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp)) {
         Icon(icon, null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
@@ -287,7 +293,7 @@ private fun RangeRow(title: String, detail: String, selected: Boolean, enabled: 
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        ElektronRadio(selected, enabled)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)

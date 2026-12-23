@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.announcements
 
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSheet
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import androidx.compose.foundation.background
@@ -36,6 +37,7 @@ import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTonalButton
 
 /**
  * Ogłoszenie w aplikacji: tytuł, data i cała treść w jednej przewijanej kolumnie, zdjęcia w tym
@@ -62,7 +64,7 @@ internal fun AnnouncementArticleSheet(
     var viewerIndex by rememberSaveable(article.id) { mutableIntStateOf(-1) }
     if (viewerIndex in images.indices) ArticleImageViewer(images, viewerIndex) { viewerIndex = -1 }
 
-    ModalBottomSheet(
+    ElektronSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberExpandedSheetState(),
         containerColor = colors.surfaceContainerLow,
@@ -183,7 +185,7 @@ private fun CoverImage(url: String) {
 internal fun ArticleFooter(onOpen: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        FilledTonalButton(onClick = onOpen, shape = MaterialTheme.shapes.medium,
+        ElektronTonalButton(onClick = onOpen, shape = MaterialTheme.shapes.medium,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp)) {
             Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))

@@ -24,11 +24,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -52,6 +51,13 @@ import pl.zse.bydgoszcz.elektron.domain.model.BaseLook
 import pl.zse.bydgoszcz.elektron.domain.model.BaseLooks
 import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
 import pl.zse.bydgoszcz.elektron.presentation.common.theme.Looks
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
+import androidx.compose.animation.AnimatedVisibility
+import pl.zse.bydgoszcz.elektron.domain.model.GlassSetting
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassBlur
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.rememberGlassBlur
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
+import pl.zse.bydgoszcz.elektron.presentation.common.GroupedSection
 
 internal val LOOK_LABELS = mapOf(
     BaseLook.CLASSIC to "Klasyczny",
@@ -80,6 +86,25 @@ private fun LookSample(accent: AccentSetting, look: LookSetting) {
                         Text("s. 105", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Motyw "Szkło": przełącznik i - na telefonie, który potrafi rozmyć treść pod szkłem - suwak przezroczystości. */
+@Composable
+internal fun GlassSection(current: GlassSetting, onEnabled: (Boolean) -> Unit, onTransparency: (Int) -> Unit) {
+    val blur = rememberGlassBlur()
+    GroupedSection(null) {
+        SwitchRow("Szkło", current.enabled, badge = "Eksperymentalny",
+            supporting = hint("Szklane paski, karty, przyciski i okna w wybranych kolorach"), onChange = onEnabled)
+        AnimatedVisibility(current.enabled && blur != GlassBlur.UNSUPPORTED) {
+            Column {
+                RowDivider()
+                PercentRow("Przezroczystość", current.transparency, description = "Przezroczystość szkła", enabled = blur == GlassBlur.ON,
+                    // Bez tego suwak wyglądałby na zepsuty.
+                    supporting = "Rozmycie jest wyłączone w ustawieniach Androida".takeIf { blur == GlassBlur.SYSTEM },
+                    live = true, onChange = onTransparency)
             }
         }
     }
@@ -140,7 +165,7 @@ private fun CustomLookDialog(initial: LookSetting, accent: AccentSetting, onSave
     var tint by rememberSaveable { mutableFloatStateOf(initial.tint) }
     val setting = LookSetting(BaseLook.CUSTOM, hue, tint)
     val low = lowWindow()
-    AlertDialog(
+    ElektronDialog(
         onDismissRequest = onDismiss,
         title = { Text("Własny kolor tła") },
         text = {
@@ -153,7 +178,7 @@ private fun CustomLookDialog(initial: LookSetting, accent: AccentSetting, onSave
                     saturationThumb = Color(AccentMath.fromHsl(hue, 0.6f * tint, 0.8f)), sideBySide = low)
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(setting) }) { Text("Zapisz") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } }
+        confirmButton = { ElektronTextButton(onClick = { onSave(setting) }) { Text("Zapisz") } },
+        dismissButton = { ElektronTextButton(onClick = onDismiss) { Text("Anuluj") } }
     )
 }

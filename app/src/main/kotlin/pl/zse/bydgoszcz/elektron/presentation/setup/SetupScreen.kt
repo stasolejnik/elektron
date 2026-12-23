@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -30,6 +29,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.zse.bydgoszcz.elektron.R
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronCard
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronButton
 
 @Composable
 fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
@@ -90,7 +90,7 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
                             Text("Brak klas do wyświetlenia.", style = MaterialTheme.typography.bodyLarge)
                         }
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = viewModel::refresh) { Text("Spróbuj ponownie") }
+                        ElektronButton(onClick = viewModel::refresh) { Text("Spróbuj ponownie") }
                     }
                 }
                 else -> {

@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -78,7 +76,7 @@ fun OpenAndroidDialog(onDismiss: () -> Unit) {
         Text("•", style = body, modifier = Modifier.padding(end = 8.dp))
         Text(glue(text), style = body)
     }
-    AlertDialog(
+    ElektronDialog(
         onDismissRequest = onDismiss,
         title = { Text("Google ogranicza otwartość Androida") },
         text = {
@@ -116,8 +114,8 @@ fun OpenAndroidDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { SafeUrls.open(context, OpenAndroidNotice.URL); onDismiss() }) { Text("Dowiedz się więcej") }
+            ElektronTextButton(onClick = { SafeUrls.open(context, OpenAndroidNotice.URL); onDismiss() }) { Text("Dowiedz się więcej") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Zamknij") } }
+        dismissButton = { ElektronTextButton(onClick = onDismiss) { Text("Zamknij") } }
     )
 }

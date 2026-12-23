@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import pl.zse.bydgoszcz.elektron.domain.model.AccentSetting
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColor
 import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionColors
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
 
 /**
  * Kolor zastępstw (Ustawienia -> Wygląd): kółka kolorów i podgląd przykładowego zastępstwa. Podgląd korzysta
@@ -122,7 +123,7 @@ internal fun SubstitutionColorPicker(current: AccentSetting, wallpaperActive: Bo
 private fun SubstitutionPreview(color: Color, container: Color, onContainer: Color, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Podgląd zastępstwa" },
-        shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
+        shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer, border = glassBorder()) {
         Column {
             Row(Modifier.padding(12.dp)) {
                 Surface(shape = RoundedCornerShape(12.dp), color = container) {

@@ -230,7 +230,8 @@ Ikona budynku nad planem otwiera **Plany szkoły** z trzema zakładkami.
 **Nauczyciele** i **Sale** to listy z wyszukiwaniem (także bez polskich znaków). Dotknięcie pokazuje plan
 dnia z okienkami albo cały tydzień (przełącznik **Dzień / Tydzień**); dni przewijasz jak w swoim planie.
 Zastępstwa oddziałów widać przy lekcjach, a w planie sali także zajęcia, które zastępstwo przenosi do tej sali.
-Dotknięcie lekcji pokazuje szczegóły, a z nich przejdziesz do planu sali albo nauczyciela.
+Dotknięcie lekcji pokazuje szczegóły, a z nich przejdziesz do planu sali albo nauczyciela na ten sam dzień.
+**Wstecz** wraca do poprzedniego planu.
 Po powrocie do listy zobaczysz poprzednie wyszukiwanie i miejsce na liście.
 Listy nauczycieli i sal pamiętają wyszukiwania osobno do zamknięcia Planów szkoły.
 
@@ -323,7 +324,7 @@ Przycisk włączysz albo wyłączysz w **Ustawieniach → Pasek nawigacji**; po 
 | **Klasa i grupy** (karta na górze) | Klasę i grupy zajęciowe. |
 | **Powiadomienia** | Zastępstwa, zastępstwa bez przypisanej klasy, ogłoszenia, informacje szkoły, powiadomienia na żywo, ciche godziny, przypomnienia o lekcjach i notatkach; w wersji z GitHuba także powiadomienie o nowej wersji. |
 | **Strona główna** | Ekran startowy i karty: następna lekcja, kolejna lekcja, czas do końca lekcji, zastępstwa, ogłoszenia, informacje szkoły, Przejazdy. |
-| **Wygląd** | Motyw, kolor akcentu, kolor tła, kolory z tapety (Android 12+), kolor zastępstw (gotowy albo własny, z podglądem), ikonę aplikacji (granatową albo cyjanową) i podpowiedzi. |
+| **Wygląd** | Motyw, kolor akcentu, kolor tła, kolory z tapety (Android 12+), eksperymentalny motyw „Szkło”, kolor zastępstw (gotowy albo własny, z podglądem), ikonę aplikacji (granatową albo cyjanową) i podpowiedzi. |
 | **Plan lekcji** | Własne nazwy przedmiotów i nauczycieli, kolory przedmiotów, sala i nauczyciel w planie. |
 | **Przejazdy** | Zakładkę i kartę, Twój przystanek, przystanek przy szkole, inne przystanki przy szkole (do 1 km), przesiadki, kursy na czas przed lekcją. |
 | **Pasek nawigacji** | Przycisk „Więcej” i widoczne zakładki. |
@@ -332,6 +333,13 @@ Przycisk włączysz albo wyłączysz w **Ustawieniach → Pasek nawigacji**; po 
 | **Aktualizacje** | Tylko wersja z GitHuba: kanał „Stabilne” albo „Beta” i ręczne sprawdzenie. |
 | **Dane** | **Wyczyść dane podręczne:** plan, zastępstwa i ogłoszenia pobiorą się od nowa, a ustawienia, notatki i ulubione zostają. **Usuń wszystkie dane:** aplikacja jak po instalacji (znikają klasa, grupy, notatki, ulubione, przystanki i ustawienia, a zgody trzeba dać od nowa); tego nie da się cofnąć. |
 | **O aplikacji** | Wersja, „Poleć aplikację” (kod QR i link), przewodnik, „Zgłoś problem”, kontakt, kod źródłowy, polityka prywatności, licencja. |
+
+**Wygląd → Szkło** (eksperymentalny motyw) zmienia paski, karty, przyciski i okna w szkło, przez które widać rozmytą
+treść. Kolor tła, akcentu i zastępstw zostaje taki, jaki wybierzesz, a motyw działa w jasnym i ciemnym wyglądzie.
+Suwakiem **Przezroczystość** ustawisz, ile widać pod spodem; przy 0% szkło jest pełne. Rozmycie wymaga Androida 13 lub
+nowszego. Na starszych telefonach suwaka nie ma, a szkło jest pełne, tak samo jak po wyłączeniu rozmycia
+w ustawieniach Androida. Przy oszczędzaniu baterii szkło zostaje przezroczyste. Motyw nie zmienia widżetów na
+ekranie głównym.
 
 Gdy znasz już aplikację, wyłącz **Wygląd → Pokazuj podpowiedzi**. Znikną krótkie wyjaśnienia przy ustawieniach
 i na ekranach, a komunikaty o błędach, ostrzeżenia i skutki usuwania zostaną.

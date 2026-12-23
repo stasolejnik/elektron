@@ -21,6 +21,19 @@ class SyncOutcomeTest {
             SyncOutcome.errorMessage(mapOf(SyncOutcome.SUBSTITUTIONS to UnknownHostException("h"), SyncOutcome.TIMETABLE to UnknownHostException("h"))))
     }
 
+    /** Zastępstwa sprawdzamy częściej niż plan, więc błąd planu bywa z wcześniejszej próby. */
+    @Test fun sameReasonFromSeparateAttemptsIsOneSentence() {
+        fun failed(source: String, reason: IOException) = SyncOutcome.errorMessage(mapOf(source to reason))!!
+        val plan = failed(SyncOutcome.TIMETABLE, UnknownHostException("h"))
+        val subs = failed(SyncOutcome.SUBSTITUTIONS, UnknownHostException("h"))
+        assertEquals("Nie udało się odświeżyć planu i zastępstw. ${SyncErrors.OFFLINE}", SyncOutcome.joined(listOf(plan, subs)))
+        // Różne przyczyny albo jeden błąd - bez zmian.
+        val server = failed(SyncOutcome.SUBSTITUTIONS, IOException("HTTP 503"))
+        assertEquals("$plan\n$server", SyncOutcome.joined(listOf(plan, server)))
+        assertEquals(plan, SyncOutcome.joined(listOf(plan)))
+        assertEquals(SchoolPageChangedException.USER_MESSAGE, SyncOutcome.joined(listOf(SchoolPageChangedException.USER_MESSAGE)))
+    }
+
     @Test fun pageChanged() {
         assertEquals(SchoolPageChangedException.USER_MESSAGE,
             SyncOutcome.errorMessage(mapOf(SyncOutcome.TIMETABLE to SchoolPageChangedException("plan lekcji"))))

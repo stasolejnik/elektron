@@ -19,7 +19,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -32,10 +31,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +53,7 @@ import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalScreenVisible
 import pl.zse.bydgoszcz.elektron.presentation.common.SchoolNoticeCard
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.SnackbarHost
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -64,6 +61,10 @@ import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionChanges
 import androidx.compose.runtime.LaunchedEffect
 import java.time.LocalDateTime
 import androidx.compose.runtime.remember
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronScaffold
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronRefreshBox
+import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.quietIconColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,18 +112,17 @@ fun SubstitutionsScreen(
     }
     val visibleItems = groups.flatMap { it.items + it.unassigned } + if (showOtherGroups) otherGroups else emptyList()
 
-    Scaffold(
+    ElektronScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { ElektronSnackbarHost(snackbar) },
         topBar = { LargeTitleBar(title = "Zastępstwa", scrollBehavior = scrollBehavior, actions = {
             IconButton(onClick = { share(visibleItems) }, enabled = visibleItems.isNotEmpty(), colors = IconButtonDefaults.iconButtonColors(
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                contentColor = quietIconColor(), disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
                 Icon(Icons.Filled.Share, contentDescription = "Udostępnij wszystkie widoczne zastępstwa")
             }
         }) }
     ) { padding ->
-        PullToRefreshBox(
+        ElektronRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = viewModel::refresh,
             modifier = Modifier.fillMaxSize().padding(padding)
@@ -131,7 +131,7 @@ fun SubstitutionsScreen(
             // pozwala pociągnąć w dół, żeby odświeżyć.
             LazyColumn(
                 Modifier.fillMaxSize().revealWhen(ready),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                contentPadding = screenPadding(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 lastError?.let { error -> item(key = "sync_error") {

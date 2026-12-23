@@ -14,7 +14,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.AlertDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,23 +39,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -73,6 +65,22 @@ import pl.zse.bydgoszcz.elektron.presentation.common.ElektronCard
 import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import androidx.compose.runtime.saveable.rememberSaveable
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronScaffold
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronButton
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronOutlinedButton
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronChip
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSwitch
+import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
+import pl.zse.bydgoszcz.elektron.presentation.common.LocalTopInset
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 
 /**
  * Wybór grup zajęciowych.
@@ -96,20 +104,19 @@ fun GroupsScreen(
     val leave: () -> Unit = { if (state.hasChanges) { confirmDiscard = true } else { viewModel.cancel(onClose) } }
     BackHandler(enabled = !asSetupStep) { leave() }
     if (confirmDiscard) {
-        AlertDialog(
+        ElektronDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Odrzucić zmiany?") },
             text = { Text("Wybrane grupy nie zostały zapisane.") },
             confirmButton = {
-                TextButton(onClick = { confirmDiscard = false; viewModel.cancel(onClose) }) { Text("Odrzuć", color = MaterialTheme.colorScheme.error) }
+                ElektronTextButton(onClick = { confirmDiscard = false; viewModel.cancel(onClose) }, destructive = true) { Text("Odrzuć") }
             },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Wróć do edycji") } }
+            dismissButton = { ElektronTextButton(onClick = { confirmDiscard = false }) { Text("Wróć do edycji") } }
         )
     }
 
-    Scaffold(
+    ElektronScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             LargeTitleBar(
                 title = "Twoje grupy",
@@ -125,8 +132,8 @@ fun GroupsScreen(
         },
         bottomBar = {
             if (asSetupStep) {
-                Surface(color = MaterialTheme.colorScheme.background) {
-                    Button(
+                BottomActions {
+                    ElektronButton(
                         onClick = { viewModel.finish(onClose) },
                         enabled = !saving && state.status != GroupsViewModel.Status.LOADING,
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding()
@@ -138,16 +145,16 @@ fun GroupsScreen(
                 }
             } else if (state.status == GroupsViewModel.Status.READY) {
                 // Ustawienia: Anuluj / Zapisz.
-                Surface(color = MaterialTheme.colorScheme.background) {
+                BottomActions {
                     Row(
                         Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OutlinedButton(
+                        ElektronOutlinedButton(
                             onClick = leave,
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp)
                         ) { Text("Anuluj", style = MaterialTheme.typography.titleMedium) }
-                        Button(
+                        ElektronButton(
                             onClick = { viewModel.finish(onClose) },
                             enabled = !saving && state.hasChanges,
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp)
@@ -158,7 +165,10 @@ fun GroupsScreen(
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-        saveError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+        val top = LocalTopInset.current
+        saveError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = top).padding(16.dp)) }
+        // Komunikat stoi pod paskiem tytułu, więc lista zaczyna się już bez jego odstępu.
+        CompositionLocalProvider(LocalTopInset provides if (saveError == null) top else 0.dp) {
         AnimatedContent(
             targetState = state.status,
             transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -181,7 +191,22 @@ fun GroupsScreen(
             }
         }
         }
+        }
     }
+}
+
+/** Przyciski na dole ekranu. W motywie "Szkło" lista przechodzi pod nimi i gaśnie do koloru tła tuż nad nimi. */
+@Composable
+private fun BottomActions(content: @Composable () -> Unit) {
+    val background = MaterialTheme.colorScheme.background
+    if (LocalGlass.current == null) Surface(color = background, content = content)
+    else Box(Modifier.drawBehind {
+        val above = 28.dp.toPx()
+        val full = size.height + above
+        drawRect(Brush.verticalGradient(0f to background.copy(alpha = 0f), (above + 8.dp.toPx()) / full to background.copy(alpha = 0.97f),
+            1f to background, startY = -above, endY = size.height), Offset(0f, -above), Size(size.width, full))
+    // Dotyk obok przycisków nie trafia w wygaszoną listę.
+    }.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) { content() }
 }
 
 @Composable
@@ -201,7 +226,7 @@ private fun SubjectList(
     val severalHint = hint("Przy trzech i więcej grupach możesz wybrać kilka.")
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        contentPadding = screenPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (intro.isNotEmpty()) item(key = "intro") {
@@ -258,7 +283,7 @@ private fun SubjectCard(
                         Text("Pokazuj te zajęcia w planie", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(
+                    ElektronSwitch(
                         modifier = Modifier.semantics { contentDescription = "Pokazuj w planie: ${subject.base}" },
                         checked = selection != LessonGroups.NONE,
                         onCheckedChange = { on -> onChoice(if (on) null else LessonGroups.NONE) },
@@ -306,7 +331,7 @@ private fun SubjectCard(
                     }
                 }
                 if (subject.labels.size >= 3) {
-                    TextButton(onClick = {
+                    ElektronTextButton(onClick = {
                         // Wyjście z trybu kilku grup zostawia jedną (pierwszą z wybranych).
                         if (several && LessonGroups.labelsOf(selection ?: "").size > 1)
                             onChoice(subject.labels.firstOrNull { it in LessonGroups.labelsOf(selection!!) })
@@ -322,7 +347,7 @@ private fun SubjectCard(
 
 @Composable
 private fun ChoiceChip(label: String, selected: Boolean, multiple: Boolean = false, onClick: () -> Unit) {
-    FilterChip(
+    ElektronChip(
         modifier = Modifier.semantics {
             role = if (multiple) Role.Checkbox else Role.RadioButton
             if (label.toIntOrNull() != null) contentDescription = "Grupa $label"
@@ -349,7 +374,7 @@ private fun CenterMessage(
     actionLabel: String? = null,
     onAction: () -> Unit = {}
 ) {
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(screenPadding(32.dp, 32.dp, 32.dp)), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (loading) DelayedLoading { CircularProgressIndicator() }
             else Icon(Icons.Outlined.Groups, contentDescription = null,
@@ -361,7 +386,7 @@ private fun CenterMessage(
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (actionLabel != null) {
                 Spacer(Modifier.height(16.dp))
-                OutlinedButton(onClick = onAction) { Text(actionLabel) }
+                ElektronOutlinedButton(onClick = onAction) { Text(actionLabel) }
             }
         }
     }

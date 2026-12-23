@@ -23,6 +23,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronChip
+import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
 
 /**
  * Wolne sale: wybór dnia (5 najbliższych dni nauki) i lekcji, lista sal wolnych według planów sal i zastępstw,
@@ -34,11 +36,11 @@ internal fun FreeRoomsTab(vm: SchoolPlansViewModel, onOpen: (ScheduleTarget) -> 
     val changes by vm.changes.collectAsStateWithLifecycle()
     val today by remember { currentDateFlow() }.collectAsStateWithLifecycle(initialValue = AppClock.today())
     LaunchedEffect(today) { vm.loadFree() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding(horizontal = 0.dp, bottom = 16.dp)) {
         item(key = "days") {
             ChipRow {
                 state.days.forEach { date ->
-                    FilterChip(selected = date == state.date, onClick = { vm.selectDay(date) }, label = { Text(dayLabel(date, today)) })
+                    ElektronChip(selected = date == state.date, onClick = { vm.selectDay(date) }, label = { Text(dayLabel(date, today)) })
                 }
             }
         }
@@ -55,7 +57,7 @@ internal fun FreeRoomsTab(vm: SchoolPlansViewModel, onOpen: (ScheduleTarget) -> 
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(numbers, key = { it }) { number ->
                     val bell = state.bells.getValue(number)
-                    FilterChip(selected = number == state.number, onClick = { vm.selectNumber(number) },
+                    ElektronChip(selected = number == state.number, onClick = { vm.selectNumber(number) },
                         label = { Text("$number · ${bell.first.format(HM)}") })
                 }
             }

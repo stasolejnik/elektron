@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.transit
 
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSheet
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +40,8 @@ import android.content.Context
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,12 +88,12 @@ internal fun TransitMap(stops: List<TransitDestination>, destination: TransitDes
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp))) {
         AndroidView(factory = { map }, modifier = Modifier.fillMaxSize())
-        Surface(Modifier.align(Alignment.TopStart).padding(8.dp), shape = RoundedCornerShape(12.dp), shadowElevation = 2.dp) {
+        MapButtons(Modifier.align(Alignment.TopStart)) {
             IconButton(onClick = {
                 map.controller.animateTo(GeoPoint(SchoolTransit.LATITUDE, SchoolTransit.LONGITUDE))
             }) { Icon(Icons.Filled.School, "Szkoła") }
         }
-        Surface(Modifier.align(Alignment.TopEnd).padding(8.dp), shape = RoundedCornerShape(12.dp), shadowElevation = 2.dp) {
+        MapButtons(Modifier.align(Alignment.TopEnd)) {
             Column {
                 IconButton(onClick = { map.controller.zoomIn() }) { Icon(Icons.Filled.Add, "Przybliż mapę") }
                 HorizontalDivider(Modifier.width(48.dp))
@@ -105,7 +108,7 @@ internal fun TransitMap(stops: List<TransitDestination>, destination: TransitDes
     // A separate sheet window is not constrained by the remaining map height.
     // Title scrolls if necessary; Close and Choose always keep their own touch space.
     selected?.let { stop ->
-        ModalBottomSheet(onDismissRequest = { if (!latestSaving) selected = null },
+        ElektronSheet(onDismissRequest = { if (!latestSaving) selected = null },
             sheetState = rememberExpandedSheetState()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
@@ -116,13 +119,22 @@ internal fun TransitMap(stops: List<TransitDestination>, destination: TransitDes
                         Icon(Icons.Filled.Close, "Anuluj wybór przystanku")
                     }
                 }
-                Button(onClick = { latestSelect(stop) }, enabled = !saving,
+                ElektronButton(onClick = { latestSelect(stop) }, enabled = !saving,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Text("Wybierz ten przystanek")
                 }
             }
         }
     }
+}
+
+/** Przyciski nad mapą. Mapa jest zwykłym widokiem Androida, więc w motywie "Szkło" szyba jest nad nią bez rozmycia. */
+@Composable
+internal fun MapButtons(modifier: Modifier, content: @Composable () -> Unit) {
+    val glass = LocalGlass.current
+    Surface(modifier.padding(8.dp), shape = if (glass == null) RoundedCornerShape(12.dp) else RoundedCornerShape(24.dp),
+        color = glass?.window?.tint?.copy(alpha = 0.94f) ?: MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface, border = glass?.cardBorder, shadowElevation = 2.dp, content = content)
 }
 
 /** Mapa OpenStreetMap z pamięcią podręczną kafelków (wybór przystanku i pozycja pojazdu). */

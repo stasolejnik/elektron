@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import pl.zse.bydgoszcz.elektron.domain.model.AccentSetting
+import pl.zse.bydgoszcz.elektron.domain.model.GlassSetting
 import pl.zse.bydgoszcz.elektron.domain.model.QuietHours
 import pl.zse.bydgoszcz.elektron.domain.model.ReminderSettings
 import pl.zse.bydgoszcz.elektron.domain.model.StartScreen
@@ -84,6 +85,10 @@ class FakeSettings(
     val hintsFlow = MutableStateFlow(true)
     override val showHints: Flow<Boolean> = hintsFlow
     override suspend fun setShowHints(enabled: Boolean) { hintsFlow.value = enabled }
+    val glassFlow = MutableStateFlow(GlassSetting())
+    override val glass: Flow<GlassSetting> = glassFlow
+    override suspend fun setGlassEnabled(enabled: Boolean) { glassFlow.value = glassFlow.value.copy(enabled = enabled) }
+    override suspend fun setGlassTransparency(percent: Int) { glassFlow.value = glassFlow.value.copy(transparency = percent) }
     val updatesFlow = MutableStateFlow(false)
     override val notifyUpdates: Flow<Boolean> = updatesFlow
     override suspend fun setNotifyUpdates(enabled: Boolean) { updatesFlow.value = enabled }

@@ -1,76 +1,79 @@
 package pl.zse.bydgoszcz.elektron.presentation.announcements
 
-import pl.zse.bydgoszcz.elektron.presentation.common.hint
-import androidx.compose.material3.ButtonDefaults
-import pl.zse.bydgoszcz.elektron.presentation.common.SearchField
-import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
-import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
-import pl.zse.bydgoszcz.elektron.presentation.common.revealWhen
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import androidx.compose.foundation.background
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import pl.zse.bydgoszcz.elektron.domain.model.Announcement
-import pl.zse.bydgoszcz.elektron.presentation.common.ElektronCard
-import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
 import java.time.format.DateTimeFormatter
+import pl.zse.bydgoszcz.elektron.domain.model.Announcement
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
+import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronCard
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronChip
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronRefreshBox
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronScaffold
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSnackbarHost
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
+import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
+import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
 import pl.zse.bydgoszcz.elektron.presentation.common.SchoolNoticeCard
+import pl.zse.bydgoszcz.elektron.presentation.common.SearchField
+import pl.zse.bydgoszcz.elektron.presentation.common.crampedByKeyboard
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.cardImage
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
+import pl.zse.bydgoszcz.elektron.presentation.common.revealWhen
+import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
 import pl.zse.bydgoszcz.elektron.presentation.dashboard.noticeDayLabel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -88,14 +91,14 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
     val clearingFavorites by viewModel.clearingFavorites.collectAsStateWithLifecycle()
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     if (confirmClear) {
-        AlertDialog(
+        ElektronDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Usunąć wszystkie z ulubionych?") },
             text = { Text("Usuniesz wszystkie zakładki, również te ukryte przez wyszukiwanie. Ogłoszenia i pobrana treść pozostaną w aplikacji.") },
-            confirmButton = { TextButton(onClick = { confirmClear = false; viewModel.clearFavorites() },
-                enabled = !clearingFavorites, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            confirmButton = { ElektronTextButton(onClick = { confirmClear = false; viewModel.clearFavorites() },
+                enabled = !clearingFavorites, destructive = true) {
                 Text("Usuń wszystkie") } },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Anuluj") } }
+            dismissButton = { ElektronTextButton(onClick = { confirmClear = false }) { Text("Anuluj") } }
         )
     }
     article?.let { AnnouncementArticleSheet(it, articleLoading, articleError,
@@ -107,35 +110,37 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
     val fmt = remember { DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm") }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    Scaffold(
+    ElektronScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { LargeTitleBar(title = "Ogłoszenia", scrollBehavior = scrollBehavior, actions = {
-            if (state.favoritesOnly) {
-                IconButton(onClick = { confirmClear = true }, enabled = state.favoriteCount > 0 && !clearingFavorites) {
-                    Icon(Icons.Outlined.DeleteSweep, contentDescription = "Usuń wszystkie z ulubionych")
+        snackbarHost = { ElektronSnackbarHost(snackbar) },
+        topBar = {
+            if (crampedByKeyboard()) Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            else LargeTitleBar(title = "Ogłoszenia", scrollBehavior = scrollBehavior, actions = {
+                if (state.favoritesOnly) {
+                    IconButton(onClick = { confirmClear = true }, enabled = state.favoriteCount > 0 && !clearingFavorites) {
+                        Icon(Icons.Outlined.DeleteSweep, contentDescription = "Usuń wszystkie z ulubionych")
+                    }
                 }
-            }
-        }) }
+            })
+        }
     ) { padding ->
-        PullToRefreshBox(
+        ElektronRefreshBox(
             isRefreshing = state.isRefreshing,
             onRefresh = viewModel::refresh,
-            modifier = Modifier.fillMaxSize().padding(padding)
+            // Przy wyszukiwaniu ostatnie wyniki da się wysunąć nad klawiaturę.
+            modifier = Modifier.fillMaxSize().padding(padding).imePadding()
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().revealWhen(state.ready),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                contentPadding = screenPadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "search") {
                     Column {
                         SearchField(searchText, "Szukaj w ogłoszeniach") { searchText = it; viewModel.setQuery(it) }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = !state.favoritesOnly, onClick = { viewModel.setFavoritesOnly(false) }, label = { Text("Wszystkie") })
-                            FilterChip(selected = state.favoritesOnly, onClick = { viewModel.setFavoritesOnly(true) }, label = { Text("Ulubione (${state.favoriteCount})") })
-
+                            ElektronChip(selected = !state.favoritesOnly, onClick = { viewModel.setFavoritesOnly(false) }, label = { Text("Wszystkie") })
+                            ElektronChip(selected = state.favoritesOnly, onClick = { viewModel.setFavoritesOnly(true) }, label = { Text("Ulubione (${state.favoriteCount})") })
                         }
                     }
                 }
@@ -148,7 +153,7 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
                             title = "Informacja szkoły · " + noticeDayLabel(day, today))
                     }
                 }
-                if (state.offline) {
+                if (state.offline && state.items.isNotEmpty()) {
                     item(key = "offline") {
                         Text("Brak internetu - pokazuję ogłoszenia zapisane na telefonie. Pełną treść mają tylko te, które były już otwierane, i ulubione.",
                             style = MaterialTheme.typography.bodySmall,
@@ -181,11 +186,17 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
                                 Text(when {
                                     state.favoritesOnly -> "Brak ulubionych ogłoszeń"
                                     state.offline -> "Brak zapisanych ogłoszeń"
+                                    state.failed -> "Nie udało się pobrać ogłoszeń"
                                     else -> "Brak ogłoszeń"
-                                }, style = MaterialTheme.typography.titleMedium)
-                                if (state.favoritesOnly) hint("Dotknij zakładki przy ogłoszeniu, aby je tutaj zapisać.")?.let { Text(it,
+                                }, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                                when {
+                                    state.favoritesOnly -> hint("Dotknij zakładki przy ogłoszeniu, aby je tutaj zapisać.")
+                                    state.offline -> "Brak internetu. Pociągnij w dół, aby spróbować ponownie."
+                                    state.failed -> "Pociągnij w dół, aby spróbować ponownie."
+                                    else -> null
+                                }?.let { Text(it,
                                     style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 32.dp).padding(top = 4.dp)) }
                             }
                         }
                     }
@@ -235,8 +246,7 @@ private fun AnnouncementCard(
                 model = remember(context, url) { ImageRequest.Builder(context).data(url).crossfade(250).build() },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                modifier = Modifier.cardImage().fillMaxWidth().aspectRatio(16f / 9f)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
             )
         }

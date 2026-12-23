@@ -3,10 +3,8 @@ package pl.zse.bydgoszcz.elektron.presentation.settings
 import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import pl.zse.bydgoszcz.elektron.domain.model.NoteRetention
 import android.app.NotificationManager
-import android.os.Build
 import pl.zse.bydgoszcz.elektron.domain.model.NoteReminderSettings
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -22,6 +20,7 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.Modifier
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
 
 private val NoteRetention.label: String
     get() = when (days) {
@@ -81,16 +80,16 @@ internal fun NoteRemindersSection(
     )
     pendingRetention?.takeIf { ready }?.let { selected ->
         val scope = if (selected == NoteRetention.TODAY) "z poprzednich dni" else "starsze niż ${selected.label}"
-        AlertDialog(
+        ElektronDialog(
             onDismissRequest = { pendingRetention = null },
             title = { Text("Włączyć usuwanie?") },
             text = { Text("Notatki $scope znikną od razu ze wszystkich klas. Liczy się data lekcji. Tej operacji nie można cofnąć.",
                 modifier = Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton(onClick = {
+            confirmButton = { ElektronTextButton(onClick = {
                 pendingRetention = null
                 onRetention(selected)
-            }) { Text("Włącz i usuń", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { pendingRetention = null }) { Text("Anuluj") } }
+            }, destructive = true) { Text("Włącz i usuń") } },
+            dismissButton = { ElektronTextButton(onClick = { pendingRetention = null }) { Text("Anuluj") } }
         )
     }
     if (choosingMode) ChoiceDialog("Kiedy przypominać", listOf(true to "Dzień wcześniej", false to "Przed lekcją"), timing.previousDay,

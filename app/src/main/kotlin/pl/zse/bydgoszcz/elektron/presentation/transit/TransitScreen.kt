@@ -13,10 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.DirectionsTransit
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.ui.semantics.heading
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -45,13 +42,17 @@ import pl.zse.bydgoszcz.elektron.domain.model.TransitCommute
 import pl.zse.bydgoszcz.elektron.domain.model.TransitLive
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import kotlinx.coroutines.delay
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronScaffold
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronRefreshBox
+import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSegments
+import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
 
 private val transitTime = DateTimeFormatter.ofPattern("HH:mm")
 private val transitZone get() = AppClock.schoolZone
@@ -172,15 +173,11 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
     // Planer bywa wolny (każde stanowisko to osobne zapytanie) - po kilku sekundach wyjaśnienie zamiast samego paska.
     var slow by remember { mutableStateOf(false) }
     LaunchedEffect(loading) { slow = false; if (loading) { delay(6_000); slow = true } }
-    // Zwarty pasek zamiast dużego tytułu: trasa i pierwsze połączenia mieszczą się na jednym ekranie.
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text("Przejazdy", modifier = Modifier.semantics { heading() }) },
-            navigationIcon = { if (onClose != null) IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Zamknij Przejazdy") } },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-        )
-    },
-        containerColor = MaterialTheme.colorScheme.background) { padding ->
+    ElektronScaffold(topBar = {
+        LargeTitleBar("Przejazdy", navigationIcon = onClose?.let { close ->
+            { IconButton(onClick = close) { Icon(Icons.Filled.Close, "Zamknij Przejazdy") } }
+        })
+    }) { padding ->
         val canShowMore = journeys.size > anchor + visibleCount || matching?.nextWhenMs != null
         val showMore: () -> Unit = {
             visibleCount = minOf(visibleCount, journeys.size - anchor) + 3
@@ -200,14 +197,13 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
         // przy krawędzi, bo stan odświeżania się nie zmieniał.
         var bounce by remember { mutableStateOf(false) }
         LaunchedEffect(bounce) { if (bounce) { delay(350); bounce = false } }
-        PullToRefreshBox(
+        ElektronRefreshBox(
             isRefreshing = (pulled && loading) || bounce,
             onRefresh = { if (canRefresh) { pulled = true; visibleCount = 3; earlierCount = 0; viewModel.loadJourneys(force = true, minimumCount = 3) } else bounce = true },
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
         LazyColumn(Modifier.fillMaxSize().pullUpAtEnd(listState, pullThreshold) { pullAction?.invoke() },
-            state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp,
-                bottom = 16.dp),
+            state = listState, contentPadding = screenPadding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(key = "direction") {
                 DirectionSwitch(commute.direction, enabled = !saving) { viewModel.setDirection(it) }
@@ -253,8 +249,14 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
                         else "Szukam połączeń…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (error != null) item(key = "error") { Text(error + if (matching != null) " Wyświetlam zapisane wyniki; rozkład mógł się zmienić." else "",
+            if (error != null) item(key = "error") { Text(error + if (journeys.isNotEmpty()) " Wyświetlam zapisane wyniki; rozkład mógł się zmienić." else "",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            // Bez żadnego kursu na ekranie sam komunikat nie mówi, jak spróbować ponownie.
+            if (error != null && journeys.isEmpty()) item(key = "retry") {
+                PagingButton("Spróbuj ponownie", enabled = canRefresh, retry = true) {
+                    visibleCount = 3; earlierCount = 0; viewModel.loadJourneys(force = true, minimumCount = 3)
+                }
+            }
             if (matching?.partialFailure == true) item {
                 Text("Nie udało się sprawdzić części stanowisk. Lista może być niepełna; odśwież wyniki, aby ponowić.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -285,20 +287,11 @@ fun TransitScreen(viewModel: TransitViewModel, onClose: (() -> Unit)? = null) {
 }
 
 /** Do szkoły / Ze szkoły (automatycznie według pory; ręczny wybór bez dodatkowego napisu). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DirectionSwitch(direction: TransitDirection, enabled: Boolean, onChange: (TransitDirection) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            val options = listOf(TransitDirection.TO_SCHOOL to "Do szkoły", TransitDirection.FROM_SCHOOL to "Ze szkoły")
-            options.forEachIndexed { i, (value, label) ->
-                SegmentedButton(selected = direction == value, onClick = { onChange(value) }, enabled = enabled,
-                    shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                    icon = { Icon(if (value == TransitDirection.TO_SCHOOL) Icons.Outlined.School else Icons.Outlined.Home, null,
-                        Modifier.size(SegmentedButtonDefaults.IconSize)) }) { Text(label) }
-            }
-        }
-    }
+    val options = listOf(TransitDirection.TO_SCHOOL, TransitDirection.FROM_SCHOOL)
+    ElektronSegments(listOf("Do szkoły", "Ze szkoły"), options.indexOf(direction), { onChange(options[it]) }, Modifier.fillMaxWidth(),
+        enabled = enabled, icons = listOf(Icons.Outlined.School, Icons.Outlined.Home))
 }
 
 /** Punkt trasy: etykieta, nazwa (null - [placeholder]), wybór i usunięcie. */

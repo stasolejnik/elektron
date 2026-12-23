@@ -44,12 +44,15 @@ import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
 import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.platform.LocalDensity
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
+import androidx.compose.foundation.shape.CircleShape
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
 
 /** Mała plakietka grupy przy nazwie przedmiotu, np. "Grupa 2". */
 @Composable
 private fun GroupBadge(text: String) {
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = if (LocalGlass.current == null) RoundedCornerShape(6.dp) else CircleShape,
         color = MaterialTheme.colorScheme.primaryContainer,
         modifier = Modifier.padding(start = 6.dp)
     ) {
@@ -111,7 +114,7 @@ internal fun LessonRow(lesson: Lesson, badge: String?, now: LocalTime?, modifier
         border = when {
             ongoing -> BorderStroke(1.5.dp, emphasis)
             sub == null && lesson.possibleSubstitutions.isNotEmpty() -> BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f))
-            else -> null
+            else -> glassBorder()
         }) {
       Column {
         Row(

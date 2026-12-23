@@ -3,20 +3,24 @@ package pl.zse.bydgoszcz.elektron.presentation.common
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,22 +33,27 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassIcons
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassGap
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
 
 /**
  * Kliknięcie w stylu iOS: element lekko się zmniejsza i przygasa przy dotyku
@@ -87,6 +96,7 @@ fun ElektronCard(
             .then(if (onClick != null) Modifier.pressable(onClickLabel = onClickLabel, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel) else Modifier),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = glassBorder(),
         content = content
     )
 }
@@ -162,23 +172,38 @@ fun GroupedSection(
 fun LargeTitleBar(
     title: String,
     scrollBehavior: TopAppBarScrollBehavior? = null,
-    navigationIcon: @Composable () -> Unit = {},
+    navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    TopAppBar(
+    ElektronTopBar(
         title = {
-            Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+            val font = MaterialTheme.typography.headlineMedium
+            Text(title, style = font, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                autoSize = rememberTitleSize(font), modifier = Modifier.semantics { heading() })
         },
-        navigationIcon = navigationIcon,
-        actions = actions,
+        navigationIcon = { navigationIcon?.let { icon -> GlassIcons(Modifier.padding(start = glassGap(10.dp))) { icon() } } },
+        actions = { GlassIcons(Modifier.padding(end = glassGap(10.dp)), content = actions) },
         expandedHeight = 64.dp,
-        scrollBehavior = scrollBehavior,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background,
-            scrolledContainerColor = MaterialTheme.colorScheme.background
-        )
+        scrollBehavior = scrollBehavior
     )
+}
+
+/** Tytuł ekranu przy największych literach maleje, zamiast się urywać ("Nazwy i kol…"). Tekst musi mieć [TextOverflow.Ellipsis]. */
+@Composable
+internal fun rememberTitleSize(font: TextStyle): TextAutoSize = remember(font) { TitleSize(font.fontSize.value) }
+
+/**
+ * Największy napis, który się nie urywa, od pełnej wielkości w dół. Gotowe [TextAutoSize.StepBased] liczy kroki od
+ * najmniejszej, więc przy dużych literach zmniejszało też tytuły, które się mieszczą.
+ */
+private data class TitleSize(private val full: Float) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit =
+        generateSequence(full) { it - 1f }.takeWhile { it > SMALLEST }.map { it.sp }.firstOrNull { size ->
+            val layout = performLayout(constraints, text, size)
+            layout.lineCount == 0 || !layout.isLineEllipsized(layout.lineCount - 1)
+        } ?: SMALLEST.sp
+
+    private companion object { const val SMALLEST = 12f }
 }
 
 /** Największa szerokość treści ekranu na tablecie i w poziomie - dłuższe linie i karty są nieczytelne. */

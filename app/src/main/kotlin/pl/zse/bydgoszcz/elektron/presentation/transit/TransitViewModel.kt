@@ -365,6 +365,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
         }
         if (walkingKey != key) cancelWalkingRequest()
         cancelJourneyRequest(loadingNext = !more)
+        if (force) catalog.retryNow()
         journeyKey = key
         journeyMinimumCount = requestedCount
         journeyLoading.value = !more; moreLoading.value = more; journeyError.value = null
@@ -438,7 +439,7 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
                     if (journeyJob === thisJob && requestKey(settings.value.preferences) == key) {
                         automaticRetryKey = key
                         automaticRetryAt = SystemClock.elapsedRealtime() + 60_000L
-                        journeyError.value = "Nie udało się sprawdzić połączeń. Spróbuj ponownie."
+                        journeyError.value = "Nie udało się sprawdzić połączeń."
                     }
                 }
             } finally {

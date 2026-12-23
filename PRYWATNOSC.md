@@ -155,6 +155,7 @@ przycisk **Zgłoś problem** w Ustawieniach. Raport zawiera:
 - techniczny opis błędu (przy awarii);
 - stan ustawień ważnych dla działania aplikacji: zgodę na powiadomienia, oszczędzanie baterii, dokładne alarmy,
   rodzaj połączenia z internetem i ograniczenia pracy w tle;
+- w „Zgłoś problem” także wybraną klasę, czas i błąd ostatniej synchronizacji oraz stan motywu „Szkło”;
 - informacje o odświeżaniu widżetów: godziny alarmów odświeżenia, stan oszczędzania energii w tych chwilach,
   liczbę widżetów na ekranie i ostatni stan pokazany przez widżety planu (np. „lekcja 3 trwa”);
 - ostatnie logi samej aplikacji, czyli komunikaty techniczne, np. o błędach połączenia ze stroną szkoły.

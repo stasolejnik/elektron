@@ -9,7 +9,6 @@ import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -39,11 +38,9 @@ import pl.zse.bydgoszcz.elektron.domain.repository.AppUpdate
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +87,10 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import androidx.compose.runtime.remember
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.cardImage
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronScaffold
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronRefreshBox
+import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,19 +116,18 @@ fun DashboardScreen(
     val transitDirection by transitViewModel.commute.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    Scaffold(
+    ElektronScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
         topBar = { LargeTitleBar(title = "Strona główna", scrollBehavior = scrollBehavior) }
     ) { padding ->
-        PullToRefreshBox(
+        ElektronRefreshBox(
             isRefreshing = state.isRefreshing,
             onRefresh = viewModel::refresh,
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().revealWhen(state.ready),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                contentPadding = screenPadding(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (state.selectedClassId == null) {
@@ -342,7 +342,8 @@ private fun ErrorBanner(text: String, syncing: Boolean, onRetry: () -> Unit) {
         // Przycisk w kolorach karty: tonalny przycisk w akcencie (np. zielonym) gryzł się z czerwienią.
         TextButton(onClick = onRetry, enabled = !syncing,
             colors = ButtonDefaults.textButtonColors(contentColor = onError, disabledContentColor = onError.copy(alpha = 0.6f)),
-            modifier = Modifier.padding(start = 44.dp, bottom = 4.dp)) {
+            // Napis przycisku pod tekstem komunikatu: 16 + 24 (ikona) + 12, a przycisk ma własne 12 dp z boku.
+            modifier = Modifier.padding(start = 40.dp, bottom = 4.dp)) {
             Text(if (syncing) "Sprawdzam…" else "Spróbuj ponownie", fontWeight = FontWeight.SemiBold)
         }
     }
@@ -566,8 +567,7 @@ private fun AnnouncementRow(a: Announcement, modifier: Modifier = Modifier, onCl
                 model = remember(context, url) { ImageRequest.Builder(context).data(url).crossfade(250).build() },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                modifier = Modifier.cardImage().fillMaxWidth().aspectRatio(16f / 9f)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
             )
         }

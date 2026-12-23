@@ -50,7 +50,7 @@ object Diagnostics {
         "ZseRssAnnouncementsSource", "ZseSubstitutionsSource", "ZseTimetableSource",
         "AppIcons", "AppShortcuts", "ElektronApp", "LessonNotes", "LessonReminder", "NoteReminders",
         "SettingsRepository", "SystemEvents", "TimetableMapper", "WidgetData", "WidgetSession",
-        "SchoolPlans", "SchoolSchedules"
+        "SchoolPlans", "SchoolSchedules", "Glass"
         // Bez logów Odjazdów (Transit*): zawierają przystanki, a cel podróży bywa adresem domowym.
     )
 

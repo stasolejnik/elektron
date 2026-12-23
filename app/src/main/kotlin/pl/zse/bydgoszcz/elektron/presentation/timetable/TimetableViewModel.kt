@@ -130,8 +130,9 @@ class TimetableViewModel @Inject constructor(
         }
     }
 
-    fun consumeRefreshMessage() {
-        _refreshMessage.value = null
+    /** Komunikat [shown] został pokazany; nowszy zostaje. */
+    fun consumeRefreshMessage(shown: String?) {
+        _refreshMessage.compareAndSet(shown, null)
     }
 
     init {

@@ -13,6 +13,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.SubjectStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import pl.zse.bydgoszcz.elektron.domain.model.LookSetting
+import pl.zse.bydgoszcz.elektron.domain.model.GlassSetting
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -120,6 +121,11 @@ interface SettingsRepository {
     /** Podpowiedzi o obsłudze w całej aplikacji (Ustawienia -> Wygląd); domyślnie widoczne. */
     val showHints: Flow<Boolean> get() = flowOf(true)
     suspend fun setShowHints(enabled: Boolean) {}
+
+    /** Motyw "Szkło" (Ustawienia -> Wygląd, eksperymentalny): szklany pasek, karty i okna; kolory z pozostałych ustawień. */
+    val glass: Flow<GlassSetting> get() = flowOf(GlassSetting())
+    suspend fun setGlassEnabled(enabled: Boolean) {}
+    suspend fun setGlassTransparency(percent: Int) {}
 
     /** Powiadomienie o nowej wersji (tylko wersja z GitHuba, sprawdzanie w tle); domyślnie wyłączone. */
     val notifyUpdates: Flow<Boolean> get() = flowOf(false)

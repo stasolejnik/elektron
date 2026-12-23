@@ -17,11 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.AlertDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,6 +40,7 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import io.nayuki.qrcodegen.QrCode
 import pl.zse.bydgoszcz.elektron.R
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
 
 /** Adres w kodzie QR i w udostępnianym tekście: repozytorium eLektronu na GitHubie. */
 internal const val RECOMMEND_URL = REPO_URL
@@ -72,7 +72,7 @@ internal fun RecommendDialog(onDismiss: () -> Unit) {
     // W poziomie kod maleje do wysokości okna - ma być widoczny cały, bo inaczej nie da się go zeskanować.
     val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val side = (height - 190.dp).coerceIn(140.dp, 232.dp)
-    AlertDialog(
+    ElektronDialog(
         onDismissRequest = onDismiss,
         title = { Text("Poleć eLektron") },
         text = {
@@ -87,12 +87,12 @@ internal fun RecommendDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { shareApp(ctx) }) {
+            ElektronTextButton(onClick = { shareApp(ctx) }) {
                 Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
                 Text("Udostępnij")
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Zamknij") } }
+        dismissButton = { ElektronTextButton(onClick = onDismiss) { Text("Zamknij") } }
     )
 }
 

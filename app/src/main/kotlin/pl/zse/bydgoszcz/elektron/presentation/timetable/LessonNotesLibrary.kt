@@ -1,5 +1,7 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSheet
 import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -23,6 +25,9 @@ import pl.zse.bydgoszcz.elektron.domain.model.*
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberExpandedSheetState
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTonalButton
 
 /** Dostęp również do notatek ze starych lub usuniętych z planu lekcji. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,7 +41,7 @@ internal fun LessonNotesLibrary(notes: List<LessonNote>, viewModel: LessonNotesV
     val error by viewModel.error.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.clearError() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
+    ElektronSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 600.dp), contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text("Moje notatki", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() }) }
@@ -62,7 +67,7 @@ internal fun LessonNotesLibrary(notes: List<LessonNote>, viewModel: LessonNotesV
     deleting?.let { note ->
         val changed = notes.none { it.key == note.key && it.revision == note.revision }
         val close = { if (!saving) { viewModel.clearError(); deleting = null } }
-        AlertDialog(
+        ElektronDialog(
             onDismissRequest = close,
             title = { Text("Usunąć notatkę?") },
             text = {
@@ -73,12 +78,11 @@ internal fun LessonNotesLibrary(notes: List<LessonNote>, viewModel: LessonNotesV
                 }
             },
             confirmButton = {
-                TextButton(onClick = { viewModel.delete(note) { deleting = null } }, enabled = !saving && !changed,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                ElektronTextButton(onClick = { viewModel.delete(note) { deleting = null } }, enabled = !saving && !changed, destructive = true) {
                     Text("Usuń")
                 }
             },
-            dismissButton = { TextButton(onClick = close, enabled = !saving) { Text("Anuluj") } }
+            dismissButton = { ElektronTextButton(onClick = close, enabled = !saving) { Text("Anuluj") } }
         )
     }
 }
@@ -88,7 +92,7 @@ internal fun LessonNoteCard(note: LessonNote, enabled: Boolean, onDelete: () -> 
     val colors = MaterialTheme.colorScheme
     val subject = LessonNote.subjectLabel(note.subject, LocalPersonalization.current.styles)
     Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh)) {
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh), border = glassBorder()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(subject, style = MaterialTheme.typography.titleMedium)
@@ -99,7 +103,7 @@ internal fun LessonNoteCard(note: LessonNote, enabled: Boolean, onDelete: () -> 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.weight(1f)) {
-                    FilledTonalButton(onClick = onOpen, enabled = enabled, shape = MaterialTheme.shapes.medium,
+                    ElektronTonalButton(onClick = onOpen, enabled = enabled, shape = MaterialTheme.shapes.medium,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)) {
                         Icon(Icons.Outlined.CalendarMonth, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(7.dp))

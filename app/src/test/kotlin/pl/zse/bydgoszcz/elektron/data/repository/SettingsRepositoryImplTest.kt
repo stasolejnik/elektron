@@ -22,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import pl.zse.bydgoszcz.elektron.domain.model.GlassSetting
 import pl.zse.bydgoszcz.elektron.domain.repository.ThemeMode
 import java.io.File
 import java.util.Collections
@@ -105,6 +106,12 @@ class SettingsRepositoryImplTest {
         repo.setShowHints(false)
         assertEquals(false, SettingsRepositoryImpl(context).showHints.first())
         repo.setShowHints(true)
+        // Motyw "Szkło" włącza dopiero uczeń, a wybrana przezroczystość czeka także przy wyłączonym.
+        assertEquals(GlassSetting(enabled = false, transparency = 50), repo.glass.first())
+        repo.setGlassEnabled(true); repo.setGlassTransparency(85)
+        assertEquals(GlassSetting(enabled = true, transparency = 85), SettingsRepositoryImpl(context).glass.first())
+        repo.setGlassEnabled(false); repo.setGlassTransparency(140)
+        assertEquals(GlassSetting(enabled = false, transparency = 100), repo.glass.first())
         repo.setThemeMode(ThemeMode.DARK)
         repo.setShowNextLesson(false)
         withTimeout(5_000) { while (repo.themeMode.first() != ThemeMode.DARK) delay(10) }

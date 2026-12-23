@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -84,27 +82,27 @@ fun UpdateActions(
                 Text("Zezwól eLektronowi na instalowanie aplikacji, a potem wróć tutaj.",
                     style = MaterialTheme.typography.bodyMedium, color = contentColor)
                 Spacer(Modifier.height(8.dp))
-                FilledTonalButton(onClick = viewModel::install) { Text("Zainstaluj") }
+                ElektronTonalButton(onClick = viewModel::install) { Text("Zainstaluj") }
             }
             is InstallState.ReadyToInstall -> {
                 Text("Wersja ${st.versionName} pobrana i sprawdzona.",
                     style = MaterialTheme.typography.bodyMedium, color = contentColor)
                 Spacer(Modifier.height(8.dp))
-                FilledTonalButton(onClick = viewModel::install) { Text("Zainstaluj") }
+                ElektronTonalButton(onClick = viewModel::install) { Text("Zainstaluj") }
             }
             is InstallState.Failed -> {
                 Text(st.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { viewModel.update(update, openPage) }) { Text("Spróbuj ponownie") }
-                    TextButton(onClick = openPage) { Text("Strona wydania") }
+                    ElektronTonalButton(onClick = { viewModel.update(update, openPage) }) { Text("Spróbuj ponownie") }
+                    ElektronTextButton(onClick = openPage) { Text("Strona wydania") }
                 }
             }
             InstallState.Idle -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { viewModel.update(update, openPage) }) {
+                ElektronTonalButton(onClick = { viewModel.update(update, openPage) }) {
                     Text(if (update.apkUrl != null) "Aktualizuj" else "Pobierz")
                 }
-                if (onLater != null) TextButton(onClick = onLater) { Text("Później") }
+                if (onLater != null) ElektronTextButton(onClick = onLater) { Text("Później") }
             }
         }
     }

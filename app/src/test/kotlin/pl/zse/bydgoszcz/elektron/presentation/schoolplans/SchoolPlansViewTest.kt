@@ -38,6 +38,8 @@ class SchoolPlansViewTest {
         val t = ScheduleTarget("s65", LocalDate.of(2026, 12, 2), 5)
         assertEquals(t, ScheduleTarget(t.encoded))
         assertNull(ScheduleTarget(ScheduleTarget("n12").encoded).date)
+        val seen = t.copy(seen = LocalDate.of(2026, 12, 4))
+        assertEquals(seen, ScheduleTarget(seen.encoded))
         assertEquals("n12", ScheduleTarget("n12").id)
     }
 

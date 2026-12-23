@@ -38,6 +38,8 @@ import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
 import java.time.format.DateTimeFormatter
 import pl.zse.bydgoszcz.elektron.data.local.getForLessons
 import pl.zse.bydgoszcz.elektron.data.local.LessonEntity
+import java.time.DayOfWeek
+import java.util.TreeSet
 
 @Singleton
 class SubstitutionsRepositoryImpl @Inject constructor(
@@ -178,22 +180,31 @@ class SubstitutionsRepositoryImpl @Inject constructor(
         }
     }
 
-    /** Wpisy bez klasy dopasowane do lekcji zapisanego planu (ten sam dzień, numer i nauczyciel grupy). */
-    /** Wynik: przypisane wpisy i dni bez zapisanego planu albo listy nauczycieli (nie dało się ich ocenić). */
+    /**
+     * Wpisy bez klasy dopasowane do lekcji zapisanego planu (ten sam dzień, numer i nauczyciel grupy).
+     * Wynik: przypisane wpisy i dni bez zapisanego planu albo listy nauczycieli (nie dało się ich ocenić).
+     */
     private suspend fun resolveClassless(entries: List<SubstitutionDto>):
         Pair<List<SubstitutionDto>, Set<Long>> {
         val days = entries.mapNotNull { runCatching { LocalDate.parse(it.dateRaw, PL_DATE) }.getOrNull()?.toEpochDay() }
         if (days.isEmpty()) return emptyList<SubstitutionDto>() to emptySet()
         val lessonDao = db.lessonDao()
-        val lessons = lessonDao.classIds().flatMap { lessonDao.getForRange(it, days.min(), days.max()) }
+        fun monday(day: Long) = LocalDate.ofEpochDay(day).with(DayOfWeek.MONDAY).toEpochDay()
+        val around = lessonDao.classIds().flatMap { lessonDao.getForRange(it, monday(days.min()) - 7, monday(days.max()) + 6) }
+        val lessons = around.filter { it.dateEpochDay in days.min()..days.max() }
         val teachers = db.teacherDao().getAll().associate { it.code to it.fullName }
-        val daysWithPlan = lessons.mapTo(HashSet()) { it.dateEpochDay }
+        // Plan zapisuje się całymi tygodniami, a pierwszy tydzień czasem dopiero od dnia, od którego plan obowiązuje.
+        // Dzień bez lekcji w zapisanym tygodniu to dzień wolny klasy, a nie brak planu - dawniej zastępstwa odwołane
+        // przez szkołę zostawały w takim dniu na stałe.
+        val planDays = around.mapTo(TreeSet()) { it.dateEpochDay }
+        fun planSaved(day: Long) = planDays.subSet(monday(day), monday(day) + 7).isNotEmpty() &&
+            planDays.subSet(monday(day) - 7, day + 1).isNotEmpty()
         fun day(dto: SubstitutionDto) =
             runCatching { LocalDate.parse(dto.dateRaw, PL_DATE) }.getOrNull()?.toEpochDay()
         // Dni z wpisem, którego nie dało się przypisać, a brak planu albo listy nauczycieli mógł być
         // przyczyną. Inne dni zastępowane normalnie (odwołane zastępstwa znikają).
         fun noPlan(unresolved: List<SubstitutionDto>): Set<Long> =
-            unresolved.mapNotNullTo(HashSet()) { e -> day(e)?.takeIf { teachers.isEmpty() || it !in daysWithPlan } }
+            unresolved.mapNotNullTo(HashSet()) { e -> day(e)?.takeIf { teachers.isEmpty() || !planSaved(it) } }
         fun key(dto: SubstitutionDto) = dto.copy(classShortName = "", groupNumber = null)
         val byClassPlan = if (lessons.isEmpty()) emptyList() else resolveByClassPlans(entries, lessons, teachers)
         val assignedByClassPlan = byClassPlan.mapTo(HashSet(), ::key)

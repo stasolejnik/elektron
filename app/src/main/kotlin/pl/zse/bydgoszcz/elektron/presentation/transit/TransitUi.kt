@@ -1,12 +1,10 @@
 package pl.zse.bydgoszcz.elektron.presentation.transit
 
-import pl.zse.bydgoszcz.elektron.presentation.common.hint
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.SpaceDashboard
@@ -15,22 +13,31 @@ import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import pl.zse.bydgoszcz.elektron.presentation.common.*
-import pl.zse.bydgoszcz.elektron.domain.model.TransitDestination
-import pl.zse.bydgoszcz.elektron.presentation.announcements.SearchText
-import pl.zse.bydgoszcz.elektron.presentation.settings.RowDivider
-import pl.zse.bydgoszcz.elektron.presentation.settings.SwitchRow
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.zse.bydgoszcz.elektron.domain.model.TransitDestination
+import pl.zse.bydgoszcz.elektron.presentation.announcements.SearchText
+import pl.zse.bydgoszcz.elektron.presentation.common.*
+import pl.zse.bydgoszcz.elektron.presentation.common.PlanTabs
+import pl.zse.bydgoszcz.elektron.presentation.common.crampedByKeyboard
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassIcons
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassWindow
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassGap
+import pl.zse.bydgoszcz.elektron.presentation.common.hint
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberTitleSize
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
+import pl.zse.bydgoszcz.elektron.presentation.settings.RowDivider
+import pl.zse.bydgoszcz.elektron.presentation.settings.SwitchRow
 
 @Composable
 fun TransitVisibilitySection(viewModel: TransitViewModel) {
@@ -110,15 +117,29 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
         onDispose { pickerOwner.lifecycle.removeObserver(observer); viewModel.cancelLoad() }
     }
     Dialog(onDismissRequest = { if (!saving) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Scaffold(modifier = Modifier.fillMaxSize().imePadding(), topBar = {
-            TopAppBar(title = { Text(if (origin) "Przystanek przy szkole" else "Twój przystanek") }, navigationIcon = {
-                IconButton(onClick = onDismiss, enabled = !saving) { Icon(Icons.Filled.Close, "Zamknij wybór przystanku") }
+        val cramped = crampedByKeyboard()
+        // Arkusz z mapy otwiera się nad tym oknem - w motywie "Szkło" widać przez niego właśnie ten wybór, nie ekran pod nim.
+        // Tło także za klawiaturą - przy jej wysuwaniu nie prześwituje ekran pod oknem.
+        GlassWindow { Scaffold(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding(), topBar = {
+            if (!cramped) TopAppBar(title = {
+                val font = MaterialTheme.typography.titleLarge
+                Text(if (origin) "Przystanek przy szkole" else "Twój przystanek", style = font, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, autoSize = rememberTitleSize(font))
+            }, navigationIcon = {
+                GlassIcons(Modifier.padding(start = glassGap(10.dp), end = glassGap(4.dp))) {
+                    IconButton(onClick = onDismiss, enabled = !saving) { Icon(Icons.Filled.Close, "Zamknij wybór przystanku") }
+                }
             })
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-                SecondaryTabRow(selectedTabIndex = if (mapMode) 1 else 0) {
-                    Tab(selected = !mapMode, onClick = { mapMode = false }, text = { Text("Lista") })
-                    Tab(selected = mapMode, onClick = { focus.clearFocus(); keyboard?.hide(); mapMode = true }, text = { Text("Mapa") })
+                val showMap = { focus.clearFocus(); keyboard?.hide(); mapMode = true }
+                if (!cramped) {
+                    if (LocalGlass.current != null) PlanTabs(listOf("Lista", "Mapa"), if (mapMode) 1 else 0,
+                        { if (it == 1) showMap() else mapMode = false }, Modifier.fillMaxWidth())
+                    else SecondaryTabRow(selectedTabIndex = if (mapMode) 1 else 0) {
+                        Tab(selected = !mapMode, onClick = { mapMode = false }, text = { Text("Lista") })
+                        Tab(selected = mapMode, onClick = showMap, text = { Text("Mapa") })
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 SearchField(query, "Szukaj przystanku", enabled = !saving) { viewModel.query.value = it.take(200) }
@@ -132,7 +153,8 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
                     PagingButton("Spróbuj ponownie", loading = loading, retry = true, enabled = !saving) { viewModel.loadStops(force = true) }
                 }
                 writeError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
-                if (!loading && mapStops.isEmpty() && recent.isEmpty() && !(origin && schoolMatches) && error == null) Text("Nie znaleziono przystanku. Spróbuj krótszej nazwy.", Modifier.padding(vertical = 16.dp))
+                if (!loading && mapStops.isEmpty() && recent.isEmpty() && !(origin && schoolMatches) && error == null) Text("Nie znaleziono przystanku. Spróbuj krótszej nazwy.",
+                    Modifier.padding(vertical = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (mapMode) {
                     hint(if (origin) "Dotknij znacznika, aby wybrać przystanek przy szkole. Mapa działa bez GPS."
                         else "Dotknij przystanku, z którego dojeżdżasz do szkoły. Mapa działa bez GPS.")?.let {
@@ -175,7 +197,7 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
                     if (page.more) item { Text("Wpisz dokładniejszą nazwę, aby zawęzić listę.", style = MaterialTheme.typography.bodySmall) }
                 }
             }
-        }
+        } }
     }
 }
 

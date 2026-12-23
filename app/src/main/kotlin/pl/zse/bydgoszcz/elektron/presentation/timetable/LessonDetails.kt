@@ -20,6 +20,8 @@ import pl.zse.bydgoszcz.elektron.presentation.common.LessonPanel
 import pl.zse.bydgoszcz.elektron.presentation.common.LessonSheet
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
 import pl.zse.bydgoszcz.elektron.presentation.schoolplans.SchoolPlansViewModel
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronButton
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
 
 /** Szczegóły z widoku dnia i tygodnia, również po otwarciu zastępstwa. */
 @Composable
@@ -106,14 +108,14 @@ internal fun LessonDetailsSheet(
                 }
             }
         } else if (onEditNote != null) {
-            Button(onClick = onEditNote, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+            ElektronButton(onClick = onEditNote, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                 shape = MaterialTheme.shapes.medium) {
                 Icon(Icons.Outlined.Add, null)
                 Spacer(Modifier.width(8.dp))
                 Text("Dodaj notatkę")
             }
         }
-        TextButton(onClick = onToggleVisibility, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        ElektronTextButton(onClick = onToggleVisibility, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Icon(if (lesson.hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
                 contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))

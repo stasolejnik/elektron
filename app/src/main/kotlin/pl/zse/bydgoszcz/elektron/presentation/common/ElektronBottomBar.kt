@@ -83,6 +83,29 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.NavigationRailDefaults
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.ui.graphics.Color
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassBackdrop
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassBar
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassOptics
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassPill
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.glass
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassEdge
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassShadow
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassBarSize
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.labelStyle
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassBarSide
+import androidx.compose.foundation.layout.statusBars
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.Pane
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 
 data class BottomDestination(
     val route: String,
@@ -146,6 +169,8 @@ class DockState(initialBar: List<String>, initialPanel: List<String>) {
     var barRect by mutableStateOf(Rect.Zero)
     var panelGridRect by mutableStateOf(Rect.Zero)
     var panelRect by mutableStateOf(Rect.Zero)
+    /** Wymiary szklanego paska (motyw "Szkło"). */
+    internal var glassBar by mutableStateOf<GlassBarSize?>(null)
     var columns = 4
     var rtl = false
     var slackPx = 0f
@@ -162,6 +187,12 @@ class DockState(initialBar: List<String>, initialPanel: List<String>) {
     fun moreCenter(): Float {
         val index = bar.indexOf(MoreMenu.ROUTE)
         return if (index < 0) 0.5f else NavigationOrder.slotLeft(index, 1f, bar.size, rtl) + 0.5f / bar.size
+    }
+
+    /** Środek zakładki [route] na pasku; z panelu - środek "Więcej"; null - nie ma jej w żadnym z nich. */
+    fun centerOf(route: String?): Float? {
+        val index = bar.indexOf(if (route in panel) MoreMenu.ROUTE else route)
+        return if (index < 0) null else NavigationOrder.slotLeft(index, 1f, bar.size, rtl) + 0.5f / bar.size
     }
 
     /** Czy [route] może trafić do panelu: nie "Więcej" i na pasku zostaje choć jedna zakładka. */
@@ -291,7 +322,12 @@ private fun caption(route: String, label: String) = if (route == ElektronRoutes.
 private fun DockIcon(dest: BottomDestination, selected: Boolean, lifted: Boolean, highlighted: Boolean, width: Dp,
     labelStyle: TextStyle, interaction: MutableInteractionSource?, modifier: Modifier = Modifier, dropping: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    val color = if (selected) colors.primary else colors.onSurfaceVariant
+    val glass = LocalGlass.current
+    val color = when {
+        glass != null -> if (selected) glass.selected else colors.onSurface
+        selected -> colors.primary
+        else -> colors.onSurfaceVariant
+    }
     // Nad "Więcej" przeciągana ikona maleje i chowa podpis, a "Więcej" rośnie pod nią - jak ikona nad folderem.
     val scale by animateFloatAsState(when { dropping -> 0.72f; lifted -> 1.12f; highlighted -> 1.22f; else -> 1f }, label = "dockLift")
     val labelAlpha by animateFloatAsState(if (dropping) 0f else 1f, label = "dockLabel")
@@ -303,13 +339,15 @@ private fun DockIcon(dest: BottomDestination, selected: Boolean, lifted: Boolean
                 .clip(CircleShape)
                 .background(when {
                     highlighted -> colors.primaryContainer
+                    glass != null -> if (selected || lifted) glass.pill else glass.button
                     selected || lifted -> colors.secondaryContainer
                     else -> colors.surfaceContainer
                 })
+                .then(if (glass != null) Modifier.glassEdge(glass, CircleShape) else Modifier)
                 .then(if (interaction != null) Modifier.indication(interaction, LocalIndication.current) else Modifier),
             contentAlignment = Alignment.Center
         ) {
-            Icon(if (selected || highlighted) dest.selectedIcon else dest.icon, null,
+            Icon(if (selected || highlighted || glass != null) dest.selectedIcon else dest.icon, null,
                 tint = if (highlighted) colors.onPrimaryContainer else color, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(4.dp))
@@ -318,6 +356,26 @@ private fun DockIcon(dest: BottomDestination, selected: Boolean, lifted: Boolean
                 textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clearAndSetSemantics { }.graphicsLayer { alpha = labelAlpha })
         }
+    }
+}
+
+/** Zakładka w szklanym pasku: pełna ikona i podpis razem w kapsułce zaznaczenia, bez kółka pod ikoną. */
+@Composable
+private fun GlassDockIcon(dest: BottomDestination, selected: Boolean, highlighted: Boolean, size: GlassBarSize,
+    interaction: MutableInteractionSource, modifier: Modifier = Modifier, dropping: Boolean = false) {
+    val glass = LocalGlass.current ?: return
+    val pressed by interaction.collectIsPressedAsState()
+    val color by animateColorAsState(if (selected) glass.selected else MaterialTheme.colorScheme.onSurface, tween(220), label = "tabColor")
+    val scale by animateFloatAsState(when { dropping -> 0.72f; highlighted -> 1.16f; pressed -> 0.9f; else -> 1f },
+        spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow), label = "tabPress")
+    val labelAlpha by animateFloatAsState(if (dropping) 0f else 1f, label = "tabLabel")
+    Column(Modifier.fillMaxHeight().graphicsLayer { scaleX = scale; scaleY = scale },
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(dest.selectedIcon, null, tint = color, modifier = modifier.size(size.icon))
+        // Stała wysokość wiersza: podpis zakończony wielokropkiem (bardzo dużo zakładek) nie podnosi swojej ikony.
+        Text(caption(dest.route, dest.label), color = color, style = size.labelStyle(), textAlign = TextAlign.Center,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(size.slot).height(size.line).clearAndSetSemantics { }.graphicsLayer { alpha = labelAlpha })
     }
 }
 
@@ -338,10 +396,51 @@ fun ElektronBottomBar(
     currentRoute: String?,
     onNavigate: (String) -> Unit,
     dock: DockState,
-    onCommit: (List<String>, List<String>, (Boolean) -> Unit) -> Unit
+    onCommit: (List<String>, List<String>, (Boolean) -> Unit) -> Unit,
+    /** Motyw "Szkło": treść widoczna przez pasek (null - bez rozmycia). */
+    backdrop: GlassBackdrop? = null,
+    /** Motyw "Szkło": środek kapsułki zaznaczenia (część szerokości), gdy strony są przesuwane palcem. */
+    follow: () -> Float? = { null }
+) {
+    if (dock.bar.isEmpty()) return
+    val glass = LocalGlass.current
+    if (glass == null) Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            DockSlots(currentRoute, onNavigate, dock, onCommit,
+                Modifier.fillMaxWidth().windowInsetsPadding(NavigationBarDefaults.windowInsets).height(barHeight()), padding = 8.dp) {
+                DockIcon(it.dest, it.selected, lifted = false, highlighted = it.highlighted, width = it.width,
+                    labelStyle = it.labelStyle, interaction = it.interaction, modifier = Modifier.tourTarget("nav:${it.dest.route}"))
+            }
+        }
+    } else {
+        val shade = animateFloatAsState(if (dock.open) MORE_SCRIM_GLASS else 0f, tween(280), label = "barShade")
+        val captions = dock.bar.mapNotNull { r -> bottomDestination(r)?.let { caption(r, it.label) } }
+        GlassBar(glass, backdrop, captions, dim = { shade.value }) { size ->
+            SideEffect { dock.glassBar = size }
+            GlassPill(glass, dock.bar.size, wider = size.wider) {
+                if (dock.open) dock.moreCenter() else follow() ?: dock.centerOf(currentRoute)
+            }
+            DockSlots(currentRoute, onNavigate, dock, onCommit, Modifier.fillMaxSize(), padding = 0.dp) {
+                GlassDockIcon(it.dest, selected = it.current, highlighted = it.highlighted, size = size,
+                    interaction = it.interaction, modifier = Modifier.tourTarget("nav:${it.dest.route}"))
+            }
+        }
+    }
+}
+
+/** Zakładka na pasku do narysowania. [current] - jedyna podświetlona w szklanym pasku ("Więcej", gdy panel jest otwarty). */
+private class DockSlot(val dest: BottomDestination, val selected: Boolean, val current: Boolean, val highlighted: Boolean,
+    val width: Dp, val labelStyle: TextStyle, val interaction: MutableInteractionSource)
+
+/** Zakładki paska: dotknięcie, przytrzymanie i przeciąganie oraz opisy dla TalkBack - te same w obu wyglądach. */
+@Composable
+private fun DockSlots(
+    currentRoute: String?, onNavigate: (String) -> Unit, dock: DockState,
+    onCommit: (List<String>, List<String>, (Boolean) -> Unit) -> Unit, modifier: Modifier, padding: Dp,
+    icon: @Composable (DockSlot) -> Unit
 ) {
     val routes = dock.bar
-    if (routes.isEmpty()) return
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     dock.rtl = rtl
@@ -358,72 +457,67 @@ fun ElektronBottomBar(
     var origin by remember { mutableStateOf(Offset.Zero) }
     // Ten sam "Więcej" przytrzymany na środku przez chwilę otwiera panel, jak folder.
     LaunchedEffect(dock.hoverMore) { if (dock.hoverMore) { delay(450); if (dock.hoverMore && dock.dragging) dock.open = true } }
-    Column {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-            BoxWithConstraints(Modifier.fillMaxWidth().windowInsetsPadding(NavigationBarDefaults.windowInsets).height(barHeight())
-                .onGloballyPositioned { origin = it.positionInWindow(); dock.barRect = it.boundsInWindow() }) {
-                val widthPx = constraints.maxWidth.toFloat()
-                val count = routes.size
-                val slotWidth = maxWidth / count
-                val labelStyle = rememberLabelStyle(routes.mapNotNull { r -> bottomDestination(r)?.let { caption(r, it.label) } }, slotWidth)
-                val panelRoutes = dock.panel
-                // Klucz bez listy ikon: zmienia się w trakcie przeciągania (ikona do panelu), a nowy klucz przerwałby gest.
-                Box(Modifier.fillMaxSize().pointerInput(widthPx, rtl) {
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { point ->
-                            if (!dock.pending && dock.bar.size > 1) {
-                                val index = NavigationOrder.targetIndex(point.x, widthPx, dock.bar.size, rtl)
-                                dock.bar.getOrNull(index)?.let { dock.start(it, DockSource.BAR, origin + point) }
+    BoxWithConstraints(modifier.onGloballyPositioned { origin = it.positionInWindow(); dock.barRect = it.boundsInWindow() }) {
+        val widthPx = constraints.maxWidth.toFloat()
+        val count = routes.size
+        val slotWidth = maxWidth / count
+        val labelStyle = rememberLabelStyle(routes.mapNotNull { r -> bottomDestination(r)?.let { caption(r, it.label) } }, slotWidth)
+        val panelRoutes = dock.panel
+        // Klucz bez listy ikon i szerokości: zmieniają się w trakcie przeciągania (ikona do panelu, szklany pasek dopasowuje
+        // się do liczby zakładek), a nowy klucz przerwałby gest.
+        Box(Modifier.fillMaxSize().pointerInput(rtl) {
+            detectDragGesturesAfterLongPress(
+                onDragStart = { point ->
+                    if (!dock.pending && dock.bar.size > 1) {
+                        val index = NavigationOrder.targetIndex(point.x, size.width.toFloat(), dock.bar.size, rtl)
+                        dock.bar.getOrNull(index)?.let { dock.start(it, DockSource.BAR, origin + point) }
+                    }
+                },
+                onDrag = { change, amount ->
+                    if (dock.dragging) { change.consume(); dock.move(dock.finger + amount) }
+                },
+                onDragEnd = { dock.finish()?.let { (bar, panel) -> latestCommitLocal(bar, panel) } },
+                onDragCancel = { dock.cancel() }
+            )
+        }) {
+            routes.forEachIndexed { index, route ->
+                val dest = bottomDestination(route) ?: return@forEachIndexed
+                key(route) {
+                    val isDragged = dock.dragged == route
+                    val targetX = NavigationOrder.slotLeft(index, widthPx, count, rtl)
+                    val animatedX by animateFloatAsState(targetX,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium), label = "tabPosition")
+                    val interaction = remember { MutableInteractionSource() }
+                    val isMore = route == MoreMenu.ROUTE
+                    val selected = if (isMore) dock.open || (currentRoute != null && currentRoute in panelRoutes) else currentRoute == route
+                    Box(
+                        Modifier.align(AbsoluteAlignment.TopLeft).width(slotWidth).fillMaxHeight()
+                            .graphicsLayer { translationX = animatedX; alpha = if (isDragged) 0f else 1f }
+                            .clickable(interactionSource = interaction, indication = null,
+                                enabled = !dock.dragging && !dock.pending, role = Role.Tab) {
+                                if (isMore) dock.open = !dock.open else { dock.open = false; onNavigate(route) }
                             }
-                        },
-                        onDrag = { change, amount ->
-                            if (dock.dragging) { change.consume(); dock.move(dock.finger + amount) }
-                        },
-                        onDragEnd = { dock.finish()?.let { (bar, panel) -> latestCommitLocal(bar, panel) } },
-                        onDragCancel = { dock.cancel() }
-                    )
-                }) {
-                    routes.forEachIndexed { index, route ->
-                        val dest = bottomDestination(route) ?: return@forEachIndexed
-                        key(route) {
-                            val isDragged = dock.dragged == route
-                            val targetX = NavigationOrder.slotLeft(index, widthPx, count, rtl)
-                            val animatedX by animateFloatAsState(targetX,
-                                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium), label = "tabPosition")
-                            val interaction = remember { MutableInteractionSource() }
-                            val isMore = route == MoreMenu.ROUTE
-                            val selected = if (isMore) dock.open || (currentRoute != null && currentRoute in panelRoutes) else currentRoute == route
-                            Box(
-                                Modifier.align(AbsoluteAlignment.TopLeft).width(slotWidth).fillMaxHeight()
-                                    .graphicsLayer { translationX = animatedX; alpha = if (isDragged) 0f else 1f }
-                                    .clickable(interactionSource = interaction, indication = null,
-                                        enabled = !dock.dragging && !dock.pending, role = Role.Tab) {
-                                        if (isMore) dock.open = !dock.open else { dock.open = false; onNavigate(route) }
-                                    }
-                                    .semantics(mergeDescendants = true) {
-                                        this.selected = selected
-                                        contentDescription = if (isMore) "Więcej, ${tabs(panelRoutes.size)}" else dest.label
-                                        if (isMore) stateDescription = if (dock.open) "Rozwinięte" else "Zwinięte"
-                                        else stateDescription = "Pozycja ${index + 1} z $count"
-                                        customActions = buildList {
-                                            if (!dock.pending && index > 0) add(CustomAccessibilityAction("Przesuń wcześniej") {
-                                                latestCommitLocal(NavigationOrder.move(dock.bar, route, index - 1), dock.panel); true
-                                            })
-                                            if (!dock.pending && index < dock.bar.lastIndex) add(CustomAccessibilityAction("Przesuń później") {
-                                                latestCommitLocal(NavigationOrder.move(dock.bar, route, index + 1), dock.panel); true
-                                            })
-                                            if (!dock.pending && dock.canFold(route)) add(CustomAccessibilityAction("Przenieś do Więcej") {
-                                                latestCommitLocal(dock.bar - route, dock.panel + route); true
-                                            })
-                                        }
-                                    }.padding(vertical = 8.dp),
-                                contentAlignment = Alignment.TopCenter
-                            ) {
-                                DockIcon(dest, selected, lifted = false, highlighted = isMore && dock.hoverMore, width = slotWidth,
-                                    labelStyle = labelStyle, interaction = interaction, modifier = Modifier.tourTarget("nav:$route"))
-                            }
-                        }
+                            .semantics(mergeDescendants = true) {
+                                this.selected = selected
+                                contentDescription = if (isMore) "Więcej, ${tabs(panelRoutes.size)}" else dest.label
+                                if (isMore) stateDescription = if (dock.open) "Rozwinięte" else "Zwinięte"
+                                else stateDescription = "Pozycja ${index + 1} z $count"
+                                customActions = buildList {
+                                    if (!dock.pending && index > 0) add(CustomAccessibilityAction("Przesuń wcześniej") {
+                                        latestCommitLocal(NavigationOrder.move(dock.bar, route, index - 1), dock.panel); true
+                                    })
+                                    if (!dock.pending && index < dock.bar.lastIndex) add(CustomAccessibilityAction("Przesuń później") {
+                                        latestCommitLocal(NavigationOrder.move(dock.bar, route, index + 1), dock.panel); true
+                                    })
+                                    if (!dock.pending && dock.canFold(route)) add(CustomAccessibilityAction("Przenieś do Więcej") {
+                                        latestCommitLocal(dock.bar - route, dock.panel + route); true
+                                    })
+                                }
+                            }.padding(vertical = padding),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        val current = if (isMore) selected else selected && !dock.open
+                        icon(DockSlot(dest, selected, current, highlighted = isMore && dock.hoverMore, slotWidth, labelStyle, interaction))
                     }
                 }
             }
@@ -439,9 +533,12 @@ fun ElektronBottomBar(
  */
 @Composable
 fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (String) -> Unit,
-    onCommit: (List<String>, List<String>, (Boolean) -> Unit) -> Unit) {
+    onCommit: (List<String>, List<String>, (Boolean) -> Unit) -> Unit,
+    /** Motyw "Szkło": treść widoczna przez panel i miejsce pływającego paska pod panelem. */
+    backdrop: GlassBackdrop? = null, bottomInset: Dp = 0.dp) {
+    val glass = LocalGlass.current
     val visible = dock.open && MoreMenu.ROUTE in dock.bar
-    val scrimAlpha by animateFloatAsState(if (visible) 0.32f else 0f, tween(280), label = "moreScrim")
+    val scrimAlpha by animateFloatAsState(if (visible) { if (glass != null) MORE_SCRIM_GLASS else 0.32f } else 0f, tween(280), label = "moreScrim")
     if (scrimAlpha > 0f) Box(Modifier.matchParentSize().graphicsLayer { alpha = scrimAlpha }
         .background(MaterialTheme.colorScheme.scrim)
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
@@ -474,7 +571,9 @@ fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (Stri
     val held = remember { arrayOf(wanted) }
     held[0] = if (dock.dragging) held[0].copy(cells = maxOf(held[0].cells, wanted.cells)) else wanted
     val place = held[0]
-    AnimatedVisibility(visible, modifier = Modifier.align(Alignment.BottomCenter),
+    AnimatedVisibility(visible, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset)
+        // W motywie "Szkło" treść sięga górnej krawędzi ekranu; wysoki panel (duże litery) kończy się pod paskiem stanu.
+        .then(if (glass == null) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars)),
         // Płynne rozwinięcie od przycisku "Więcej": wysokość, lekkie powiększenie i przenikanie w jednym tempie.
         enter = expandVertically(tween(340, easing = FastOutSlowInEasing), expandFrom = Alignment.Bottom) +
             scaleIn(tween(340, easing = FastOutSlowInEasing), initialScale = 0.92f,
@@ -483,14 +582,18 @@ fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (Stri
             scaleOut(tween(260), targetScale = 0.94f, transformOrigin = TransformOrigin(place.center, 1f)) +
             fadeOut(tween(200))) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val margin = 12.dp
+            // W motywie "Szkło" panel ma boki równo z pływającym paskiem.
+            val margin = if (glass == null) 12.dp else glassBarSide(maxWidth)
             val inset = 8.dp
             // Siatka zawsze ma pełną szerokość (stałe komórki); węższy panel pokazuje jej środek.
             val gridWidth = maxWidth - (margin + inset) * 2
             val cellWidth = gridWidth / dock.columns
             val panelSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
             val panelWidth = animateFloatAsState(with(density) { (cellWidth * place.cells + inset * 2).toPx() }, panelSpring, label = "panelWidth")
-            val panelCenter = animateFloatAsState(place.center, panelSpring, label = "panelCenter")
+            // Środek "Więcej" na szklanym pasku, który bywa węższy niż ekran.
+            val bar = dock.glassBar
+            val panelCenter = animateFloatAsState(if (glass == null || bar == null) place.center
+                else 0.5f + (bar.slot * bar.count) / maxWidth * (place.center - 0.5f), panelSpring, label = "panelCenter")
             Surface(Modifier.padding(vertical = 8.dp)
                 // Animowane wartości odczytane dopiero przy układaniu - bez ponownego składania panelu w każdej klatce.
                 .layout { measurable, constraints ->
@@ -501,8 +604,15 @@ fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (Stri
                         .coerceIn(side, constraints.maxWidth - side - width)
                     layout(constraints.maxWidth, panel.height) { panel.place(left, 0) }
                 }
-                .onGloballyPositioned { dock.panelRect = it.boundsInWindow() }.tourTarget("more:panel"),
-                shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 3.dp, shadowElevation = 6.dp) {
+                .onGloballyPositioned { dock.panelRect = it.boundsInWindow() }.tourTarget("more:panel")
+                .then(if (glass == null) Modifier else Modifier.glassShadow(glass, GLASS_PANEL)
+                    .glass(glass, backdrop, GLASS_PANEL, optics = GlassOptics.PANEL, dim = { scrimAlpha })),
+                shape = if (glass == null) RoundedCornerShape(28.dp) else GLASS_PANEL,
+                color = if (glass == null) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = if (glass == null) 3.dp else 0.dp, shadowElevation = if (glass == null) 6.dp else 0.dp) {
+                // Przez szkło prześwituje dowolna treść - podpowiedź jest na nim mocniejsza niż zwykły szary tekst.
+                val quiet = if (glass == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
                 // Bez nagłówka "Więcej" - panel wyjaśnia sam przycisk pod nim.
                 Column(Modifier.padding(horizontal = inset, vertical = 12.dp)) {
                     val rows = ((items.size + dock.columns - 1) / dock.columns).coerceAtLeast(1)
@@ -513,7 +623,7 @@ fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (Stri
                         var origin by remember { mutableStateOf(Offset.Zero) }
                         val labelStyle = rememberLabelStyle(items.mapNotNull { r -> bottomDestination(r)?.let { caption(r, it.label) } }, cellWidth)
                         if (items.isEmpty()) Text(hintText ?: "Brak ikon w „Więcej”.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall, color = quiet,
                             textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp))
                         Box(Modifier.wrapContentWidth(unbounded = true).width(gridWidth).fillMaxHeight()
                             // Cała siatka, także część schowana poza krawędzią węższego panelu (boundsInWindow by ją przycięło).
@@ -571,7 +681,7 @@ fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (Stri
                         }
                     }
                     if (hintText != null && items.isNotEmpty()) {
-                        Text(hintText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text(hintText, style = MaterialTheme.typography.labelSmall, color = quiet,
                             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, start = 8.dp, end = 8.dp))
                     }
                 }
@@ -579,6 +689,10 @@ fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (Stri
         }
     }
 }
+
+/** Szklany panel "Więcej" i lżejsze niż zwykle przyciemnienie ekranu pod nim - szkło samo odcina się od treści. */
+private val GLASS_PANEL = RoundedCornerShape(32.dp)
+private const val MORE_SCRIM_GLASS = 0.22f
 
 /** Szerokość panelu "Więcej" w komórkach i jego środek jako część szerokości ekranu. */
 private data class PanelPlace(val cells: Int, val center: Float)
@@ -591,7 +705,7 @@ private const val EMPTY_PANEL_CELLS = 3
  * między nimi). Nad paskiem trzyma się jego linii, jak dawniej; poza nim podąża za palcem.
  */
 @Composable
-fun BoxScope.DockDragLayer(dock: DockState, currentRoute: String?) {
+fun BoxScope.DockDragLayer(dock: DockState, currentRoute: String?, backdrop: GlassBackdrop? = null) {
     val route = dock.dragged ?: return
     val dest = bottomDestination(route) ?: return
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -601,15 +715,28 @@ fun BoxScope.DockDragLayer(dock: DockState, currentRoute: String?) {
     }
     val widthPx = with(density) { slotWidth.toPx() }
     val labelStyle = rememberLabelStyle(listOf(caption(route, dest.label)), slotWidth)
-    val lockedY = dock.barRect.top + with(density) { 8.dp.toPx() }
-    val fingerTop = dock.finger.y - with(density) { 32.dp.toPx() }
+    val glass = LocalGlass.current
+    val bar = dock.glassBar?.takeIf { glass != null }
+    val lockedY = dock.barRect.top + if (glass != null) 0f else with(density) { 8.dp.toPx() }
+    val fingerTop = dock.finger.y - if (glass != null) dock.barRect.height / 2 else with(density) { 32.dp.toPx() }
     val y by animateFloatAsState(if (dock.overBar) lockedY else fingerTop,
         spring(stiffness = Spring.StiffnessHigh), label = "dragY")
     Box(Modifier.matchParentSize().onGloballyPositioned { origin = it.positionInWindow() }) {
         Box(Modifier.zIndex(10f).offset { IntOffset((dock.finger.x - widthPx / 2 - origin.x).roundToInt(), (y - origin.y).roundToInt()) }
             .width(slotWidth)) {
-            DockIcon(dest, selected = currentRoute == route, lifted = true, highlighted = false, width = slotWidth,
+            if (glass == null || bar == null) DockIcon(dest, selected = currentRoute == route, lifted = true, highlighted = false, width = slotWidth,
                 labelStyle = labelStyle, interaction = null, dropping = dock.hoverMore)
+            else {
+                // Uniesiona zakładka to kropla szkła: ta sama kapsułka co zaznaczenie, odrobinę większa, z cieniem.
+                val scale by animateFloatAsState(if (dock.hoverMore) 0.74f else 1.08f,
+                    spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow), label = "dropLift")
+                Box(Modifier.wrapContentWidth(unbounded = true).width(slotWidth + bar.wider).height(bar.pill)
+                    .graphicsLayer { scaleX = scale; scaleY = scale }.glassShadow(glass, CircleShape)
+                    .glass(glass, backdrop, CircleShape, Pane(glass.pill.copy(alpha = 0.72f), glass.bar.limit)), contentAlignment = Alignment.Center) {
+                    GlassDockIcon(dest, selected = currentRoute == route, highlighted = false, size = bar,
+                        interaction = remember { MutableInteractionSource() }, dropping = dock.hoverMore)
+                }
+            }
         }
     }
 }
@@ -621,9 +748,21 @@ fun BoxScope.DockDragLayer(dock: DockState, currentRoute: String?) {
  */
 @Composable
 fun ElektronNavigationRail(destinations: List<BottomDestination>, currentRoute: String?, onNavigate: (String) -> Unit) {
-    NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    val glass = LocalGlass.current
+    // W motywie "Szkło" pasek boczny też jest osobną szybą z odstępem od krawędzi; leży obok treści, więc bez rozmycia.
+    val pane = RoundedCornerShape(36.dp)
+    NavigationRail(
+        modifier = if (glass == null) Modifier else Modifier.windowInsetsPadding(NavigationRailDefaults.windowInsets)
+            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp).clip(pane)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest).glassEdge(glass, pane),
+        windowInsets = if (glass == null) NavigationRailDefaults.windowInsets else WindowInsets(0),
+        containerColor = if (glass == null) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
+    ) {
+        val scroll = rememberScrollState()
         Column(
-            Modifier.fillMaxHeight().then(Modifier.verticalScroll(rememberScrollState())),
+            if (glass == null) Modifier.fillMaxHeight().verticalScroll(scroll)
+                else Modifier.fillMaxHeight().fadingEnds(scroll, MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .verticalScroll(scroll).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -632,7 +771,10 @@ fun ElektronNavigationRail(destinations: List<BottomDestination>, currentRoute: 
                 NavigationRailItem(
                     selected = selected,
                     onClick = { onNavigate(dest.route) },
-                    icon = { Icon(if (selected) dest.selectedIcon else dest.icon, contentDescription = null,
+                    colors = if (glass == null) NavigationRailItemDefaults.colors() else NavigationRailItemDefaults.colors(
+                        selectedIconColor = glass.selected, selectedTextColor = glass.selected, indicatorColor = glass.pill,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurface, unselectedTextColor = MaterialTheme.colorScheme.onSurface),
+                    icon = { Icon(if (selected || glass != null) dest.selectedIcon else dest.icon, contentDescription = null,
                         modifier = Modifier.tourTarget("nav:${dest.route}")) },
                     label = { Text(caption(dest.route, dest.label), modifier = Modifier.clearAndSetSemantics { }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.semantics { contentDescription = dest.label }
@@ -640,6 +782,17 @@ fun ElektronNavigationRail(destinations: List<BottomDestination>, currentRoute: 
             }
         }
     }
+}
+
+/** Ikony niemieszczące się w szklanym pasku bocznym gasną do jego [color] przy zaokrąglonych końcach, zamiast się urywać. */
+private fun Modifier.fadingEnds(scroll: ScrollState, color: Color): Modifier = drawWithContent {
+    drawContent()
+    val clear = color.copy(alpha = 0f)
+    val part = Size(size.width, 40.dp.toPx())
+    val bottom = size.height - part.height
+    if (scroll.canScrollBackward) drawRect(Brush.verticalGradient(0f to color, 1f to clear, endY = part.height), size = part)
+    if (scroll.canScrollForward) drawRect(Brush.verticalGradient(0f to clear, 0.8f to color, startY = bottom, endY = size.height),
+        topLeft = Offset(0f, bottom), size = part)
 }
 
 /** Pasek boczny zamiast dolnego: okno od 600 dp szerokości w poziomie albo od 840 dp (tablet). */

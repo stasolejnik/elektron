@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -61,12 +63,13 @@ class FreeRoomsChoiceTest {
         override suspend fun hasLessons(classId: String, from: LocalDate, to: LocalDate): Boolean = false
     }
 
-    private class Subs(val list: List<Substitution>) : SubstitutionsRepository {
+    private class Subs(list: List<Substitution>) : SubstitutionsRepository {
+        val saved = MutableStateFlow(list)
         override suspend fun syncAll(): Result<Unit> = Result.success(Unit)
-        override fun observeForDay(day: LocalDate): Flow<List<Substitution>> = flowOf(list.filter { it.date == day })
-        override fun observeFrom(day: LocalDate): Flow<List<Substitution>> = flowOf(list)
+        override fun observeForDay(day: LocalDate): Flow<List<Substitution>> = saved.map { list -> list.filter { it.date == day } }
+        override fun observeFrom(day: LocalDate): Flow<List<Substitution>> = saved
         override suspend fun getForClassAndDay(classShortName: String, day: LocalDate): List<Substitution> = emptyList()
-        override suspend fun getAllFrom(day: LocalDate): List<Substitution> = list
+        override suspend fun getAllFrom(day: LocalDate): List<Substitution> = saved.value
         override suspend fun upsertOne(sub: Substitution) {}
     }
 
@@ -106,6 +109,24 @@ class FreeRoomsChoiceTest {
         val result = withTimeout(10_000) { vm.free.first { it.date == date && it.number == n && it.result != null } }.result!!
         val room = result.free.first { it.label == "108" }
         assertEquals("sala 108 zajęta przez zastępstwo na lekcji ${n + 1}", n, room.freeThrough)
+    }
+
+    /** Zastępstwo pobrane przy otwartej liście: sala, do której przeniesiono zajęcia, przestaje być wolna bez ponownego wyboru. */
+    @Test fun substitutionDownloadedMeanwhileTakesTheRoomOffTheList() = runBlocking {
+        val repo = SchoolSchedulesRepository(context, client)
+        val plan = repo.get("s9").schedule
+        val (day, n) = (1..5).flatMap { d -> (1..9).map { d to it } }.first { (d, k) -> !plan.busy(d, k) && plan.bells.containsKey(k) }
+        val date = generateSequence(LocalDate.now()) { it.plusDays(1) }.first { it.dayOfWeek.value == day }
+        val subs = Subs(emptyList())
+        val vm = SchoolPlansViewModel(Rooms, repo, subs).also { store.put("vm", it) }
+        vm.loadFree()
+        withTimeout(10_000) { vm.free.first { it.result != null && !it.refreshing } }
+        vm.selectDay(date)
+        vm.selectNumber(n)
+        withTimeout(10_000) { vm.free.first { s -> s.date == date && s.number == n && s.result?.free?.any { it.label == "108" } == true } }
+        subs.saved.value = listOf(Substitution("x", date, n, "2A", null, "108", "Nauczyciel A", null, "Nauczyciel B"))
+        val after = withTimeout(10_000) { vm.free.first { s -> s.result?.free?.none { it.label == "108" } == true } }
+        assertEquals(n, after.number)
     }
 
     /** Aplikacja otwarta przez noc: rano wolne sale wybierają bieżącą lekcję, a nie wczorajszą. */

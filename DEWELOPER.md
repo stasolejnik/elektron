@@ -72,6 +72,31 @@ Najważniejsze miejsca w `presentation`:
   instalacji (`tourPending`) i z O aplikacji, gdzie jest też „Poleć aplikację” (`settings/RecommendApp.kt`,
   kod QR z biblioteki `io.nayuki:qrcodegen`).
 
+### Motyw „Szkło”
+
+Eksperymentalny motyw z Ustawienia → Wygląd (`GlassSetting`). Nie ma własnej palety: `GlassTheme` wylicza karty, szyby
+i krawędzie z bieżącego tła, akcentu i koloru zastępstw, także z tapety. Wynik jest w `LocalGlass`; `null` oznacza
+zwykły wygląd.
+
+- **Elementy:** ekrany używają `ElektronScaffold`, `ElektronButton`, `ElektronChip`, `ElektronSwitch`,
+  `ElektronSegments`, `ElektronDialog`, `ElektronSheet` i podobnych z `presentation/common`, a nie wprost Material.
+  W zwykłym wyglądzie to elementy Material bez zmian, więc nowy ekran działa w obu motywach bez dodatkowego kodu.
+- **Rozmycie** (`common/glass/GlassMaterial.kt`): `glassSource` nagrywa treść do `GraphicsLayer`, a `glass` rysuje tę
+  samą warstwę jeszcze raz pod szybą, rozmytą i załamaną przy krawędzi. Szkło musi leżeć obok swojego źródła, nigdy
+  w środku, bo rysowałoby samo siebie. Dlatego źródła są trzy: całe okno (`GlassWindow`, dla okien, arkuszy i menu),
+  strony zakładek (dla dolnego paska i „Więcej”) i treść w `ElektronScaffold` (dla paska tytułu i komunikatów).
+  Element leżący w treści ekranu jest płaski (`LocalOverScreen` = `null`).
+- **Bez rozmycia:** soczewka wymaga Androida 13. Na starszych telefonach, przy małej pamięci i po wyłączeniu rozmycia
+  w systemie szyba jest prawie pełna (`GlassSupport.check`). Oszczędzanie baterii wyłącza tylko systemowe rozmycie
+  między oknami, a nie `RenderEffect`, więc nie zmienia motywu.
+- **Czytelność:** na każdym poziomie przezroczystości napisy na szybie mają kontrast co najmniej 4,5:1, nawet nad
+  najgorszą treścią. Im bardziej przezroczysta szyba, tym mocniej soczewka przygasza treść pod nią (`Pane.limit`).
+  Sprawdza to `GlassThemeTest` dla wszystkich wyglądów i akcentów.
+- **Dolny pasek:** `GlassBarSize` dobiera szerokość pól, ikon i podpisów do ekranu i wielkości liter. `GlassBarSizeTest`
+  pilnuje, żeby zaznaczenie mieściło podpis i nie dotykało sąsiedniego.
+- **Testy elementów:** `testutil/ComposeHost` pokazuje element Compose w oknie Robolectric, odczytuje jego opis dla
+  TalkBack i wykonuje dotknięcia.
+
 ### Odczyt ogłoszeń
 
 `RssParser` odczytuje opis z CDATA i tekstu z encjami XML. `HtmlSanitizer.preview` z jednego
@@ -138,6 +163,9 @@ i sprawdzenia aktualizacji nadal używaj zwykłego zapisu, bo sama data ma tam z
 - Tekst, który tylko objaśnia obsługę (opis wiersza, stopka sekcji, „Przytrzymaj…”), przepuszczaj przez `hint(...)`
   z `Personalization.kt` - znika po wyłączeniu Ustawienia → Wygląd → Pokazuj podpowiedzi. Stany, błędy, ostrzeżenia,
   skutki usuwania i wybory potrzebne do działania pokazuj zawsze.
+- Lista z wyszukiwaniem ma `imePadding()`, a gdy klawiatura zostawia mało miejsca (`crampedByKeyboard()`: poziomo, przy
+  największych literach), ekran chowa tytuł i zakładki. Tytuły i podpisy przełączników zmniejszają się przy dużych
+  literach (`rememberTitleSize`, `rememberSameTextSize`), zamiast się urywać.
 - Dokumentacja (`*.md`) bez danych osobowych: bez prawdziwych nazwisk nauczycieli, konkretnej klasy, dat
   testów czy prywatnych przystanków - przykłady ogólne („J. Kowalski”). Prawdziwe dane mogą być w testach
   (strony szkoły jako dane testowe).

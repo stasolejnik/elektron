@@ -1,16 +1,5 @@
 package pl.zse.bydgoszcz.elektron.presentation.subjects
 
-import pl.zse.bydgoszcz.elektron.presentation.common.SearchField
-import pl.zse.bydgoszcz.elektron.presentation.common.PlanTabs
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,34 +7,39 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -61,8 +56,20 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.zse.bydgoszcz.elektron.domain.model.SubjectStyles
-import pl.zse.bydgoszcz.elektron.presentation.common.pressable
+import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
+import pl.zse.bydgoszcz.elektron.presentation.common.DialogButtons
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronScaffold
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
 import pl.zse.bydgoszcz.elektron.presentation.common.LargeTitleBar
+import pl.zse.bydgoszcz.elektron.presentation.common.PlanTabs
+import pl.zse.bydgoszcz.elektron.presentation.common.SearchField
+import pl.zse.bydgoszcz.elektron.presentation.common.crampedByKeyboard
+import pl.zse.bydgoszcz.elektron.presentation.common.fieldShape
+import pl.zse.bydgoszcz.elektron.presentation.common.pressable
+import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
+import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,45 +81,48 @@ fun SubjectsScreen(onClose: () -> Unit, viewModel: SubjectsViewModel = hiltViewM
     var teachers by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable(state.classId, teachers) { mutableStateOf<String?>(null) }
 
-    Scaffold(
+    val focus = LocalFocusManager.current
+    ElektronScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            LargeTitleBar(
-                title = "Nazwy i kolory",
-                scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
-                    }
+            val cramped = crampedByKeyboard()
+            Column(if (cramped) Modifier.statusBarsPadding() else Modifier) {
+                if (!cramped) {
+                    LargeTitleBar(
+                        title = "Nazwy i kolory",
+                        scrollBehavior = scrollBehavior,
+                        navigationIcon = {
+                            IconButton(onClick = onClose) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+                            }
+                        }
+                    )
+                    PlanTabs(listOf("Przedmioty", "Nauczyciele"), if (teachers) 1 else 0,
+                        { teachers = it == 1 }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
                 }
-            )
-        }
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            PlanTabs(listOf("Przedmioty", "Nauczyciele"), if (teachers) 1 else 0,
-                { teachers = it == 1 }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-            if (state.loading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    DelayedLoading { CircularProgressIndicator() }
-                }
-            } else key(teachers, state.classId) {
-                val focus = LocalFocusManager.current
-                val query by viewModel.teacherQuery.collectAsStateWithLifecycle()
-                if (teachers) {
+                if (teachers && !state.loading) key(state.classId) {
+                    val query by viewModel.teacherQuery.collectAsStateWithLifecycle()
                     Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                         SearchField(query, "Szukaj w całej szkole") { viewModel.teacherQuery.value = it }
                     }
                 }
-                val items = remember(state, query) {
-                    if (teachers) state.teachers.matching(query) else state.items
-                }
-                key(query) {
-                    NameList(items, teachers, searching = teachers && query.isNotBlank()) {
-                        focus.clearFocus()
-                        viewModel.saveError.value = null
-                        editing = it
-                    }
+            }
+        }
+    ) { padding ->
+        if (state.loading) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                DelayedLoading { CircularProgressIndicator() }
+            }
+        } else key(teachers, state.classId) {
+            val query by viewModel.teacherQuery.collectAsStateWithLifecycle()
+            val items = remember(state, query) {
+                if (teachers) state.teachers.matching(query) else state.items
+            }
+            key(query) {
+                NameList(items, teachers, searching = teachers && query.isNotBlank(), Modifier.padding(padding).imePadding()) {
+                    focus.clearFocus()
+                    viewModel.saveError.value = null
+                    editing = it
                 }
             }
         }
@@ -131,11 +141,13 @@ fun SubjectsScreen(onClose: () -> Unit, viewModel: SubjectsViewModel = hiltViewM
 }
 
 @Composable
-private fun NameList(items: List<SubjectsViewModel.Item>, teachers: Boolean, searching: Boolean, onEdit: (String) -> Unit) {
+private fun NameList(items: List<SubjectsViewModel.Item>, teachers: Boolean, searching: Boolean, modifier: Modifier, onEdit: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    // Rogi całej grupy i między wierszami.
+    val (outer, inner) = if (LocalGlass.current == null) 18.dp to 5.dp else 24.dp to 10.dp
     LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+        modifier.fillMaxSize(),
+        contentPadding = screenPadding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         item {
@@ -151,11 +163,12 @@ private fun NameList(items: List<SubjectsViewModel.Item>, teachers: Boolean, sea
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp))
         }
         items(items, key = { it.key }) { item ->
-            val top = if (item == items.first()) 18.dp else 5.dp
-            val bottom = if (item == items.last()) 18.dp else 5.dp
+            val top = if (item == items.first()) outer else inner
+            val bottom = if (item == items.last()) outer else inner
+            val shape = RoundedCornerShape(top, top, bottom, bottom)
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, bottom, bottom))
-                    .background(colors.surfaceContainerHighest)
+                Modifier.fillMaxWidth().clip(shape).background(colors.surfaceContainerHighest)
+                    .then(glassBorder()?.let { Modifier.border(it, shape) } ?: Modifier)
                     .pressable(onClickLabel = "Edytuj nazwę") { onEdit(item.key) }
                     .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -197,7 +210,7 @@ private fun EditSubjectDialog(
     var name by rememberSaveable(item.key) { mutableStateOf(item.style.name ?: item.key) }
     var color by rememberSaveable(item.key) { mutableStateOf(item.style.color) }
 
-    AlertDialog(
+    ElektronDialog(
         onDismissRequest = onDismiss,
         title = { Text(item.key) },
         text = {
@@ -208,7 +221,7 @@ private fun EditSubjectDialog(
                     value = name,
                     onValueChange = { name = it.take(40) },
                     label = { Text("Nazwa w aplikacji") },
-                    singleLine = true,
+                    singleLine = true, shape = fieldShape(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (!teacher) {
@@ -225,11 +238,11 @@ private fun EditSubjectDialog(
                 }
             }
         },
-        confirmButton = { TextButton(enabled = !saving, onClick = { onSave(name, color) }) { Text("Zapisz") } },
+        confirmButton = { ElektronTextButton(enabled = !saving, onClick = { onSave(name, color) }) { Text("Zapisz") } },
         dismissButton = {
-            FlowRow {
-                if (!item.style.isDefault) TextButton(enabled = !saving, onClick = onReset) { Text("Przywróć") }
-                TextButton(onClick = onDismiss) { Text("Anuluj") }
+            DialogButtons {
+                if (!item.style.isDefault) ElektronTextButton(enabled = !saving, onClick = onReset) { Text("Przywróć") }
+                ElektronTextButton(onClick = onDismiss) { Text("Anuluj") }
             }
         }
     )

@@ -61,6 +61,14 @@ class FreeRoomsTest {
         assertEquals(SchoolRoomNames.Parts("1", "TELE prac. sieci teleinf.", "Kg, Ow"), SchoolRoomNames.parts("1 TELE prac. sieci teleinf. - Kg, Ow"))
         assertEquals(SchoolRoomNames.Parts("5", "Świetlica_5", "St, Bk, AM"), SchoolRoomNames.parts("5 Świetlica_5 - St, Bk, AM"))
         assertEquals(SchoolRoomNames.Parts("pc2", null, null), SchoolRoomNames.parts("pc2"))
+        // Zapisy z listy szkoły: przecinek na końcu, brak spacji przed myślnikiem, przecinek przed myślnikiem.
+        assertEquals(SchoolRoomNames.Parts("302", "angielski", "Ra"), SchoolRoomNames.parts("302 angielski - Ra,"))
+        assertEquals(SchoolRoomNames.Parts("306", "chemia, prac. teleinf.", "Ry"), SchoolRoomNames.parts("306 chemia, prac. teleinf. - Ry,"))
+        assertEquals(SchoolRoomNames.Parts("pc5", "prac. komp.", "Kt, Pt"), SchoolRoomNames.parts("pc5 prac. komp.- Kt, Pt"))
+        assertEquals(SchoolRoomNames.Parts("W-5", "warsztat W-5", "Kj, Sm"), SchoolRoomNames.parts("W-5 warsztat W-5, - Kj, Sm"))
+        // Myślnik w nazwie sali to nie opiekunowie.
+        assertEquals(SchoolRoomNames.Parts("W-1", "warsztat W-1", null), SchoolRoomNames.parts("W-1 warsztat W-1"))
+        assertEquals(SchoolRoomNames.Parts("WF2", "sala wf - OLD2 - Boisko 2", null), SchoolRoomNames.parts("WF2 sala wf - OLD2 - Boisko 2"))
     }
 
     @Test fun listHelpers() {

@@ -56,16 +56,17 @@ import pl.zse.bydgoszcz.elektron.presentation.navigation.ElektronNavHost
 import pl.zse.bydgoszcz.elektron.presentation.setup.SetupScreen
 import pl.zse.bydgoszcz.elektron.work.LocalNotificationSink
 import pl.zse.bydgoszcz.elektron.domain.model.LessonLinks
-import java.time.LocalDate
 import pl.zse.bydgoszcz.elektron.domain.sync.SyncCoordinator
 import pl.zse.bydgoszcz.elektron.domain.util.runCatchingCancellable
 import pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidDialog
 import pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidNotice
 import pl.zse.bydgoszcz.elektron.work.NoteReminderScheduler
 import android.content.pm.PackageManager
-import androidx.compose.material3.AlertDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassWindow
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
+import androidx.compose.runtime.produceState
 
 internal fun openedFromRecents(intent: Intent?): Boolean =
     intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
@@ -132,6 +133,12 @@ class ElektronActivity : ComponentActivity() {
             val openAndroid by openAndroidDue.collectAsStateWithLifecycle()
             // Raport z poprzedniej awarii (jeśli była) - pokazywany raz, potem usuwany.
             var crashReport by remember { mutableStateOf(CrashReporter.pending(this@ElektronActivity)) }
+            // Czeka na wczytanie wyglądu (inaczej okno przebudowałoby się w oczach), ale krótko: ma się pokazać także wtedy,
+            // gdy awarią kończy się samo wczytywanie danych.
+            val crashReportDue by produceState(false, state.isReady) {
+                if (!state.isReady) delay(2_000)
+                value = true
+            }
             val dark = when (state.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -149,19 +156,19 @@ class ElektronActivity : ComponentActivity() {
                 onDispose { }
             }
 
-            ElektronTheme(darkTheme = dark, dynamicColor = state.dynamicColor, accent = state.accent, look = state.look) {
+            ElektronTheme(darkTheme = dark, dynamicColor = state.dynamicColor, accent = state.accent, look = state.look, glass = state.glass) { GlassWindow {
                 CompositionLocalProvider(LocalPersonalization provides (personalization ?: Personalization())) {
                     // Po kolei: najpierw raport awarii i "Co nowego", dopiero potem prośba
                     // o powiadomienia (dawniej dwa okna naraz po aktualizacji).
-                    if (explainNotifications && crashReport == null && state.changelogToShow.isEmpty() && !tourPending && !openAndroid) AlertDialog(
+                    if (explainNotifications && crashReport == null && state.changelogToShow.isEmpty() && !tourPending && !openAndroid) ElektronDialog(
                         onDismissRequest = { explainNotifications = false; permissionPrefs.edit().putBoolean("explained", true).apply() },
                         title = { Text("Powiadomienia o\u00A0zastępstwach") },
                         text = { Text("Damy znać, gdy pojawi się nowe zastępstwo dla Twojej klasy i grup. Ogłoszenia oraz przypomnienia o lekcjach i notatkach włączysz osobno w Ustawieniach.") },
-                        confirmButton = { TextButton(onClick = {
+                        confirmButton = { ElektronTextButton(onClick = {
                             explainNotifications = false; permissionPrefs.edit().putBoolean("explained", true).apply()
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }) { Text("Zezwól") } },
-                        dismissButton = { TextButton(onClick = {
+                        dismissButton = { ElektronTextButton(onClick = {
                             explainNotifications = false; permissionPrefs.edit().putBoolean("explained", true).apply()
                         }) { Text("Później") } }
                     )
@@ -184,16 +191,16 @@ class ElektronActivity : ComponentActivity() {
                     }
 
                     operationError?.let { message ->
-                        AlertDialog(
+                        ElektronDialog(
                             onDismissRequest = coordinator::consumeOperationError,
                             title = { Text("Zmiana nie została zakończona") },
                             text = { Text(message) },
-                            confirmButton = { TextButton(onClick = coordinator::consumeOperationError) {
+                            confirmButton = { ElektronTextButton(onClick = coordinator::consumeOperationError) {
                                 Text("OK")
                             } }
                         )
                     }
-                    crashReport?.let { report ->
+                    crashReport?.takeIf { crashReportDue }?.let { report ->
                         CrashReportDialog(report = report, onDismiss = {
                             CrashReporter.clear(this@ElektronActivity)
                             crashReport = null
@@ -215,7 +222,7 @@ class ElektronActivity : ComponentActivity() {
                         })
                     }
                 }
-            }
+            } }
         }
     }
 

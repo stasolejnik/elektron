@@ -39,8 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +69,7 @@ import pl.zse.bydgoszcz.elektron.presentation.common.ChangelogDialog
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalTour
 import pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidDialog
 import pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidNotice
+import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
 
 
 // Sekcje stron kategorii: aktualizacje, dane, o aplikacji, tryb dewelopera.
@@ -121,20 +121,18 @@ internal fun DataSection(viewModel: SettingsViewModel) {
                 else "Aplikacja jak po instalacji: znikną też klasa, grupy, notatki, ulubione i ustawienia.") { confirmErase = true }
     }
     if (confirmReset) {
-        AlertDialog(
+        ElektronDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Wyczyścić dane podręczne?") },
             text = { Text("Lokalna kopia planu, zastępstw i ogłoszeń zostanie usunięta i pobrana od nowa ze strony szkoły.") },
             confirmButton = {
-                TextButton(onClick = { viewModel.resetCache(); confirmReset = false }) {
-                    Text("Wyczyść", color = MaterialTheme.colorScheme.error)
-                }
+                ElektronTextButton(onClick = { viewModel.resetCache(); confirmReset = false }, destructive = true) { Text("Wyczyść") }
             },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Anuluj") } }
+            dismissButton = { ElektronTextButton(onClick = { confirmReset = false }) { Text("Anuluj") } }
         )
     }
     if (confirmErase) {
-        AlertDialog(
+        ElektronDialog(
             onDismissRequest = { confirmErase = false },
             title = { Text("Usunąć wszystkie dane?") },
             text = {
@@ -144,20 +142,18 @@ internal fun DataSection(viewModel: SettingsViewModel) {
                     "(np. na powiadomienia) trzeba będzie dać od nowa. Widżety na ekranie głównym zostaną i pokażą dane po wyborze klasy.")
             },
             confirmButton = {
-                TextButton(onClick = { confirmErase = false; viewModel.eraseAllData() }) {
-                    Text("Usuń wszystko", color = MaterialTheme.colorScheme.error)
-                }
+                ElektronTextButton(onClick = { confirmErase = false; viewModel.eraseAllData() }, destructive = true) { Text("Usuń wszystko") }
             },
-            dismissButton = { TextButton(onClick = { confirmErase = false }) { Text("Anuluj") } }
+            dismissButton = { ElektronTextButton(onClick = { confirmErase = false }) { Text("Anuluj") } }
         )
     }
     if (erase == SettingsViewModel.Erase.Failed) {
-        AlertDialog(
+        ElektronDialog(
             onDismissRequest = viewModel::dismissEraseError,
             title = { Text("Nie udało się usunąć danych") },
             text = { Text("System nie pozwolił usunąć danych aplikacji. Usuń je w ustawieniach telefonu: " +
                 "Aplikacje → eLektron → Pamięć → Wyczyść dane.") },
-            confirmButton = { TextButton(onClick = viewModel::dismissEraseError) { Text("OK") } }
+            confirmButton = { ElektronTextButton(onClick = viewModel::dismissEraseError) { Text("OK") } }
         )
     }
 }
@@ -239,12 +235,12 @@ internal fun AboutSection(viewModel: SettingsViewModel, devMode: Boolean, showTo
 internal fun DevSection(viewModel: SettingsViewModel) {
     var confirmCrash by rememberSaveable { mutableStateOf(false) }
     if (confirmCrash) {
-        AlertDialog(
+        ElektronDialog(
             onDismissRequest = { confirmCrash = false },
             title = { Text("Symulować awarię?") },
             text = { Text("Aplikacja zamknie się z błędem. Po ponownym uruchomieniu pojawi się okno raportu (kopiowanie logów, e-mail, GitHub).") },
-            confirmButton = { TextButton(onClick = { confirmCrash = false; viewModel.devCrash() }) { Text("Zamknij z błędem") } },
-            dismissButton = { TextButton(onClick = { confirmCrash = false }) { Text("Anuluj") } }
+            confirmButton = { ElektronTextButton(onClick = { confirmCrash = false; viewModel.devCrash() }) { Text("Zamknij z błędem") } },
+            dismissButton = { ElektronTextButton(onClick = { confirmCrash = false }) { Text("Anuluj") } }
         )
     }
     // Podgląd "Co nowego": to samo okno, które zobaczy ktoś aktualizujący z poprzedniej wersji (bez zmiany zapisu).
@@ -288,6 +284,7 @@ internal fun DevSection(viewModel: SettingsViewModel) {
         RowDivider()
         if (Changelog.unreleased.isNotEmpty()) {
             ActionRow("Podgląd „Co nowego” - niewydane", action = Icons.Outlined.Visibility) { showUnreleased = true }
+            RowDivider()
         }
         ActionRow("Podgląd „Co nowego”", action = Icons.Outlined.Visibility) { showChangelog = true }
         RowDivider()

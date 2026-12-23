@@ -33,9 +33,15 @@ class TransitStopCatalog @Inject constructor(@ApplicationContext context: Contex
     private val etagFile = File(context.cacheDir, "transit_stops_v2.etag")
     private val mutex = Mutex()
     private var cached: Catalog? = null
-    private var lastFailure: Throwable? = null
+    @Volatile private var lastFailure: Throwable? = null
     private var failedAt = 0L
     private val maxCatalogBytes = 2_000_000L
+
+    /**
+     * Ręczne ponowienie wyszukiwania: następne [load] od razu pyta serwer. Dawniej przez minutę po nieudanym pobraniu
+     * listy przystanków "Spróbuj ponownie" i przeciągnięcie w dół pokazywały ten sam błąd bez żadnego zapytania.
+     */
+    fun retryNow() { lastFailure = null }
 
     /** Called from the destination picker or visible departures screen. No background work. */
     suspend fun load(force: Boolean = false): Catalog = withContext(Dispatchers.IO) {
