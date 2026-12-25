@@ -260,11 +260,15 @@ object LessonGroups {
      */
     fun withSubject(sub: Substitution, rawLessons: List<Lesson>, selections: Map<String, String>): Substitution {
         if (!sub.originalSubject.isNullOrBlank()) return sub
-        val lesson = rawLessons.firstOrNull { it.date == sub.date && it.number == sub.lessonNumber } ?: return sub
+        val lesson = lessonOf(sub, rawLessons) ?: return sub
         val groups = if (sub.groupNumber != null) lesson.groups
             else lesson.groups.filter { groupVisible(it, selections) }.ifEmpty { lesson.groups }
         return subjectFor(sub, groups)?.let { sub.copy(originalSubject = it) } ?: sub
     }
+
+    /** Lekcja z planu, której dotyczy wpis. Przy zamianie lekcji miejscami w tym terminie jest już inna ([Lesson.moved]). */
+    fun lessonOf(sub: Substitution, lessons: List<Lesson>): Lesson? =
+        lessons.firstOrNull { it.date == sub.date && it.number == sub.lessonNumber }?.let { it.moved?.replaced ?: it }
 
     internal fun substitutionMatchesGroups(sub: Substitution, visible: List<LessonGroup>): Boolean {
         val n = sub.groupNumber ?: return true
@@ -284,8 +288,7 @@ object LessonGroups {
         selections: Map<String, String>
     ): Boolean {
         if (selections.isEmpty()) return true
-        val lesson = rawLessons.firstOrNull { it.date == sub.date && it.number == sub.lessonNumber }
-            ?: return true
+        val lesson = lessonOf(sub, rawLessons) ?: return true
         val visible = lesson.groups.filter { groupVisible(it, selections) }
         // Zastępstwo bez numeru grupy (cała klasa) za lekcję, którą plan ukrywa ("Nie chodzę"),
         // nie dotyczy ucznia - dawniej trafiało na stronę główną, do widżetu i powiadomień.

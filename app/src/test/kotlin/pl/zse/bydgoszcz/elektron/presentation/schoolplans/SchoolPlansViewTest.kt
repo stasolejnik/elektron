@@ -43,6 +43,11 @@ class SchoolPlansViewTest {
         assertEquals("n12", ScheduleTarget("n12").id)
     }
 
+    @Test fun roomDescriptionSeparatesItsWords() {
+        assertEquals(listOf("Przedsiębiorczość, geografia", "Biologia, EDB", "Zaj. indywidualne", "Sala"),
+            listOf("przedsiębiorczość,geografia", "biologia, EDB", "Zaj._indywidualne", null).map(::roomDescription))
+    }
+
     @Test fun searchIgnoresCaseAndPolishLetters() {
         assertEquals("slezak-zolc", searchable("Ślęzak-Żółć"))
         assertEquals("lodz", searchable("ŁÓDŹ"))

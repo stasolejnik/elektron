@@ -57,6 +57,7 @@ import java.time.format.DateTimeFormatter
 import pl.zse.bydgoszcz.elektron.domain.model.Announcement
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.presentation.common.DelayedLoading
+import pl.zse.bydgoszcz.elektron.presentation.common.DialogText
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronCard
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronChip
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
@@ -94,7 +95,7 @@ fun AnnouncementsScreen(viewModel: AnnouncementsViewModel = hiltViewModel()) {
         ElektronDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Usunąć wszystkie z ulubionych?") },
-            text = { Text("Usuniesz wszystkie zakładki, również te ukryte przez wyszukiwanie. Ogłoszenia i pobrana treść pozostaną w aplikacji.") },
+            text = { DialogText("Usuniesz wszystkie zakładki, również te ukryte przez wyszukiwanie. Ogłoszenia i pobrana treść pozostaną w aplikacji.") },
             confirmButton = { ElektronTextButton(onClick = { confirmClear = false; viewModel.clearFavorites() },
                 enabled = !clearingFavorites, destructive = true) {
                 Text("Usuń wszystkie") } },

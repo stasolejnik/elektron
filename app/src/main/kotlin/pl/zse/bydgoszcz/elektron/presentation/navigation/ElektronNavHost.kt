@@ -3,7 +3,6 @@ package pl.zse.bydgoszcz.elektron.presentation.navigation
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.Animatable
 import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableViewModel
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.runtime.remember
@@ -47,7 +46,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import kotlinx.coroutines.launch
 import pl.zse.bydgoszcz.elektron.presentation.announcements.AnnouncementsScreen
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronBottomBar
 import pl.zse.bydgoszcz.elektron.presentation.common.DockDragLayer
@@ -62,7 +60,6 @@ import pl.zse.bydgoszcz.elektron.presentation.substitutions.SubstitutionsScreen
 import pl.zse.bydgoszcz.elektron.presentation.timetable.TimetableScreen
 import pl.zse.bydgoszcz.elektron.domain.model.LessonLinks
 import pl.zse.bydgoszcz.elektron.domain.model.LessonTarget
-import kotlin.math.abs
 import pl.zse.bydgoszcz.elektron.domain.model.MoreMenu
 import pl.zse.bydgoszcz.elektron.presentation.announcements.AnnouncementsViewModel
 import pl.zse.bydgoszcz.elektron.presentation.common.DockState
@@ -82,8 +79,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -174,27 +169,7 @@ fun ElektronNavHost(
     var schoolPlans by rememberSaveable { mutableStateOf<String?>(null) }
     val overlayOpen = showGroups || showSubjects || schoolPlans != null
 
-    // Zmiana sekcji: do sąsiedniej - przesunięcie; do dalszej - krótkie przenikanie.
-    // Dawniej do dalszej sekcji pager skakał najpierw na stronę obok celu i stamtąd się
-    // przesuwał, więc przez ułamek sekundy widać było zupełnie inną zakładkę.
-    val sectionAlpha = remember { Animatable(1f) }
-    val animateTo: suspend (Int) -> Unit = { index ->
-        val current = pagerState.currentPage
-        if (abs(index - current) > 1) {
-            try {
-                sectionAlpha.animateTo(0f, tween(90))
-                pagerState.scrollToPage(index)
-                sectionAlpha.animateTo(1f, tween(160))
-            } finally {
-                withContext(NonCancellable) { sectionAlpha.snapTo(1f) }
-            }
-        } else {
-            pagerState.animateScrollToPage(
-                index,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-            )
-        }
-    }
+    val sections = remember { SectionSwitch(pagerState, scope) { currentDestinations.map { it.route } } }
     // Dzień startowy planu: liczony przy wyjściu z zakładki planu (w tle - po powrocie plan
     // już stoi na właściwym dniu) i przy wejściu do niej (mógł minąć koniec lekcji).
     val timetableViewModel: TimetableViewModel = hiltViewModel()
@@ -213,10 +188,7 @@ fun ElektronNavHost(
         }
     }
 
-    val goTo: (String) -> Unit = { route ->
-        val index = bottomDestinations.indexOfFirst { it.route == route }
-        if (index >= 0) scope.launch { animateTo(index) }
-    }
+    val goTo: (String) -> Unit = { sections.go(it) }
 
     // Zastępstwa w aplikacji zawsze prowadzą do szczegółów lekcji.
     val openLesson: (LessonTarget) -> Unit = { target ->
@@ -248,7 +220,7 @@ fun ElektronNavHost(
     BackHandler(enabled = showGroups || showSubjects) { showGroups = false; showSubjects = false }
     // Otwarty panel "Więcej" zamyka się pierwszy.
     BackHandler(enabled = dock.open && !overlayOpen) { dock.open = false }
-    val currentRoute = bottomDestinations.getOrNull(pagerState.targetPage)?.route
+    val currentRoute = sections.current
     val commitLayout: (List<String>, List<String>, (Boolean) -> Unit) -> Unit = { bar, panel, done ->
         reorderRoute = currentDestinations.getOrNull(pagerState.currentPage)?.route
         // Ukryte (albo wyłączone Przejazdy) zakładki z panelu zostają w nim, na końcu.
@@ -284,12 +256,7 @@ fun ElektronNavHost(
             transitVisible = navPrefs.visible, onBar = { if (rail) shownOnBar(it) else it in barRoutes })
     }
     // Przewodnik przewija zakładki (bez przenikania dalszych - pod przyciemnieniem wyglądało jak mignięcie).
-    val slideTo: (String) -> Unit = { route ->
-        val index = bottomDestinations.indexOfFirst { it.route == route }
-        if (index >= 0 && index != pagerState.currentPage) scope.launch {
-            pagerState.animateScrollToPage(index, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
-        }
-    }
+    val slideTo: (String) -> Unit = { sections.go(it, slide = true) }
     tour.onFinished = { dock.open = false; slideTo(ElektronRoutes.DASHBOARD); latestTourFinished() }
     TourStart(tour, autoTour)
     LaunchedEffect(tour.active, tour.index) {
@@ -356,7 +323,7 @@ fun ElektronNavHost(
                 // Tło pod stronami: szkło ma pod sobą pełny obraz także na brzegach i przy przenikaniu zakładek.
                 modifier = Modifier.fillMaxSize().then(if (pages == null) Modifier
                     else Modifier.glassSource(pages).background(MaterialTheme.colorScheme.background))
-                    .graphicsLayer { alpha = sectionAlpha.value }
+                    .graphicsLayer { alpha = sections.alpha }
             ) { page ->
                 CompositionLocalProvider(
                     LocalScreenVisible provides
@@ -396,7 +363,7 @@ fun ElektronNavHost(
             }
             if (glass && !rail) GlassFade(MaterialTheme.colorScheme.background, dockInset)
             // Panel "Więcej" nad paskiem (w obszarze treści, więc jego dół to górna krawędź pasku).
-            if (!rail) MorePanel(currentRoute, dock, goTo, commitLayout, pages, dockInset)
+            if (!rail) MorePanel(currentRoute, dock, goTo, commitLayout, pages, dockInset, around.calculateTopPadding())
           }
           }
         }

@@ -123,6 +123,13 @@ interface LessonGroupDao {
     suspend fun upsertAll(items: List<LessonGroupEntity>)
 }
 
+/** Wpisy z zakresu i lekcje przeniesione z pobliskich dni ("przeniesiona na 23.10.2026 (7)") - nowy termin może być w zakresie. */
+private const val SUBSTITUTIONS_FOR_PLAN = """
+    SELECT * FROM substitutions WHERE dateEpochDay BETWEEN :fromDay - 14 AND :toDay + 14
+    AND (dateEpochDay BETWEEN :fromDay AND :toDay OR roomOrInfo LIKE 'przeniesion%')
+    ORDER BY dateEpochDay, lessonNumber
+"""
+
 @Dao
 interface SubstitutionDao {
     @Query("SELECT * FROM substitutions WHERE dateEpochDay = :day ORDER BY lessonNumber, classShortName")
@@ -158,8 +165,11 @@ interface SubstitutionDao {
     @Query("DELETE FROM substitutions WHERE dateEpochDay < :beforeDay")
     suspend fun deleteOlderThan(beforeDay: Long)
 
-    @Query("SELECT * FROM substitutions WHERE dateEpochDay BETWEEN :fromDay AND :toDay ORDER BY dateEpochDay, lessonNumber")
-    fun observeForRange(fromDay: Long, toDay: Long): Flow<List<SubstitutionEntity>>
+    @Query(SUBSTITUTIONS_FOR_PLAN)
+    fun observeForPlan(fromDay: Long, toDay: Long): Flow<List<SubstitutionEntity>>
+
+    @Query(SUBSTITUTIONS_FOR_PLAN)
+    suspend fun getForPlan(fromDay: Long, toDay: Long): List<SubstitutionEntity>
 }
 
 @Dao

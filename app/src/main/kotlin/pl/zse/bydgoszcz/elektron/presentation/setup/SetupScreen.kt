@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,7 +58,7 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
                         modifier = Modifier.size(96.dp)
                     )
                     Spacer(Modifier.height(12.dp))
-                    Text("eLektron", style = MaterialTheme.typography.displaySmall)
+                    Text("eLektron", style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
                     Spacer(Modifier.height(8.dp))
                     Text(
                         changedFrom?.let { old ->

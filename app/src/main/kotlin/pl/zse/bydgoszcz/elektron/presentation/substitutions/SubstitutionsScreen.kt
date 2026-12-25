@@ -4,6 +4,7 @@ import pl.zse.bydgoszcz.elektron.presentation.common.PagingButton
 import androidx.compose.runtime.getValue
 import pl.zse.bydgoszcz.elektron.presentation.common.SubstitutionContent
 import android.content.Intent
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.IconButton
@@ -61,8 +62,12 @@ import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionChanges
 import androidx.compose.runtime.LaunchedEffect
 import java.time.LocalDateTime
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronScaffold
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronRefreshBox
+import pl.zse.bydgoszcz.elektron.presentation.common.isAtTop
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberMessageListState
 import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
 import pl.zse.bydgoszcz.elektron.presentation.common.glass.quietIconColor
 
@@ -89,8 +94,16 @@ fun SubstitutionsScreen(
     val classKnown by viewModel.classKnown.collectAsStateWithLifecycle()
     val refreshMessage by viewModel.refreshMessage.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val list = rememberMessageListState(lastError, lastSuccess)
+    val context = LocalContext.current
     LaunchedEffect(refreshMessage) {
-        refreshMessage?.let { snackbar.showSnackbar(it); viewModel.refreshMessage.value = null }
+        val message = refreshMessage ?: return@LaunchedEffect
+        // Zapisany błąd jest już nad listą. Na dole ekranu powtarzamy go tylko wtedy, gdy początku listy nie widać albo
+        // działa czytnik ekranu: czyta on komunikat z dołu, a tekstu dodanego do listy sam nie zapowiada.
+        val saved = withTimeoutOrNull(1_000) { viewModel.lastError.first { it == message } } != null
+        val spoken = context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+        if (!saved || spoken || !list.isAtTop(2)) snackbar.showSnackbar(message)
+        viewModel.refreshMessage.value = null
     }
     val groups by viewModel.days.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
@@ -101,7 +114,6 @@ fun SubstitutionsScreen(
     val showOtherGroups by viewModel.showOtherGroups.collectAsStateWithLifecycle()
     val marks by viewModel.marks.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val context = LocalContext.current
     val personal = LocalPersonalization.current
     fun share(items: List<Substitution>) {
         // Przedmiot w udostępnianym tekście z własną nazwą, bez sufiksu grupy ("ang-1/2" -> "ang").
@@ -132,6 +144,7 @@ fun SubstitutionsScreen(
             // pozwala pociągnąć w dół, żeby odświeżyć.
             LazyColumn(
                 Modifier.fillMaxSize().revealWhen(ready),
+                state = list,
                 contentPadding = screenPadding(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {

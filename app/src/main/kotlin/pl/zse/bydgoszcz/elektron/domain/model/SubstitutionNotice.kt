@@ -64,6 +64,16 @@ object SubstitutionNotice {
         "${sub.id}$FINGERPRINT_SEPARATOR${(sub.notes ?: "").trim().hashCode().toUInt().toString(16)}"
 
     /**
+     * Czy wpis jest już w zbiorze widzianych. Wersja 1.1.0 zapisywała wpisy bez klasy z ID bez przedmiotu - bez tego
+     * porównania pierwsza synchronizacja po aktualizacji powiadomiłaby o nich drugi raz.
+     */
+    fun isSeen(sub: Substitution, seen: Set<String>): Boolean =
+        sub.id in seen || (sub.classShortName.isBlank() && idWithoutSubject(sub) in seen)
+
+    private fun idWithoutSubject(sub: Substitution): String =
+        sub.id.substringBeforeLast('|') + "|" + "${sub.roomOrInfo}|${sub.substituteTeacher.orEmpty()}".hashCode().toUInt().toString(16)
+
+    /**
      * Zastępstwa już widziane, w których zmieniły się same uwagi. Bez zapisanego odcisku dla
      * danego ID (pierwsza synchronizacja po aktualizacji, zastępstwo z pusha) - nic: najpierw
      * zapisujemy odcisk, inaczej aktualizacja aplikacji powiadomiłaby o wszystkich naraz.

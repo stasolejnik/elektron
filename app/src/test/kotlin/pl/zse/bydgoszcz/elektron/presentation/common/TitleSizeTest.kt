@@ -23,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 import pl.zse.bydgoszcz.elektron.presentation.common.theme.ElektronTheme
 import pl.zse.bydgoszcz.elektron.testutil.ComposeHost
 
-/** Tytuł ekranu przy największych literach: długi maleje zamiast się urywać, a mieszczący się zostaje pełnej wielkości. */
+/** Tytuł ekranu i podpowiedź wyszukiwania przy największych literach: długie maleją zamiast się urywać. */
 @OptIn(ExperimentalMaterial3Api::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -46,6 +46,17 @@ class TitleSizeTest {
             val (bar, whole) = title(name)
             assertTrue("$name: ${bar.size} z ${whole.size}", bar.size.width < whole.size.width)
             assertTrue(name, bar.lineCount == 1 && !bar.isLineEllipsized(0))
+        }
+    }
+
+    /** Podpowiedź pola wyszukiwania też maleje. Dawniej na małym ekranie zostawało z niej "Szukaj w ogłosz…". */
+    @Test fun searchHintIsNotCut() {
+        for ((letters, hints) in listOf(1f to listOf("Numer sali lub przedmiot"), 2f to listOf("Szukaj w ogłoszeniach", "Szukaj w całej szkole"))) {
+            RuntimeEnvironment.setFontScale(letters)
+            hints.forEach { hint ->
+                val shown = ComposeHost { ElektronTheme(darkTheme = false) { SearchField("", hint) {} } }.use { it.written(hint) }
+                assertTrue("$hint przy $letters", shown.lineCount == 1 && !shown.isLineEllipsized(0))
+            }
         }
     }
 }

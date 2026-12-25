@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.widget
 
+import java.time.LocalTime
 import pl.zse.bydgoszcz.elektron.domain.model.Rooms
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 
@@ -61,22 +62,8 @@ class NextLessonTileService : TileService() {
         val tile = qsTile ?: return
         when (state) {
             is WidgetState.Ready -> {
-                val lesson = state.focus
-                val now = AppClock.time()
-                val title = "${lesson.number}. ${lesson.originalSubject ?: lesson.title}"
+                val (title, sub) = tileTexts(state, AppClock.time())
                 tile.label = title
-                val timing = when {
-                    state.focusIsNow ->
-                        "Teraz · zostało ${LessonClock.minutesCeil(now, lesson.timeTo)} min"
-                    state.breakFrom != null ->
-                        "Przerwa · lekcja za ${LessonClock.minutesCeil(now, lesson.timeFrom)} min"
-                    state.isToday && now <= lesson.timeFrom &&
-                        LessonClock.minutesCeil(now, lesson.timeFrom) <= LessonClock.COUNTDOWN_MINUTES ->
-                        "Za ${LessonClock.minutesCeil(now, lesson.timeFrom)} min" + (lesson.room?.let { " · " + Rooms.label(it) } ?: "")
-                    state.isToday -> "Dziś ${lesson.timeFrom}" + (lesson.room?.let { " · " + Rooms.label(it) } ?: "")
-                    else -> "${state.dayLabel} ${lesson.timeFrom}" + (lesson.room?.let { " · " + Rooms.label(it) } ?: "")
-                }
-                val sub = if (lesson.originalSubject != null) "$timing · ${lesson.title}" else timing
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = sub
                 else tile.label = "$title · $sub"
                 tile.contentDescription = "Najbliższa lekcja: $title, $sub"
@@ -126,4 +113,23 @@ class NextLessonTileService : TileService() {
     companion object {
         private const val TAG = "NextLessonTile"
     }
+}
+
+/**
+ * Napisy kafelka: "3. fizyka" i "Za 12 min · s. 105", a przy zmianie także zastępca i uwaga ("Grupa 1 nie ma zajęć",
+ * "Grupa 2: J. Nowak · s. 211"). Dawniej kafelek pomijał uwagę, więc lekcja, której jedna grupa nie ma, wyglądała na zwykłą.
+ */
+internal fun tileTexts(state: WidgetState.Ready, now: LocalTime): Pair<String, String> {
+    val lesson = state.focus
+    val room = lesson.room?.let { " · " + Rooms.label(it) }.orEmpty()
+    val timing = when {
+        state.focusIsNow -> "Teraz · zostało ${LessonClock.minutesCeil(now, lesson.timeTo)} min"
+        state.breakFrom != null -> "Przerwa · lekcja za ${LessonClock.minutesCeil(now, lesson.timeFrom)} min"
+        state.isToday && now <= lesson.timeFrom && LessonClock.minutesCeil(now, lesson.timeFrom) <= LessonClock.COUNTDOWN_MINUTES ->
+            "Za ${LessonClock.minutesCeil(now, lesson.timeFrom)} min$room"
+        state.isToday -> "Dziś ${lesson.timeFrom}$room"
+        else -> "${state.dayLabel} ${lesson.timeFrom}$room"
+    }
+    return "${lesson.number}. ${lesson.originalSubject ?: lesson.title}" to
+        listOfNotNull(timing, lesson.title.takeIf { lesson.originalSubject != null }, lesson.note).joinToString(" · ")
 }

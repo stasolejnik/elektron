@@ -103,7 +103,7 @@ private fun Lists(vm: SchoolPlansViewModel, lists: SaveableStateHolder, tab: Int
             }
             SchoolPlanTabs(tab, onTab)
         }
-        when (tab) { 0 -> "Szukaj nauczyciela"; 1 -> "Szukaj sali (numer albo przedmiot)"; else -> null }?.let { hint ->
+        when (tab) { 0 -> "Szukaj nauczyciela"; 1 -> "Numer sali lub przedmiot"; else -> null }?.let { hint ->
             // Osobne pole dla każdej zakładki: kursor i zaznaczenie nie przechodzą między nimi.
             key(tab) {
                 SearchField(query, hint, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)

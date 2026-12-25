@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -41,7 +42,8 @@ internal fun SearchField(query: String, hint: String, modifier: Modifier = Modif
     TextField(
         value = query, enabled = enabled,
         onValueChange = onQuery,
-        placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        // Podpowiedź przy największych literach maleje, zamiast się urywać ("Szukaj w ogłosz…").
+        placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = rememberTitleSize(LocalTextStyle.current)) },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = {
             if (query.isNotEmpty()) {

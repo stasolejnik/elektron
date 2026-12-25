@@ -410,7 +410,9 @@ object WidgetDataLoader {
             detail = if (look.showTeacher) JointGroups.teachers(l) else null,
             room = l.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }?.takeIf { look.showRoom },
             timeFrom = l.timeFrom, timeTo = l.timeTo,
-            isSubstitution = false,
+            // Przeniesiona z innej godziny - wyróżniona jak zmiana, z dopiskiem skąd.
+            isSubstitution = l.moved != null,
+            note = l.note.takeIf { l.moved != null },
             color = SubjectStyles.colorOf(l.groups.firstOrNull()?.subject, styles)
         )
     }

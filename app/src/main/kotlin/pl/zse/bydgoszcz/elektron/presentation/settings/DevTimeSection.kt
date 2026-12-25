@@ -20,11 +20,14 @@ import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import pl.zse.bydgoszcz.elektron.work.DeveloperTools
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
 import pl.zse.bydgoszcz.elektron.presentation.common.fieldShape
@@ -108,7 +111,7 @@ internal fun DevSimulationDialogs(
                 onDismissRequest = onDismiss,
                 title = { Text("Własne zastępstwo") },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Na najbliższej lekcji. Puste pole zastępcy - lekcja bez zastępcy (np. zwolnienie).")
                         OutlinedTextField(teacher, { teacher = it.take(80) }, shape = fieldShape(), label = { Text("Zastępca") }, singleLine = true)
                         OutlinedTextField(room, { room = it.take(80) }, shape = fieldShape(), label = { Text("Sala lub informacja") }, singleLine = true)
@@ -126,7 +129,7 @@ internal fun DevSimulationDialogs(
                 onDismissRequest = onDismiss,
                 title = { Text("Własne ogłoszenie") },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(title, { title = it.take(200) }, shape = fieldShape(), label = { Text("Tytuł") }, singleLine = true)
                         OutlinedTextField(text, { text = it.take(2000) }, shape = fieldShape(), label = { Text("Treść") }, minLines = 3)
                     }

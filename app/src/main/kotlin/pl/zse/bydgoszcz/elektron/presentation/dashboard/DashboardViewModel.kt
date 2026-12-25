@@ -286,13 +286,7 @@ class DashboardViewModel @Inject constructor(
             latestAnnouncements = c.anns.take(3),
             isRefreshing = c.refresh,
             lastSyncAt = c.lastSync,
-            departureDirection = TransitCommute.dashboardDirection(lessons.map { lesson ->
-                val matching = c.subs.filter { it.date == lesson.date && it.lessonNumber == lesson.number &&
-                    c.classShort != null && SubstitutionRelevance.matchesClass(it, c.classShort) &&
-                    LessonGroups.substitutionRelevant(it, c.lessons, c.groups) }
-                if (matching.isEmpty()) lesson else lesson.copy(
-                    substitution = LessonGroups.pickSubstitution(matching, lesson.groups), substitutions = matching)
-            }, nowDt),
+            departureDirection = TransitCommute.dashboardDirection(lessons, nowDt),
             showNextLesson = c.showNextLesson,
             showSubstitutions = c.showSubstitutions,
             showAnnouncements = c.showAnnouncements,

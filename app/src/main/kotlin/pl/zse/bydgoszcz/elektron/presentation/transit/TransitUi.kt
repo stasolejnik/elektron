@@ -124,7 +124,7 @@ internal fun StopPicker(viewModel: TransitViewModel, origin: Boolean = false, on
             if (!cramped) TopAppBar(title = {
                 val font = MaterialTheme.typography.titleLarge
                 Text(if (origin) "Przystanek przy szkole" else "Twój przystanek", style = font, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, autoSize = rememberTitleSize(font))
+                    overflow = TextOverflow.Ellipsis, autoSize = rememberTitleSize(font), modifier = Modifier.semantics { heading() })
             }, navigationIcon = {
                 GlassIcons(Modifier.padding(start = glassGap(10.dp), end = glassGap(4.dp))) {
                     IconButton(onClick = onDismiss, enabled = !saving) { Icon(Icons.Filled.Close, "Zamknij wybór przystanku") }

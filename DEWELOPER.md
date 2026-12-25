@@ -35,7 +35,8 @@ w `app/src/main/`, a zależny od wariantu w `app/src/gms/` i `app/src/foss/`.
    porównuje je z poprzednim stanem i zleca powiadomienia. Wywołują go: otwarcie aplikacji, odświeżenie,
    `SyncWorker` (WorkManager, co około 15 minut według `BackgroundSyncPolicy`) i push w wariancie `gms`.
 3. **Repozytoria** (`data/repository`) wystawiają dane jako `Flow` złożone z bazy: lekcje z zastępstwami,
-   informacjami szkoły (skrócone lekcje, `ShortenedLessons`) i możliwymi zastępstwami (`PossibleSubstitutions`).
+   przeniesionymi lekcjami (`MovedLessons`), informacjami szkoły (skrócone lekcje, `ShortenedLessons`)
+   i możliwymi zastępstwami (`PossibleSubstitutions`).
 4. **ViewModele i ekrany** (`presentation`) filtrują lekcje według grup użytkownika (`LessonGroups.filter`)
    i rysują je w Compose. Widżety i powiadomienie na żywo korzystają z tych samych repozytoriów.
 
@@ -49,7 +50,7 @@ Pakiety w `app/src/main/kotlin/pl/zse/bydgoszcz/elektron/`:
 | `data/remote/parser` | Parsery stron szkoły: `OptivumListaParser` (lista klas), `OptivumTimetableParser` (plan oddziału), `OptivumScheduleParser` (plany nauczycieli i sal), `ZastepstwaParser` (zastępstwa i informacje szkoły), RSS i archiwum ogłoszeń |
 | `data/repository` | Repozytoria (Room, DataStore), `SchoolSchedulesRepository` (plany nauczycieli i sal), Przejazdy: `TransitJourneyRepository` (planer), `TransitLiveRepository` (tablice odjazdów i pojazdy), `TransitStopCatalog` |
 | `data/local` | Room: encje, DAO, migracje (`DatabaseMigrations`); schematy w `app/schemas/` |
-| `domain/model` | Logika bez Androida: kalendarz szkolny (`SchoolCalendar`), reguła „lekcja się odbywa” (`SubstitutionDisplay.takesPlace`), `LessonClock`, `ShortenedLessons`, `PossibleSubstitutions`, `FreeRooms`, eksport kalendarza, Przejazdy |
+| `domain/model` | Logika bez Androida: kalendarz szkolny (`SchoolCalendar`), reguła „lekcja się odbywa” (`SubstitutionDisplay.takesPlace`), `LessonClock`, `ShortenedLessons`, `MovedLessons`, `PossibleSubstitutions`, `FreeRooms`, eksport kalendarza, Przejazdy |
 | `domain/sync` | `SyncCoordinator` i `BackgroundSyncPolicy` (kiedy sprawdzać w tle) |
 | `work` | WorkManager, przypomnienia, powiadomienie na żywo (`LiveLessonScheduler`), powiadomienia, `AppDataReset` |
 | `widget` | Widżety Glance i kafelek; dane widżetów liczone osobno (`WidgetData`, `TransitWidgetData`), odświeżanie w `WidgetUpdater`, diagnostyka w `WidgetDiagnostics` |
@@ -59,18 +60,23 @@ Pakiety w `app/src/main/kotlin/pl/zse/bydgoszcz/elektron/`:
 Najważniejsze miejsca w `presentation`:
 
 - **Nawigacja:** `navigation/ElektronNavHost.kt` (zakładki w pagerze, warstwy nad aplikacją),
-  `common/ElektronBottomBar.kt` (dolny pasek z „Więcej”, pasek boczny na szerokim ekranie).
+  `common/ElektronBottomBar.kt` (dolny pasek z „Więcej”, pasek boczny na szerokim ekranie). Zakładkę zmieniaj tylko
+  przez `navigation/SectionSwitch.kt`: wygrywa ostatni wybór, a pasek zna cel od chwili dotknięcia. Sam pager podaje go
+  dopiero po zaciemnieniu strony, więc zaznaczenie wracało na chwilę do starej zakładki.
 - **Plan:** `timetable/TimetableScreen.kt` (ekran), `TimetablePages.kt` (strony dnia i tygodnia),
-  `TimetableLessonRow.kt` (wiersz lekcji), `LessonDetails.kt` (szczegóły lekcji).
+  `TimetableLessonRow.kt` (wiersz lekcji), `LessonDetails.kt` (szczegóły lekcji), `WeekGrid.kt` (siatka tygodnia).
+  Litery w kafelku tygodnia zmniejszają się, aż całe słowa zmieszczą się w kolumnie, a dopiero potem słowo dzieli się
+  z łącznikiem (`tileName`).
 - **Plany szkoły:** `schoolplans/` - `SchoolPlansScreen` (warstwa nad aplikacją otwierana przez
   `LocalSchoolPlans`), `ScheduleScreen` (plan nauczyciela albo sali), `ScheduleLessonSheet` (szczegóły),
   `FreeRoomsTab` (wolne sale), `SchoolPlansCommon` (wspólne elementy). Warstwa zamiast `Dialog`, bo osobne
   okno wyraźnie wydłużało klatki (szczegóły w [diagnostyce](#diagnostyka-i-rozwiązywanie-problemów)).
 - **Przewodnik:** `common/Tour.kt` - kroki w `tourSteps()`, a element do podświetlenia oznacza się
   `Modifier.tourTarget("klucz")` tam, gdzie jest rysowany. Krok z `route` sam przełącza zakładkę; dla list
-  (Ustawienia) trzeba dodać przewinięcie do elementu, jak w `SettingsHome`. Przewodnik pokazuje się po świeżej
-  instalacji (`tourPending`) i z O aplikacji, gdzie jest też „Poleć aplikację” (`settings/RecommendApp.kt`,
-  kod QR z biblioteki `io.nayuki:qrcodegen`).
+  (Ustawienia) trzeba dodać przewinięcie do elementu, jak w `SettingsHome`. Gdy dymek nie mieści się ani nad
+  wierszem, ani pod nim (`TourState.fitsBy`), lista stawia wiersz na początku. Pilnuje tego `TourPlaceTest`.
+  Przewodnik pokazuje się po świeżej instalacji (`tourPending`) i z O aplikacji, gdzie jest też „Poleć aplikację”
+  (`settings/RecommendApp.kt`, kod QR z biblioteki `io.nayuki:qrcodegen`).
 
 ### Motyw „Szkło”
 
@@ -166,6 +172,13 @@ i sprawdzenia aktualizacji nadal używaj zwykłego zapisu, bo sama data ma tam z
 - Lista z wyszukiwaniem ma `imePadding()`, a gdy klawiatura zostawia mało miejsca (`crampedByKeyboard()`: poziomo, przy
   największych literach), ekran chowa tytuł i zakładki. Tytuły i podpisy przełączników zmniejszają się przy dużych
   literach (`rememberTitleSize`, `rememberSameTextSize`), zamiast się urywać.
+- Dopisek z prawej strony wiersza (godziny lekcji, „do 5. lekcji”, „za 13 min”) na wąskim ekranie i przy dużych
+  literach schodzi pod nazwę - decyduje `narrowRows()`, a nie sama wielkość liter. Pilnuje tego `NarrowRowsTest`.
+- Arkusz i odświeżanie przeciągnięciem to zawsze `ElektronSheet` i `ElektronRefreshBox`: idą tylko za palcem
+  (`pulledByFinger`). Samo `ModalBottomSheet` po przewinięciu czytnikiem ekranu zostaje niewidoczne nad aplikacją
+  i nie zamyka go „Wstecz”. Długi tekst okna to `DialogText`, bo okno z Material nie przewija treści.
+- Lista, na której początku pojawiają się wiadomości (błąd odświeżania, nowa wersja, skrócone lekcje), dostaje stan
+  z `rememberMessageListState`. Zwykła lista trzyma się dotychczasowego pierwszego elementu, więc nowy trafia nad ekran.
 - Dokumentacja (`*.md`) bez danych osobowych: bez prawdziwych nazwisk nauczycieli, konkretnej klasy, dat
   testów czy prywatnych przystanków - przykłady ogólne („J. Kowalski”). Prawdziwe dane mogą być w testach
   (strony szkoły jako dane testowe).
@@ -218,6 +231,13 @@ robi kopie dla klas wymienionych w uwagach szkoły (sufiks identyfikatora `|uwag
 „bez zmian”), a `PossibleSubstitutions` dopasowuje pozostałe do lekcji ucznia po dniu, numerze lekcji
 i nauczycielu (nazwisko i inicjał) - to „Możliwe zastępstwo”, bez powiadomień i widżetów.
 
+**Lekcja w innym terminie** ma na stronie szkoły tylko jeden z dwóch wpisów, a drugi koniec dopisuje `MovedLessons`
+przy odczycie planu, bez zmian w Room. „Przeniesiona na 23.10.2026 (7)” stawia lekcję w nowym miejscu
+(`Lesson.moved`), a „za ostatnią lekcję” albo „przeniesione z 1h lek.” przy zastępcy oznacza jego zwykłą lekcję wpisem
+„Przeniesiona na 3. lekcję”, którego nie ma w bazie, powiadomieniach ani zakładce Zastępstwa. Gdy numery, nauczyciel
+albo grupy się nie zgadzają, plan zostaje bez zmian. Nowe zapisy szkoły dopisuj razem z kontrprzykładem
+w `MovedLessonsTest`.
+
 ### Gdy szkoła zmieni stronę
 
 Gdy strona zmieni wygląd, aplikacja pokazuje ostatni zapisany plan i komunikat „Strona szkoły zmieniła wygląd”
@@ -252,6 +272,9 @@ Tylko wariant `gms`. Push skraca czas, po którym telefon dowiaduje się o nowym
 czy pokazać powiadomienie (klasa, grupy, ustawienia). Synchronizacja w tle działa niezależnie. Wpis bez klasy
 przychodzi z pustą klasą i `unassigned` = `1`; aplikacja sprawdza wtedy stronę, jeśli ma włączone powiadomienia
 o zastępstwach albo o zastępstwach bez przypisanej klasy.
+
+ID wpisu bez klasy zawiera od 1.2.0 także przedmiot. `SubstitutionNotice.isSeen` rozpoznaje jeszcze ID
+z 1.1.0, więc pierwsza synchronizacja po aktualizacji nie powtarza powiadomień.
 
 Zmiana uwag zachowuje ID. Watcher wysyła wtedy `notesChanged=1`, a odbiornik sprawdza stronę
 także dla znanego ID. Po zniknięciu wpisu watcher wysyła jeden sygnał `notice` na dzień.
@@ -527,6 +550,8 @@ a zakryta treść pod nią nie jest rysowana.
   zapis po utworzeniu bywał długo niewidoczny.
 - **Zmiana bazy danych:** podnieś `DATABASE_VERSION`, dodaj migrację w `DatabaseMigrations` i test
   w `DatabaseMigrationsTest`; schemat JSON z `app/schemas/` commituj.
+- **Zmiana zapisu ustawień, notatek, ulubionych albo Przejazdów:** nazwy kluczy DataStore i postać wartości są częścią
+  formatu. `UpgradeFrom110Test` odczytuje dane w postaci z wydania 1.1.0; nowy zapis musi czytać także stary.
 - **Czas na emulatorze:** `adb root` i `adb shell date MMDDhhmmYYYY.ss` (wcześniej wyłącz automatyczny czas).
   W aplikacji jest też symulowany czas w trybie dewelopera.
 - **Emulator bez DNS** (np. po przełączaniu trybu samolotowego): uruchom go ponownie z

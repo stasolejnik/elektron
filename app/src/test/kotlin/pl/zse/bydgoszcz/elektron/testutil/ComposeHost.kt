@@ -11,12 +11,15 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.SemanticsActions
@@ -69,6 +72,9 @@ class ComposeHost(content: @Composable () -> Unit) : AutoCloseable {
         windows().forEach { it.draw(Canvas(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))) }
     }
 
+    /** Ekran narysowany tak, jak w tej klatce (bez okien nad nim). */
+    fun picture(): Bitmap = Bitmap.createBitmap(screen.width, screen.height, Bitmap.Config.ARGB_8888).also { screen.draw(Canvas(it)) }
+
     /** Czeka na skutek pracy w tle (baza, ustawienia): klatki i prawdziwy czas. */
     fun until(what: String, check: () -> Boolean) {
         val end = System.nanoTime() + 10_000_000_000
@@ -92,12 +98,22 @@ class ComposeHost(content: @Composable () -> Unit) : AutoCloseable {
     fun label(node: SemanticsNode): String = (node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
         node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" ")
 
-    /** Napis [text] tak, jak został złożony na ekranie: wielkość, wiersze, obcięcie. */
-    fun written(text: String): TextLayoutResult {
-        val node = windows().flatMap(::roots).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
+    private fun exact(text: String): SemanticsNode =
+        windows().flatMap(::roots).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
             .firstOrNull { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } }
             ?: throw AssertionError("Brak napisu: $text\n${texts()}")
-        return mutableListOf<TextLayoutResult>().also { node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(it) }.single()
+
+    /** Napis [text] tak, jak został złożony na ekranie: wielkość, wiersze, obcięcie. */
+    fun written(text: String): TextLayoutResult =
+        mutableListOf<TextLayoutResult>().also { exact(text).config[SemanticsActions.GetTextLayoutResult].action!!.invoke(it) }.single()
+
+    /** Miejsce samego napisu [text], także w środku większego elementu. */
+    fun place(text: String): Rect = exact(text).boundsInWindow
+
+    /** Słowa napisu [text] złamane w środku na końcu wiersza, np. "informat|yka". */
+    fun broken(text: String): List<String> = written(text).let { layout ->
+        (0 until layout.lineCount - 1).map(layout::getLineEnd).filter { text[it - 1].isLetterOrDigit() && text[it].isLetterOrDigit() }
+            .map { end -> text.take(end).takeLastWhile(Char::isLetterOrDigit) + "|" + text.drop(end).takeWhile(Char::isLetterOrDigit) }
     }
 
     /** Klawiatura ekranowa zasłaniająca dolne [height] pikseli ekranu (0 - schowana). */
@@ -106,6 +122,23 @@ class ComposeHost(content: @Composable () -> Unit) : AutoCloseable {
             .setVisible(WindowInsets.Type.ime(), height > 0).build())
         frames()
     }
+
+    /** Część ekranu, która przewija napis [part] (np. tekst okna). */
+    private fun area(part: String) = generateSequence(node(part)) { it.parent }.first { SemanticsActions.ScrollBy in it.config }
+
+    /** Przewija bez palca to, w czym jest napis [part]: [by] pikseli w dół (ujemne - w górę), bez [by] do końca. */
+    fun scrollText(part: String, by: Float = 4000f) { area(part).config[SemanticsActions.ScrollBy].action!!.invoke(0f, by); frames() }
+
+    /** Czytnik ekranu przewija o stronę to, w czym jest napis [part]. */
+    fun readerScroll(part: String, forward: Boolean): Boolean {
+        val node = area(part)
+        val root = windows().flatMap(::roots).first { root -> root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true).any { it.id == node.id } }
+        val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        return (root as View).accessibilityNodeProvider.performAction(node.id, action, null).also { frames() }
+    }
+
+    /** Przyciski bez nazwy: czytnik ekranu mówi o nich tylko „bez etykiety”. */
+    fun unnamed(): List<SemanticsNode> = nodes().filter { SemanticsActions.OnClick in it.config && label(it).isBlank() }
 
     /** Przewija najdłuższą listę do samego końca. */
     fun scrollToEnd() {
@@ -119,6 +152,13 @@ class ComposeHost(content: @Composable () -> Unit) : AutoCloseable {
     fun moveTo(at: Offset) = send(MotionEvent.ACTION_MOVE, at)
     fun release(at: Offset) = send(MotionEvent.ACTION_UP, at)
     fun touch(at: Offset) { press(at); frames(2); release(at); frames() }
+
+    /** Powolne przeciągnięcie palcem i puszczenie. */
+    fun drag(from: Offset, to: Offset) {
+        press(from); frames(2)
+        for (step in 1..10) { moveTo(lerp(from, to, step / 10f)); frames(2) }
+        release(to); frames()
+    }
 
     private fun send(action: Int, at: Offset) {
         val finger = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER }

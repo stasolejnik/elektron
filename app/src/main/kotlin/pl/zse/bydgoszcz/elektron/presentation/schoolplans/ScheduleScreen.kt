@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
@@ -66,6 +65,7 @@ import pl.zse.bydgoszcz.elektron.presentation.common.PlanModeSwitch
 import pl.zse.bydgoszcz.elektron.presentation.common.SafeUrls
 import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassIcons
 import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassGap
+import pl.zse.bydgoszcz.elektron.presentation.common.narrowRows
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberNow
 import pl.zse.bydgoszcz.elektron.presentation.common.rememberTitleSize
 import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
@@ -431,7 +431,7 @@ private fun LessonRow(
     teacherName: (String) -> String?, onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val large = LocalDensity.current.fontScale >= 1.3f
+    val narrow = narrowRows()
     val ongoing = now != null && bell != null
     // Druga linia: oddziały i sala (plan nauczyciela) albo oddziały i nauczyciel (plan sali), jak sala i nauczyciel
     // w zakładce Plan. Dotknięcie karty - szczegóły lekcji. Nauczyciel jak w Planie: inicjał sklejony z nazwiskiem.
@@ -465,7 +465,7 @@ private fun LessonRow(
                     }
                 }
                 if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodyMedium, color = subtle,
-                    maxLines = if (large) 3 else 2, overflow = TextOverflow.Ellipsis)
+                    maxLines = if (narrow) 3 else 2, overflow = TextOverflow.Ellipsis)
                 // Zastępstwo w tym oddziale na tej lekcji - karta w kolorze zastępstw, jak w zakładce Plan.
                 changes.forEach { sub ->
                     Text("Zmiana: " + listOfNotNull(classOf(sub).takeIf { lesson.classes.size > 1 }, SubstitutionDisplay.headline(sub, infoFirst = true),
@@ -475,10 +475,10 @@ private fun LessonRow(
                 }
                 badge?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = emphasis,
                     modifier = Modifier.padding(top = 2.dp)) }
-                // Duża czcionka: godziny pod treścią zamiast w kolumnie obok (jak w zakładce Plan).
-                if (large) bell?.let { Times(it, now, Alignment.Start, Modifier.padding(top = 2.dp), subtle, emphasis) }
+                // Mało miejsca: godziny pod treścią zamiast w kolumnie obok (jak w zakładce Plan).
+                if (narrow) bell?.let { Times(it, now, Alignment.Start, Modifier.padding(top = 2.dp), subtle, emphasis) }
             }
-            if (!large) bell?.let { Times(it, now, Alignment.End, Modifier.align(Alignment.Top).widthIn(min = 52.dp).padding(start = 8.dp, top = 2.dp), subtle, emphasis) }
+            if (!narrow) bell?.let { Times(it, now, Alignment.End, Modifier.align(Alignment.Top).widthIn(min = 52.dp).padding(start = 8.dp, top = 2.dp), subtle, emphasis) }
         }
         if (now != null && bell != null) {
             LinearProgressIndicator(

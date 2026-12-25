@@ -46,6 +46,7 @@ import pl.zse.bydgoszcz.elektron.work.SubstitutionNotifier
 import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import pl.zse.bydgoszcz.elektron.data.local.SyncStateEntity
@@ -116,8 +117,8 @@ class SyncCoordinator @Inject constructor(
 
     fun consumeOperationError() { operationError.value = null }
 
-    /** Praca: [request] (null - zmiana klasy), liczba czekających wołających. */
-    private class Flight(val request: SyncRequest?, val pinned: Boolean, val deferred: Deferred<SyncOutcome>) {
+    /** Praca: [request] (null - zmiana klasy), liczba czekających wołających; [started] - nie czeka już na poprzednią pracę. */
+    private class Flight(val request: SyncRequest?, val pinned: Boolean, val deferred: Deferred<SyncOutcome>, val started: AtomicBoolean) {
         var waiters = 0
     }
 
@@ -153,11 +154,16 @@ class SyncCoordinator @Inject constructor(
     /**
      * Synchronizuje [request] (albo dołącza do takiej samej trwającej pracy) i zwraca wynik.
      * Anulowanie wołającego leci dalej; przerwanie przez zmianę klasy = [SyncOutcome.INTERRUPTED].
+     *
+     * [pushSignal] - push o zmianie na stronie szkoły: trwająca praca mogła pobrać stronę jeszcze przed zmianą, więc
+     * dołączamy tylko do takiej, która dopiero czeka. Dawniej nowe zastępstwo pokazywał wtedy dopiero cykliczny przebieg.
      */
-    suspend fun sync(request: SyncRequest): SyncOutcome {
+    suspend fun sync(request: SyncRequest, pushSignal: Boolean = false): SyncOutcome {
         val flight = synchronized(lock) {
             // Praca utworzona, a jeszcze nieuruchomiona (LAZY) nie jest isActive - też dołączamy; przerwana już nie.
-            val existing = flights.firstOrNull { it.request == request && !it.deferred.isCompleted && !it.deferred.isCancelled }
+            val existing = flights.firstOrNull {
+                it.request == request && !it.deferred.isCompleted && !it.deferred.isCancelled && !(pushSignal && it.started.get())
+            }
             (existing ?: newFlight(request, pinned = false) { doSync(request, notify = true) })
                 .also { it.waiters++ }
         }
@@ -208,8 +214,10 @@ class SyncCoordinator @Inject constructor(
     }
 
     private fun newFlight(request: SyncRequest?, pinned: Boolean, block: suspend () -> SyncOutcome): Flight {
+        val started = AtomicBoolean()
         val deferred = scope.async(start = CoroutineStart.LAZY) {
             workMutex.withLock {
+                started.set(true)
                 running.update { it + 1 }
                 try {
                     block()
@@ -225,7 +233,7 @@ class SyncCoordinator @Inject constructor(
                 } finally { running.update { it - 1 } }
             }
         }
-        val flight = Flight(request, pinned, deferred)
+        val flight = Flight(request, pinned, deferred, started)
         flights += flight
         deferred.invokeOnCompletion { synchronized(lock) { flights.remove(flight) } }
         return flight
@@ -476,7 +484,7 @@ class SyncCoordinator @Inject constructor(
                 if (initialDone) {
                     // Nowe zastępstwa i te, w których szkoła zmieniła same uwagi (np. "za ostatnią lekcję") -
                     // poprawka zastępuje poprzednie powiadomienie tej lekcji (ten sam znacznik).
-                    val fresh = currentSubs.filter { it.id !in seenSubs } +
+                    val fresh = currentSubs.filterNot { SubstitutionNotice.isSeen(it, seenSubs) } +
                         SubstitutionNotice.changedNotes(currentSubs, seenSubs, seenFingerprints)
                     if (classId != null) {
                         val removed = SubstitutionChanges.withdrawn(previous, currentSubs, seenSubs)

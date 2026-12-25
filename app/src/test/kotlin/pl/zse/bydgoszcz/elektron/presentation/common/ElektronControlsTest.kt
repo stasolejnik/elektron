@@ -27,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import pl.zse.bydgoszcz.elektron.domain.model.GlassSetting
@@ -155,6 +156,33 @@ class ElektronControlsTest {
             host.node("Anuluj").click(); host.node("Usuń").click()
             assertEquals("$look", listOf("Anuluj", "Usuń"), pressed)
             assertEquals(Role.Button, host.node("Anuluj").config[SemanticsProperties.Role])
+        }
+    }
+
+    /** Przy największych literach okno jest niższe od swojego tekstu. Dawniej był ucięty w połowie, bez możliwości doczytania. */
+    @Test fun longDialogTextScrollsToTheEnd() {
+        RuntimeEnvironment.setFontScale(2f)
+        val message = "Znikną klasa, grupy, notatki, ulubione ogłoszenia, przystanki i ustawienia. ".repeat(6).trim()
+        looks.forEach { look ->
+            ComposeHost {
+                ElektronTheme(darkTheme = false, glass = look) {
+                    ElektronDialog(onDismissRequest = {}, title = { Text("Usunąć wszystkie dane?") }, text = { DialogText(message) },
+                        confirmButton = { ElektronTextButton({}, destructive = true) { Text("Usuń wszystko") } },
+                        dismissButton = { ElektronTextButton({}) { Text("Anuluj") } })
+                }
+            }.use { host ->
+                val text = host.written(message)
+                assertTrue("$look ${text.size} z ${text.multiParagraph.height}", text.size.height >= text.multiParagraph.height - 1)
+                // Widać część tekstu, resztę da się przewinąć do samego końca, a przyciski cały czas zostają na ekranie.
+                fun scroll() = host.node(message).config[SemanticsProperties.VerticalScrollAxisRange]
+                val shown = host.node(message).boundsInWindow.height
+                assertTrue("$look $shown z ${text.size}", shown < text.size.height)
+                assertEquals("$look", text.size.height - shown, scroll().maxValue(), 1f)
+                host.scrollText(message)
+                assertEquals("$look", scroll().maxValue(), scroll().value(), 1f)
+                assertTrue("$look", host.node("Usuń wszystko").boundsInWindow.height >= 48f && host.node("Anuluj").boundsInWindow.height >= 48f)
+                assertTrue("$look", SemanticsProperties.Heading in host.node("Usunąć wszystkie dane?").config)
+            }
         }
     }
 }

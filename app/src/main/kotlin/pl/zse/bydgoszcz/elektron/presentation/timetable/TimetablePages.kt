@@ -49,6 +49,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
 import androidx.compose.foundation.rememberScrollState
 import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberMessageListState
 import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalTopInset
 
@@ -72,8 +73,11 @@ internal fun DayPage(
         else if (SchoolCalendar.classFinished(lessons.firstOrNull()?.className, date)) SchoolCalendar.CLASS_FINISHED
         else SchoolCalendar.dayOff(date).takeIf { SchoolCalendar.enabled }
     var showPlan by rememberSaveable(date, dayOff) { mutableStateOf(false) }
+    // Skrócone lekcje / zawieszone zajęcia z informacji szkoły: jedno wyjaśnienie nad lekcjami.
+    val shortened = if (dayOff == null) ShortenedLessons.dayHeader(lessons) else null
     LazyColumn(
         modifier,
+        state = rememberMessageListState(shortened),
         contentPadding = screenPadding(horizontal = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -89,8 +93,7 @@ internal fun DayPage(
             val weekHasLessons = week?.any { it.lessons.isNotEmpty() } == true
             item { if (weekHasLessons) NoLessonsCard() else EmptyOrLoading(loading, pastWeek) }
         } else {
-            // Skrócone lekcje / zawieszone zajęcia z informacji szkoły: jedno wyjaśnienie nad lekcjami.
-            if (dayOff == null) ShortenedLessons.dayHeader(lessons)?.let { (title, text) ->
+            shortened?.let { (title, text) ->
                 item(key = "shortened") { ShortenedDayCard(title, text) }
             }
             val isToday = date == clock.toLocalDate() && dayOff == null

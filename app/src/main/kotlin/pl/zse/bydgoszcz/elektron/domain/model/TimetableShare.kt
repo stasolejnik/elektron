@@ -49,6 +49,9 @@ object TimetableShare {
         val visible = lessons.filterNot { it.hidden }
         if (lessons.isEmpty()) append("\nBrak zapisanych lekcji w tym dniu.\n")
         else if (visible.isEmpty()) append("\nBrak widocznych lekcji w tym dniu.\n")
+        // Skrócone lekcje jak w nagłówku dnia w planie - bez tego inne godziny wyglądały w wysłanym planie na zwykłe.
+        if (visible.any { it.shortened?.timesChanged == true || it.shortened?.uncertain == true })
+            ShortenedLessons.dayHeader(visible)?.let { (title, text) -> append("\n$title\n$text\n") }
         visible.forEach { lesson ->
             if (lesson.shortened?.suspended == true) {
                 append("\n${lesson.number}. Zajęcia zawieszone\n")

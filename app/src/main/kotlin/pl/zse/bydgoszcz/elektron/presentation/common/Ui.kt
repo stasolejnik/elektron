@@ -40,6 +40,8 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -197,14 +199,22 @@ internal fun rememberTitleSize(font: TextStyle): TextAutoSize = remember(font) {
  * najmniejszej, więc przy dużych literach zmniejszało też tytuły, które się mieszczą.
  */
 private data class TitleSize(private val full: Float) : TextAutoSize {
-    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit =
-        generateSequence(full) { it - 1f }.takeWhile { it > SMALLEST }.map { it.sp }.firstOrNull { size ->
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        // Najmniej tyle, ile zwykły drobny tekst bez powiększenia liter.
+        val smallest = 12.dp.toSp().value.coerceAtMost(12f)
+        return (generateSequence(full) { it - 1f }.takeWhile { it > smallest }.map { it.sp }.firstOrNull { size ->
             val layout = performLayout(constraints, text, size)
             layout.lineCount == 0 || !layout.isLineEllipsized(layout.lineCount - 1)
-        } ?: SMALLEST.sp
-
-    private companion object { const val SMALLEST = 12f }
+        } ?: smallest.sp)
+    }
 }
+
+/**
+ * Wiersz listy ma mało miejsca na tekst: wąski telefon albo duże litery (360 dp przy 130% to tyle, co 277 dp). Dopiski
+ * z prawej strony - godziny lekcji, "do 5. lekcji", "za 13 min" - schodzą wtedy pod nazwę, zamiast ją łamać i ucinać.
+ */
+@Composable
+internal fun narrowRows(): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() / fontScale < 330.dp }
 
 /** Największa szerokość treści ekranu na tablecie i w poziomie - dłuższe linie i karty są nieczytelne. */
 val MAX_CONTENT_WIDTH = 840.dp

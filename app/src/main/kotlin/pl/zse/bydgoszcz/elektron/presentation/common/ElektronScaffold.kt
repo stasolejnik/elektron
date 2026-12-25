@@ -130,5 +130,5 @@ fun ElektronRefreshBox(
         if (glass == null) PullToRefreshDefaults.Indicator(state, isRefreshing, place)
         else PullToRefreshDefaults.Indicator(state, isRefreshing, place.padding(top = LocalTopInset.current),
             containerColor = glass.pill.copy(alpha = 1f), color = glass.selected)
-    }, content = content)
+    }) { Box(Modifier.fillMaxSize().pulledByFinger(), content = content) }
 }

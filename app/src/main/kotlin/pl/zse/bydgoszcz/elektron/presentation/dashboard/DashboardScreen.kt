@@ -90,6 +90,7 @@ import androidx.compose.runtime.remember
 import pl.zse.bydgoszcz.elektron.presentation.common.glass.cardImage
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronScaffold
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronRefreshBox
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberMessageListState
 import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,6 +128,7 @@ fun DashboardScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().revealWhen(state.ready),
+                state = rememberMessageListState(state.availableUpdate, state.staleSince, state.lastSyncError),
                 contentPadding = screenPadding(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -422,6 +424,9 @@ private fun NextLessonCard(state: DashboardViewModel.State, onClick: () -> Unit)
                             Text(ShortenedLessons.label(s) +
                                     (if (s.timesChanged) " · zwykle ${DateTexts.hours(s.regularFrom, s.regularTo)}" else ""),
                                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = onContainer)
+                        }
+                        lesson.note?.takeIf { lesson.moved != null && sub == null }?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = onContainer)
                         }
                     }
                     LessonNumberBadge(lesson.number, onContainer)

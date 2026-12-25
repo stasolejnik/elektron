@@ -98,8 +98,7 @@ class ElektronFirebaseMessagingService : FirebaseMessagingService() {
         // FCM może dostarczyć stary wpis już usunięty ze strony. Payload jest sygnałem do
         // sprawdzenia, a nie źródłem prawdy; zapis, powiadomienia i alarmy wykonuje koordynator.
         val outcome = withTimeoutOrNull(8_000) {
-            coordinator.sync(SyncRequest.of(
-                SyncOutcome.SUBSTITUTIONS))
+            coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS), pushSignal = true)
         }
         // Niepełna strona (kilka nieczytelnych wierszy) jest już zapisana - bez ponownego pobierania.
         if (outcome == null || outcome.shouldRetry) syncScheduler.syncSubstitutionsNow()
@@ -114,8 +113,7 @@ class ElektronFirebaseMessagingService : FirebaseMessagingService() {
         if (date < LocalDate.now(AppClock.schoolZone)) return
         if (settings.selectedClassId.first() == null) return
         val outcome = withTimeoutOrNull(8_000) {
-            coordinator.sync(SyncRequest.of(
-                SyncOutcome.SUBSTITUTIONS))
+            coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS), pushSignal = true)
         }
         if (outcome == null || outcome.shouldRetry) syncScheduler.syncSubstitutionsNow()
     }

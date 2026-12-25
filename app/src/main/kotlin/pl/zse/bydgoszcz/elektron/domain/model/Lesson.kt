@@ -32,8 +32,13 @@ data class Lesson(
     val shortened: Shortened? = null,
     val personalDayOff: Boolean = false,
     /** Ukryty tylko ten termin w planie ucznia. Niezależnie od ukrycia całego dnia. */
-    val hidden: Boolean = false
+    val hidden: Boolean = false,
+    /** Lekcja przeniesiona tu z innego terminu ([MovedLessons]), [note] mówi skąd; null - lekcja z planu. */
+    val moved: Moved? = null
 ) {
+    /** [replaced] - lekcja z planu, która była w tym miejscu i się nie odbywa (np. zamiana dwóch lekcji); null - miejsce było puste. */
+    data class Moved(val replaced: Lesson?)
+
     /**
      * [regularFrom]/[regularTo] - godziny z planu (lekcja ma już godziny dnia skróconego), [timesChanged] - godziny
      * zmienione, [uncertain] - skrócone, ale godzin nie dało się pewnie ustalić, [suspended] - zajęcia zawieszone.

@@ -62,6 +62,7 @@ import pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidDialog
 import pl.zse.bydgoszcz.elektron.presentation.common.OpenAndroidNotice
 import pl.zse.bydgoszcz.elektron.work.NoteReminderScheduler
 import android.content.pm.PackageManager
+import pl.zse.bydgoszcz.elektron.presentation.common.DialogText
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.compose.material3.Text
 import pl.zse.bydgoszcz.elektron.presentation.common.glass.GlassWindow
@@ -163,7 +164,7 @@ class ElektronActivity : ComponentActivity() {
                     if (explainNotifications && crashReport == null && state.changelogToShow.isEmpty() && !tourPending && !openAndroid) ElektronDialog(
                         onDismissRequest = { explainNotifications = false; permissionPrefs.edit().putBoolean("explained", true).apply() },
                         title = { Text("Powiadomienia o\u00A0zastępstwach") },
-                        text = { Text("Damy znać, gdy pojawi się nowe zastępstwo dla Twojej klasy i grup. Ogłoszenia oraz przypomnienia o lekcjach i notatkach włączysz osobno w Ustawieniach.") },
+                        text = { DialogText("Damy znać, gdy pojawi się nowe zastępstwo dla Twojej klasy i grup. Ogłoszenia oraz przypomnienia o lekcjach i notatkach włączysz osobno w Ustawieniach.") },
                         confirmButton = { ElektronTextButton(onClick = {
                             explainNotifications = false; permissionPrefs.edit().putBoolean("explained", true).apply()
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -194,7 +195,7 @@ class ElektronActivity : ComponentActivity() {
                         ElektronDialog(
                             onDismissRequest = coordinator::consumeOperationError,
                             title = { Text("Zmiana nie została zakończona") },
-                            text = { Text(message) },
+                            text = { DialogText(message) },
                             confirmButton = { ElektronTextButton(onClick = coordinator::consumeOperationError) {
                                 Text("OK")
                             } }

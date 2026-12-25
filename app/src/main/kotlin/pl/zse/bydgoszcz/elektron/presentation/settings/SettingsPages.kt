@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import pl.zse.bydgoszcz.elektron.presentation.common.DialogText
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -124,7 +125,7 @@ internal fun DataSection(viewModel: SettingsViewModel) {
         ElektronDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Wyczyścić dane podręczne?") },
-            text = { Text("Lokalna kopia planu, zastępstw i ogłoszeń zostanie usunięta i pobrana od nowa ze strony szkoły.") },
+            text = { DialogText("Lokalna kopia planu, zastępstw i ogłoszeń zostanie usunięta i pobrana od nowa ze strony szkoły.") },
             confirmButton = {
                 ElektronTextButton(onClick = { viewModel.resetCache(); confirmReset = false }, destructive = true) { Text("Wyczyść") }
             },
@@ -136,7 +137,7 @@ internal fun DataSection(viewModel: SettingsViewModel) {
             onDismissRequest = { confirmErase = false },
             title = { Text("Usunąć wszystkie dane?") },
             text = {
-                Text("eLektron wróci do stanu jak po instalacji. Znikną: klasa i grupy, notatki do lekcji, ulubione ogłoszenia, " +
+                DialogText("eLektron wróci do stanu jak po instalacji. Znikną: klasa i grupy, notatki do lekcji, ulubione ogłoszenia, " +
                     "przystanki w Przejazdach, wygląd i wszystkie ustawienia oraz zapisany plan, zastępstwa i ogłoszenia. " +
                     "Tego nie da się cofnąć.\n\nAplikacja się zamknie - po ponownym otwarciu zaczniesz od wyboru klasy, a zgody " +
                     "(np. na powiadomienia) trzeba będzie dać od nowa. Widżety na ekranie głównym zostaną i pokażą dane po wyborze klasy.")
@@ -151,7 +152,7 @@ internal fun DataSection(viewModel: SettingsViewModel) {
         ElektronDialog(
             onDismissRequest = viewModel::dismissEraseError,
             title = { Text("Nie udało się usunąć danych") },
-            text = { Text("System nie pozwolił usunąć danych aplikacji. Usuń je w ustawieniach telefonu: " +
+            text = { DialogText("System nie pozwolił usunąć danych aplikacji. Usuń je w ustawieniach telefonu: " +
                 "Aplikacje → eLektron → Pamięć → Wyczyść dane.") },
             confirmButton = { ElektronTextButton(onClick = viewModel::dismissEraseError) { Text("OK") } }
         )
@@ -184,7 +185,7 @@ internal fun AboutSection(viewModel: SettingsViewModel, devMode: Boolean, showTo
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_logo),
-                contentDescription = null,
+                contentDescription = "Logo eLektron",
                 modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -238,7 +239,7 @@ internal fun DevSection(viewModel: SettingsViewModel) {
         ElektronDialog(
             onDismissRequest = { confirmCrash = false },
             title = { Text("Symulować awarię?") },
-            text = { Text("Aplikacja zamknie się z błędem. Po ponownym uruchomieniu pojawi się okno raportu (kopiowanie logów, e-mail, GitHub).") },
+            text = { DialogText("Aplikacja zamknie się z błędem. Po ponownym uruchomieniu pojawi się okno raportu (kopiowanie logów, e-mail, GitHub).") },
             confirmButton = { ElektronTextButton(onClick = { confirmCrash = false; viewModel.devCrash() }) { Text("Zamknij z błędem") } },
             dismissButton = { ElektronTextButton(onClick = { confirmCrash = false }) { Text("Anuluj") } }
         )

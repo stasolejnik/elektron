@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import pl.zse.bydgoszcz.elektron.presentation.common.tourTarget
 import pl.zse.bydgoszcz.elektron.domain.model.LessonNote
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronMenu
+import pl.zse.bydgoszcz.elektron.presentation.common.MENU_ITEM_PADDING
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.SnackbarHostState
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSnackbarHost
@@ -81,6 +82,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.flow.onStart
 import pl.zse.bydgoszcz.elektron.presentation.schoolplans.LocalSchoolPlans
+import pl.zse.bydgoszcz.elektron.presentation.common.DialogText
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import java.time.DayOfWeek
 import kotlinx.coroutines.NonCancellable
@@ -168,7 +170,7 @@ fun TimetableScreen(
         ) { showDetails(null) }
         else if (detailWeek != null) ElektronDialog(
             onDismissRequest = { showDetails(null) }, title = { Text("Lekcja nie jest już w Twoim planie") },
-            text = { Text("Plan lub wybrane grupy się zmieniły. Zapisane notatki pozostają w bibliotece.") },
+            text = { DialogText("Plan lub wybrane grupy się zmieniły. Zapisane notatki pozostają w bibliotece.") },
             confirmButton = { ElektronTextButton(onClick = { showDetails(null) }) { Text("OK") } }
         )
     }
@@ -366,7 +368,7 @@ fun TimetableScreen(
                                 Icon(Icons.Filled.Share, contentDescription = "Udostępnij plan")
                             }
                             ElektronMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
-                                DropdownMenuItem(
+                                DropdownMenuItem(contentPadding = MENU_ITEM_PADDING,
                                     text = { Text(if (mode == TimetableViewModel.ViewMode.WEEK) "Tekst planu tygodnia" else "Tekst planu dnia") },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Notes, contentDescription = null) },
                                     enabled = plan != null,
@@ -384,7 +386,7 @@ fun TimetableScreen(
                                         }
                                     }
                                 )
-                                DropdownMenuItem(
+                                DropdownMenuItem(contentPadding = MENU_ITEM_PADDING,
                                     text = { Text("Eksport do kalendarza (.ics)") },
                                     leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
                                     onClick = { shareMenu = false; showCalendarExport = true }

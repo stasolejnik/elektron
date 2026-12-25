@@ -1,5 +1,9 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import pl.zse.bydgoszcz.elektron.data.local.LessonGroupEntity
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.test.core.app.ApplicationProvider
 import pl.zse.bydgoszcz.elektron.data.local.TeacherEntity
 import pl.zse.bydgoszcz.elektron.data.local.SubstitutionEntity
 import kotlinx.coroutines.flow.first
@@ -25,6 +29,7 @@ import pl.zse.bydgoszcz.elektron.data.remote.dto.LessonCellDto
 import pl.zse.bydgoszcz.elektron.data.remote.dto.LessonGroupDto
 import pl.zse.bydgoszcz.elektron.data.remote.dto.TimetableDto
 import pl.zse.bydgoszcz.elektron.data.remote.sources.TimetableSource
+import pl.zse.bydgoszcz.elektron.domain.model.SubstitutionDisplay
 import java.time.DayOfWeek
 import java.time.LocalDate
 import pl.zse.bydgoszcz.elektron.data.local.LessonEntity
@@ -391,5 +396,69 @@ class TimetableRepositoryImplTest {
         val result = repo.getLessonsOnce("o1", monday, monday.plusDays(99))
         assertEquals(1200, result.size)
         result.forEach { assertEquals("${it.id}-1A", it.substitutions.single().id) }
+    }
+
+    /**
+     * Lekcja przeniesiona z poniedziałku na wtorek, gdy oglądany jest sam wtorek (przypomnienie i ekran startowy czytają jeden dzień):
+     * wpis szkoły jest pod poniedziałkiem, więc bierzemy go spoza zakresu. Znika razem z wpisem.
+     */
+    @Test fun lessonMovedFromADayOutsideTheRangeFollowsItsEntry() = runBlocking {
+        val tuesday = monday.plusDays(1)
+        suspend fun lesson(classId: String, name: String, date: LocalDate, number: Int, from: String, to: String, subject: String) {
+            val id = "$classId|${date.toEpochDay()}|$number"
+            db.lessonDao().upsertAll(listOf(LessonEntity(id, classId, name, date.toEpochDay(), date.dayOfWeek.value, number, from, to, null)))
+            db.lessonGroupDao().upsertAll(listOf(LessonGroupEntity(id, 0, subject, "Ko", null, null, "105", null, null, null)))
+        }
+        for ((id, name) in listOf("o3" to "1D 1D PBŚ", "o4" to "1B")) {
+            lesson(id, name, monday, 8, "14:45", "15:30", "fizyka")
+            lesson(id, name, tuesday, 1, "08:00", "08:45", "chemia")
+        }
+        val entry = SubstitutionEntity("m", monday.toEpochDay(), 8, "1D", null, "przeniesiona na ${tuesday.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))} (7)",
+            null, "Zajęcia przeniesione na wtorek na 7 h lek. do sali 215", "Jan Kowalski")
+        val settings = SettingsRepositoryImpl(ApplicationProvider.getApplicationContext<android.content.Context>())
+        val plan = TimetableRepositoryImpl(FakeSource(), db.schoolClassDao(), db.teacherDao(), db.roomDao(),
+            db.lessonDao(), db.lessonGroupDao(), db.substitutionDao(), db, settings)
+        val seen = mutableListOf<List<Int>>()
+        withTimeout(8_000) {
+            plan.observeLessons("o3", tuesday, tuesday).map { day -> day.map { it.number } }.distinctUntilChanged().onEach {
+                seen += it
+                if (seen.size == 1) db.substitutionDao().upsertAll(listOf(entry))
+                if (seen.size == 2) {
+                    // Ten sam wynik w jednorazowym odczycie (przypomnienia, widżety); inna klasa i dzień źródłowy bez zmian.
+                    val moved = plan.getLessonsOnce("o3", tuesday, tuesday).last()
+                    assertEquals(listOf<Any?>(7, "fizyka", "215", "13:40"), listOf(moved.number, moved.groups.single().subject, moved.groups.single().room, "${moved.timeFrom}"))
+                    assertEquals(listOf(1), plan.getLessonsOnce("o4", tuesday, tuesday).map { it.number })
+                    assertEquals(listOf(8), plan.getLessonsOnce("o3", monday, monday).map { it.number })
+                    settings.setLessonHidden(moved.id, true)
+                    settings.setDayOff(tuesday, true)
+                    val own = plan.getLessonsOnce("o3", tuesday, tuesday).last()
+                    assertTrue(own.hidden && own.personalDayOff)
+                    settings.setLessonHidden(moved.id, false)
+                    // Ukryta była lekcja, która miała tu być, a nie ta przeniesiona w jej miejsce.
+                    settings.setLessonHidden("o3|${tuesday.toEpochDay()}|7", true)
+                    assertFalse(plan.getLessonsOnce("o3", tuesday, tuesday).last().hidden)
+                    settings.setLessonHidden("o3|${tuesday.toEpochDay()}|7", false)
+                    settings.setDayOff(tuesday, false)
+                    db.substitutionDao().deleteForDay(monday.toEpochDay())
+                }
+            }.take(3).toList()
+        }
+        assertEquals(listOf(listOf(1), listOf(1, 7), listOf(1)), seen)
+    }
+
+    /** "Za ostatnią lekcję": nauczyciel z listy szkoły ("J.Kowalski") i z zastępstwa ("Jan Kowalski") to ta sama osoba. */
+    @Test fun lastLessonHeldEarlierIsNotHeldAgain() = runBlocking {
+        db.teacherDao().upsertAll(listOf(TeacherEntity("Ko", "J.Kowalski", "https://plan.zse.bydgoszcz.pl/plany/n1.html"),
+            TeacherEntity("Li", "A.Lis", "https://plan.zse.bydgoszcz.pl/plany/n2.html")))
+        for ((number, code) in listOf(3 to "Li", 7 to "Li", 8 to "Ko")) {
+            val id = "o3|${monday.toEpochDay()}|$number"
+            db.lessonDao().upsertAll(listOf(LessonEntity(id, "o3", "1D", monday.toEpochDay(), 1, number, "%02d:00".format(7 + number), "%02d:45".format(7 + number), null)))
+            db.lessonGroupDao().upsertAll(listOf(LessonGroupEntity(id, 0, "fizyka", code, null, null, "105", null, null, null)))
+        }
+        db.substitutionDao().upsertAll(listOf(SubstitutionEntity("e", monday.toEpochDay(), 3, "1D", null, "106", "Jan Kowalski", "za ostatnią lekcję", "Anna Lis")))
+        val day = repo.observeLessons("o3", monday, monday).first()
+        assertEquals(listOf(3, 7), day.filter(SubstitutionDisplay::takesPlace).map { it.number })
+        assertEquals("Przeniesiona na 3. lekcję", day.last().substitution!!.roomOrInfo)
+        assertEquals("dopisku nie ma w bazie (zakładka Zastępstwa, powiadomienia)", listOf("e"), db.substitutionDao().getForRange(monday.toEpochDay(), monday.toEpochDay()).map { it.id })
     }
 }

@@ -28,6 +28,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 import pl.zse.bydgoszcz.elektron.presentation.common.PlanTabs
 import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassControl
+import pl.zse.bydgoszcz.elektron.presentation.common.narrowRows
 import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
 import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
 
@@ -43,9 +44,12 @@ private val combiningMarks = Regex("\\p{M}+")
 internal fun searchable(text: String): String =
     Normalizer.normalize(text.lowercase().replace('ł', 'l'), Normalizer.Form.NFD).replace(combiningMarks, "")
 
+/** Przecinek bez odstępu ("przedsiębiorczość,geografia") skleja dwa słowa w jedno - w wąskim wierszu dzieliło się w środku. */
+private val TIGHT_COMMA = Regex(",(?=\\p{L})")
+
 /** Opis sali z wielkiej litery ("niemiecki" -> "Niemiecki"); bez opisu - "Sala". */
 internal fun roomDescription(description: String?): String =
-    description?.replace('_', ' ')?.replaceFirstChar { it.uppercase() } ?: "Sala"
+    description?.replace('_', ' ')?.replace(TIGHT_COMMA, ", ")?.replaceFirstChar { it.uppercase() } ?: "Sala"
 
 /**
  * Pozycja list (nauczyciel, sala, wolna sala) w stylu lekcji z zakładki Plan: karta, po lewej skrót nauczyciela
@@ -57,7 +61,7 @@ internal fun PlanItemCard(
     onClickLabel: String, onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val large = LocalDensity.current.fontScale >= 1.5f
+    val narrow = narrowRows()
     // Kolumna numeru rośnie z czcionką: trzycyfrowe sale przy 200% nie rozpychają wiersza i nazwy są w jednej linii pionowej.
     val leadWidth = maxOf(44.dp, with(LocalDensity.current) { MaterialTheme.typography.titleMedium.fontSize.toDp() } * 2f)
     Card(
@@ -75,11 +79,11 @@ internal fun PlanItemCard(
                     color = colors.onPrimaryContainer, textAlign = TextAlign.Center)
             }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val lines = listOfNotNull(subtitle, trailing?.takeIf { large })
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                val lines = listOfNotNull(subtitle, trailing?.takeIf { narrow })
                 lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
-            if (!large) trailing?.let {
+            if (!narrow) trailing?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.onSurfaceVariant,

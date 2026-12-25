@@ -31,6 +31,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
@@ -204,29 +206,61 @@ internal object ArticleBlockViews {
     @Composable
     fun TableBlock(table: ArticleBlocks.Table, onLink: (String) -> Unit) {
         val colors = MaterialTheme.colorScheme
-        val columns = table.rows.maxOf { it.size }
-        val wide = columns > 3
+        val style = MaterialTheme.typography.bodyMedium
         val border = colors.outlineVariant
-        val cellFontSize = MaterialTheme.typography.bodyMedium.fontSize
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current.density
+        val columns = table.rows.maxOf { it.size }
+        val cells = remember(table, style, colors.primary) {
+            table.rows.map { row -> List(columns) { annotated(row.getOrNull(it).orEmpty(), style.fontSize, colors.primary, onLink) } }
+        }
         val weights = remember(table) { columnWeights(table.rows.map { row -> row.map { cell -> cell.joinToString("") { it.text } } }) }
-        Box(Modifier.fillMaxWidth().then(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
-            Column(Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, border, RoundedCornerShape(10.dp))) {
-                table.rows.forEachIndexed { rowIndex, row ->
-                    if (rowIndex > 0) HorizontalDivider(color = border)
+        // Szerokość najdłuższego słowa i najdłuższego tekstu każdej kolumny w dp, z odstępami po bokach komórki (i 1 dp na zaokrąglenia).
+        val sizes = remember(cells, style, measurer) {
+            // Kilka tekstów o największej liczbie znaków wystarcza, a tabele bywają długie.
+            fun widest(texts: List<AnnotatedString>) = 21f + (texts.sortedByDescending { it.length }.take(5)
+                .maxOfOrNull { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width } ?: 0) / density
+            List(columns) { column ->
+                val texts = cells.map { it[column] }
+                val words = texts.flatMap { text ->
+                    WORD.findAll(text.text).map { text.subSequence(it.range.first, minOf(it.range.last + 1, it.range.first + WORD_LENGTH)) }
+                }
+                widest(words) to widest(texts)
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val lines = columns - 1f
+            val widths = columnWidths(maxWidth.value - lines, sizes.map { it.first }, sizes.map { it.second }, weights)
+            val whole = (widths.sum() + lines).dp
+            val shape = RoundedCornerShape(10.dp)
+            Column((if (whole > maxWidth + 1.dp) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                .width(whole).clip(shape).border(1.dp, border, shape)) {
+                cells.forEachIndexed { index, row ->
+                    if (index > 0) HorizontalDivider(color = border)
                     Row(Modifier.height(IntrinsicSize.Min)) {
-                        (0 until columns).forEach { column ->
+                        row.forEachIndexed { column, text ->
                             if (column > 0) VerticalDivider(color = border)
-                            val cell = row.getOrNull(column).orEmpty()
-                            val text = remember(cell, cellFontSize, colors.primary) { annotated(cell, cellFontSize, colors.primary, onLink) }
-                            Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface,
-                                modifier = (if (wide) Modifier.width(140.dp) else Modifier.weight(weights[column]))
-                                    .padding(horizontal = 10.dp, vertical = 8.dp))
+                            Text(text, style = style, color = colors.onSurface,
+                                modifier = Modifier.width(widths[column].dp).padding(horizontal = 10.dp, vertical = 8.dp))
                         }
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * Szerokości kolumn tabeli na [available] dp. Kolumna zawsze mieści swoje najdłuższe słowo ([words]) - przy dużych literach
+ * łamało się w środku ("Wydarz|enie"). Gdy kolumny się nie mieszczą albo jest ich więcej niż trzy, mają do 140 dp, ale nie
+ * więcej niż najdłuższy tekst ([texts]), i tabela przesuwa się w bok. Wolne miejsce dzielą według [weights].
+ */
+internal fun columnWidths(available: Float, words: List<Float>, texts: List<Float>, weights: List<Float>): List<Float> {
+    val least = words.map { it.coerceAtMost(available) }
+    val roomy = least.zip(texts) { word, text -> maxOf(word, minOf(text, 140f)) }
+    val base = if (words.size <= 3 && roomy.sum() > available && least.sum() <= available) least else roomy
+    val free = (available - base.sum()).coerceAtLeast(0f)
+    return base.zip(weights) { width, weight -> width + free * weight / weights.sum() }
 }
 
 /**
@@ -242,6 +276,10 @@ internal fun columnWeights(rows: List<List<String>>): List<Float> = List(rows.ma
 }
 
 private val WHITESPACE = Regex("\\s+")
+/** Część tekstu, której Android nie dzieli między wiersze: słowo, godziny "9:30-12:00", początek "społeczno-" przed łącznikiem. */
+private val WORD = Regex("[^\\s\\-]+(?:-(?=\\d)[^\\s\\-]+)*-?")
+/** Dłuższy ciąg znaków to adres strony albo e-mail: może się złamać, żeby nie zajmował całego ekranu. */
+private const val WORD_LENGTH = 24
 
 /** Pełny ekran: przewijanie między zdjęciami ogłoszenia, przybliżanie dwoma palcami lub podwójnym dotknięciem. */
 @Composable

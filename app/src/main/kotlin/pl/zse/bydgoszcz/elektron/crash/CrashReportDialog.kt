@@ -28,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,7 +80,7 @@ fun ReportDialog(
         ElektronWindowSurface(Modifier.fillMaxWidth(0.94f)) {
             // Całe okno przewijane - na małym ekranie / w poziomie przyciski nie mogą uciec poza ekran.
             Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) {
-                Text(title, style = MaterialTheme.typography.headlineSmall)
+                Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
                 Spacer(Modifier.height(12.dp))
                 Text(intro, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))

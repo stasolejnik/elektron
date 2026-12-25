@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.data.repository
 
+import pl.zse.bydgoszcz.elektron.domain.model.MovedLessons
 import pl.zse.bydgoszcz.elektron.data.local.TimetableRow
 import kotlinx.coroutines.flow.flowOf
 import pl.zse.bydgoszcz.elektron.domain.repository.SettingsRepository
@@ -227,18 +228,18 @@ class TimetableRepositoryImpl @Inject constructor(
         roomDao.observeAll().map { list -> list.map(SidebarMapper::roomToDomain) }
 
     override fun observeLessons(classId: String, from: LocalDate, to: LocalDate): Flow<List<Lesson>> =
-        observePlan(lessonDao.observePlan(classId, from.toEpochDay(), to.toEpochDay()), from.toEpochDay(), to.toEpochDay())
+        observePlan(classId, lessonDao.observePlan(classId, from.toEpochDay(), to.toEpochDay()), from, to)
 
     override fun observeAllLessons(from: LocalDate, to: LocalDate): Flow<List<Lesson>> =
-        observePlan(lessonDao.observeAllPlans(from.toEpochDay(), to.toEpochDay()), from.toEpochDay(), to.toEpochDay())
+        observePlan(null, lessonDao.observeAllPlans(from.toEpochDay(), to.toEpochDay()), from, to)
 
-    private fun observePlan(rows: Flow<List<TimetableRow>>, from: Long, to: Long): Flow<List<Lesson>> =
+    private fun observePlan(classId: String?, rows: Flow<List<TimetableRow>>, from: LocalDate, to: LocalDate): Flow<List<Lesson>> =
         combine(
             rows.distinctUntilChanged().map(::groupRows),
-            substitutionDao.observeForRange(from, to).distinctUntilChanged(),
-            observeNoticeTexts(from, to), daysOff, hiddenLessonIds
+            substitutionDao.observeForPlan(from.toEpochDay(), to.toEpochDay()).distinctUntilChanged(),
+            observeNoticeTexts(from.toEpochDay(), to.toEpochDay()), daysOff, hiddenLessonIds
         ) { plan, subs, notices, off, hidden ->
-            assembleLessons(plan, subs, notices, off, hidden)
+            assembleLessons(classId, from..to, plan, subs, notices, off, hidden)
         }.flowOn(Dispatchers.Default)
 
     /** Treści informacji szkoły w zakresie (skrócone lekcje, zawieszone zajęcia - [ShortenedLessons]). */
@@ -262,24 +263,30 @@ class TimetableRepositoryImpl @Inject constructor(
         return plan
     }
 
-    private fun assembleLessons(
+    private suspend fun assembleLessons(
+        classId: String?,
+        days: ClosedRange<LocalDate>,
         plan: Map<LessonEntity, List<LessonGroupEntity>>,
         subEntities: List<SubstitutionEntity>,
         notices: Map<LocalDate, String>,
         off: Set<LocalDate>,
         hidden: Set<String>
     ): List<Lesson> {
-        if (plan.isEmpty()) return emptyList()
         val subs = subEntities.map(SubstitutionMapper::toDomain)
+        // Dni spoza zakresu, z których lekcja przenosi się na dzień z zakresu (np. z czwartku na piątek).
+        val movedFrom = subs.filter { it.date !in days && MovedLessons.targetDate(it)?.let { date -> date in days } == true }
+            .mapTo(LinkedHashSet()) { it.date.toEpochDay() }
+        if (plan.isEmpty() && movedFrom.isEmpty()) return emptyList()
         // Tylko wpisy z tego samego dnia i dzwonka mogą pasować. Dobór klasy i grup zostaje w mapperze.
         val bySlot = subs.groupBy { it.date.toEpochDay() to it.lessonNumber }
-        val raw = plan.mapNotNull { (le, groups) ->
-            val candidates = bySlot[le.dateEpochDay to le.number].orEmpty()
-            TimetableMapper.toDomain(le, groups, candidates)?.let {
-                val dayOff = it.date in off
-                val hideLesson = it.id in hidden
-                if (dayOff || hideLesson) it.copy(personalDayOff = dayOff, hidden = hideLesson) else it
-            }
+        fun lessons(rows: Map<LessonEntity, List<LessonGroupEntity>>) = rows.mapNotNull { (le, groups) ->
+            TimetableMapper.toDomain(le, groups, bySlot[le.dateEpochDay to le.number].orEmpty())
+        }
+        val outside = if (classId == null) emptyList() else movedFrom.flatMap { lessons(groupRows(lessonDao.getPlan(classId, it, it))) }
+        val raw = MovedLessons.apply(lessons(plan), outside, subs, days).map {
+            val dayOff = it.date in off
+            val hideLesson = it.id in hidden
+            if (dayOff || hideLesson) it.copy(personalDayOff = dayOff, hidden = hideLesson) else it
         }
         // Nauczyciele z nazwiskami przed dopasowaniem możliwych zastępstw (nauczyciel z zastępstwa to imię i nazwisko).
         return PossibleSubstitutions.attach(ShortenedLessons.apply(raw, notices), subs)
@@ -290,8 +297,8 @@ class TimetableRepositoryImpl @Inject constructor(
             val fromDay = from.toEpochDay()
             val toDay = to.toEpochDay()
             assembleLessons(
-                groupRows(lessonDao.getPlan(classId, fromDay, toDay)),
-                substitutionDao.getForRange(fromDay, toDay),
+                classId, from..to, groupRows(lessonDao.getPlan(classId, fromDay, toDay)),
+                substitutionDao.getForPlan(fromDay, toDay),
                 observeNoticeTexts(fromDay, toDay).first(), daysOff.first(), hiddenLessonIds.first()
             )
         }

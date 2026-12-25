@@ -1,5 +1,6 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
+import pl.zse.bydgoszcz.elektron.domain.model.MovedLessons
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import pl.zse.bydgoszcz.elektron.domain.util.AppClock
 
@@ -214,7 +215,7 @@ class TimetableViewModel @Inject constructor(
             val raw = repo.getLessonsOnce(cid, monday.minusWeeks(KEEP_TEMPLATE_WEEKS), last)
             if (raw.isEmpty()) return@withContext emptyMap()
             val className = (raw.firstOrNull { it.date >= monday } ?: raw.last()).className
-            val stored = LessonGroups.filter(raw, settings.groupSelections(cid).first())
+            val stored = LessonGroups.filter(MovedLessons.undo(raw), settings.groupSelections(cid).first())
             val ends = ranges.associateWith { CalendarExport.endDate(it, today, className) }
             val days = CalendarExport.schoolDays(from, ends.values.max(), className) - daysOff.first()
             val projected = CalendarExport.project(stored, days)

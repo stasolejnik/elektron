@@ -60,11 +60,14 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import kotlin.math.floor
 import kotlin.math.max
 import pl.zse.bydgoszcz.elektron.domain.model.LessonClock
 import pl.zse.bydgoszcz.elektron.domain.model.SchoolCalendar
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import pl.zse.bydgoszcz.elektron.presentation.common.glass.LocalDockInset
 import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassRim
@@ -72,7 +75,10 @@ import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
 
 /** Przy dużej czcionce rośnie też liczba wierszy potrzebna na nazwę w wąskiej kolumnie. */
 private fun minuteHeight(scale: Float): Dp = (1.15f * (1f + 2f * (scale.coerceIn(1f, 2f) - 1f))).dp
-private val TIME_COLUMN: Dp = 42.dp
+private val TIME_COLUMN: Dp = 38.dp
+/** Największe i najmniejsze litery w kafelku. */
+private const val TILE_TEXT = 12f
+private const val SMALLEST_TILE_TEXT = 9f
 private val DAY_SHORT = mapOf(
     DayOfWeek.MONDAY to "pon", DayOfWeek.TUESDAY to "wt", DayOfWeek.WEDNESDAY to "śr",
     DayOfWeek.THURSDAY to "czw", DayOfWeek.FRIDAY to "pt"
@@ -278,7 +284,7 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
     val release = SubstitutionDisplay.groupRelease(lesson)
     val shown = release?.lesson ?: lesson
     val sub = shown.substitution?.let(personal.teachers::substitution)
-    val changed = sub != null || release != null
+    val changed = sub != null || release != null || lesson.moved != null
     val names = shown.groups.mapNotNull { personal.subjectName(it.subject) }.distinct()
     // Zastępstwo jednej z kilku grup: przedmiot tej grupy (nie pierwszej z lekcji) i jej numer.
     val group = SubstitutionDisplay.changedGroup(shown)
@@ -312,6 +318,7 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
         if (sub != null) append(", zastępstwo${group?.let { ", grupa $it" }.orEmpty()}: ${SubstitutionDisplay.headline(sub)}")
         others.forEach { append(", $it") }
         release?.let { append(", ${it.label}") }
+        if (lesson.moved != null && sub == null) append(", ${lesson.note}")
     }
     // W motywie "Szkło" kafelek ma większe zaokrąglenia i cienką, jasną krawędź, jak karty.
     val shape = RoundedCornerShape(if (LocalGlass.current == null) 6.dp else 10.dp)
@@ -320,7 +327,7 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Dodaj lub edytuj notatkę").semantics(mergeDescendants = true) { contentDescription = description }
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(bar))
-        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = 2.dp)) {
             // Zastępstwo: zamiast samej strzałki - przedmiot i co się dzieje (zastępca albo informacja
             // szkoły) z salą.
             val change = if (sub != null) {
@@ -331,35 +338,30 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
                 else listOfNotNull(name, groupText, headline, SubstitutionDisplay.place(sub)).joinToString(" · ")
             } else name
             val tileText = (listOfNotNull(change, release?.label) + others).joinToString(" · ")
-            // Nazwa przedmiotu bez przerwy w środku słowa ("e_zdrowot / na", "Zaj.Prakt_ / 1"): gdy jej najdłuższe
-            // słowo nie mieści się w kafelku (wąskie kolumny, duża czcionka), tekst lekko maleje - najwyżej do 9 sp.
+            // Pierwsza nazwa w kafelku: lekcja z zastępstwa albo przedmiot z planu. Dalsze nazwiska mogą się dzielić i uciąć.
             val measurer = rememberTextMeasurer()
-            val baseStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)
-            val available = constraints.maxWidth
-            // Pierwsza nazwa w kafelku: lekcja z zastępstwa albo przedmiot z planu (nazwiska mogą się uciąć).
-            val lead = breakableName(sub?.let(SubstitutionDisplay::lesson) ?: name)
-            val fontSize = remember(lead, available, baseStyle, fontScale) {
-                val widest = lead.split(' ', '/', ZERO_WIDTH_SPACE).filter { it.isNotBlank() }
-                    .maxOfOrNull { measurer.measure(it, baseStyle, maxLines = 1, softWrap = false).size.width } ?: 0
-                // 4% zapasu: słowo mierzone "na styk" bywało i tak łamane przy układzie ("Zaj.Prakt_ / 1").
-                val room = available * 0.96f
-                if (widest <= room || widest == 0) 12f else (12f * room / widest).coerceAtLeast(9f)
-            }
+            val style = MaterialTheme.typography.bodySmall
+            val lead = sub?.let(SubstitutionDisplay::lesson) ?: name
+            val rest = tileText.removePrefix(lead)
+            val width = constraints.maxWidth
+            val shownName = remember(lead, width, style, fontScale) { measurer.tileName(lead, style, width) }
+            val fontSize = shownName.size
             val height = lengthMin * minuteHeight(fontScale).value
             val lines = ((height - 6f) / ((fontSize + 2f) * fontScale)).toInt().coerceAtLeast(1)
             // Notatka (✎) i kolejne grupy (+1) w prawym dolnym rogu, nie przed nazwą: "✎ matematyka" w wąskiej
             // kolumnie nie mieściło się nawet przy 9 sp i dzieliło się na "✎ matematy-ka". Nazwa ma wtedy linię mniej.
             val corner = listOfNotNull(if (hasNote) "✎" else null, more?.let { "+$it" }).joinToString(" ").ifEmpty { null }
             Text(
-                breakableName(tileText),
+                if (rest.length < tileText.length) shownName.text + breakableName(rest) else breakableName(tileText),
                 color = fg,
                 fontSize = fontSize.sp,
                 lineHeight = (fontSize + 2f).sp,
                 maxLines = if (corner != null) (lines - 1).coerceAtLeast(1) else lines,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    // Dzielenie wyrazów ("Infor-matyka") zamiast ucinania w połowie słowa.
-                    hyphens = Hyphens.Auto,
+                style = style.copy(
+                    // Dzielenie wyrazów ("Infor-matyka") zamiast ucinania w połowie słowa. Nazwa, której słowa mieszczą się
+                    // w całości, nie potrzebuje go - inaczej "zaj wojskowe" dzieliło się na "zaj wojsko-we".
+                    hyphens = if (rest.isEmpty() && shownName.whole) Hyphens.None else Hyphens.Auto,
                     lineBreak = LineBreak.Paragraph
                 )
             )
@@ -371,10 +373,31 @@ private fun LessonTile(lesson: Lesson, lengthMin: Int, ongoing: Boolean, modifie
 }
 
 private const val ZERO_WIDTH_SPACE = '\u200B'
-private val ABBREVIATION_END = Regex("(?<=\\p{L}{3}[._])(?=\\p{L}{2})")
+private val ABBREVIATION_END = Regex("(?<=\\p{L}{3}[._])(?=\\p{L}{2})|(?<=\\p{Ll}{2})(?=\\p{Lu}\\p{Ll})")
+private val SHORT_BEGINNING = Regex("(?<=(?<!\\p{L})\\p{L}{1,2}[._])(?=\\p{L}{3})")
 
 /**
- * Nazwy bez spacji ze strony szkoły ("Zaj.Prakt_ElUP") mogą przejść do nowej linii po kropce albo podkreśleniu -
- * inaczej w wąskiej kolumnie dzieliły się w środku słowa. Krótkie początki ("j.polski", "e_zdrowotna") zostają razem.
+ * Nazwy bez spacji ze strony szkoły ("Zaj.Prakt_ElUP", "PracTechKomp") mogą przejść do nowej linii po kropce, podkreśleniu
+ * albo przed wielką literą - inaczej w wąskiej kolumnie dzieliły się w środku słowa. Krótkie początki ("j.polski",
+ * "e_zdrowotna") zostają razem; [afterShort] przenosi to, co po nich, do nowej linii.
  */
-internal fun breakableName(name: String): String = name.replace(ABBREVIATION_END, ZERO_WIDTH_SPACE.toString())
+internal fun breakableName(name: String, afterShort: Boolean = false): String =
+    name.replace(ABBREVIATION_END, ZERO_WIDTH_SPACE.toString()).let { if (afterShort) it.replace(SHORT_BEGINNING, "\n") else it }
+
+/** Nazwa w kafelku: zapis z miejscami na nową linię, wielkość liter (sp) i czy żadne słowo nie dzieli się w środku. */
+private class TileName(val text: String, val size: Float, val whole: Boolean)
+
+/** Największe litery, przy których słowa są w całości; gdy "r_matematyka" jest za długa nawet najmniejszymi, "r_" ma osobną linię. */
+private fun TextMeasurer.tileName(name: String, style: TextStyle, width: Int): TileName {
+    val texts = listOf(breakableName(name), breakableName(name, afterShort = true))
+    texts.forEach { text ->
+        val words = text.split(' ', '/', '\n', ZERO_WIDTH_SPACE).filter { it.isNotBlank() }
+        fun widest(size: Float) = words.maxOfOrNull { measure(it, style.copy(fontSize = size.sp), maxLines = 1, softWrap = false).size.width } ?: 0
+        val full = widest(TILE_TEXT)
+        // Szerokość napisu nie maleje dokładnie razem z literami, więc wyliczoną wielkość trzeba jeszcze zmierzyć.
+        val size = if (full <= width) TILE_TEXT else generateSequence(floor(TILE_TEXT * width / full * 4) / 4) { it - 0.25f }
+            .takeWhile { it >= SMALLEST_TILE_TEXT }.firstOrNull { widest(it) <= width }
+        if (size != null) return TileName(text, size, whole = true)
+    }
+    return TileName(texts.last(), SMALLEST_TILE_TEXT, whole = false)
+}

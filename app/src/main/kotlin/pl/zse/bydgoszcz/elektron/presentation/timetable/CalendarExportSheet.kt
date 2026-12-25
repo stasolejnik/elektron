@@ -30,6 +30,7 @@ import java.io.File
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -234,7 +235,7 @@ internal fun CalendarOptions(
                     group.forEach { minutes ->
                         val active = reminder == minutes
                         Surface(selected = active, onClick = { onReminder(minutes) }, enabled = !busy,
-                            modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 40.dp).semantics { role = Role.RadioButton },
                             shape = MaterialTheme.shapes.medium,
                             color = if (active) colors.primary else colors.surfaceContainerHigh,
                             contentColor = if (active) colors.onPrimary else colors.onSurface,

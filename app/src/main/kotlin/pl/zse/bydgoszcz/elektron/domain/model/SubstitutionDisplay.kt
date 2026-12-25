@@ -110,7 +110,7 @@ object SubstitutionDisplay {
      * i z informacją typu "Uczniowie zwolnieni do domu", "Uczniowie przychodzą później",
      * "lekcja odwołana", "przeniesiona na 22.10.2026 (0)". "Przeniesione do sali", "na salę 215" i "na halę" to zmiana
      * sali, a "przeniesiona z czwartku" - lekcja, która się odbywa. "Zajęcia świetlicowe" to NIE zwolnienie
-     * - uczniowie są w szkole. Przeniesiona lekcja nie pojawia się w nowym terminie, zostaje informacja w planie.
+     * - uczniowie są w szkole. Nowy termin przeniesionej lekcji: [MovedLessons].
      */
     private val FREES = Regex(
         "zwolnien|przychodz\\p{L}* p[oó]\\p{L}*niej|odwo[lł]an|do domu|nie odbywa|wolne od zaj|" +
@@ -164,7 +164,7 @@ object SubstitutionDisplay {
             !cancelled(lesson)
 
     /** Zwolnienie grupy nie odwołuje zajęć pozostałych widocznych grup. */
-    private fun cancelled(lesson: Lesson): Boolean {
+    internal fun cancelled(lesson: Lesson): Boolean {
         val sub = lesson.substitution?.takeIf(::freesLesson) ?: return false
         if (sub.groupNumber == null || lesson.groups.isEmpty()) return true
         return groupsWithLesson(lesson).isEmpty()

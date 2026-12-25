@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import pl.zse.bydgoszcz.elektron.presentation.common.DialogText
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -542,7 +543,7 @@ internal fun ClassCard(classes: List<SchoolClass>, selectedId: String?, onSelect
         ElektronDialog(
             onDismissRequest = { pendingId = null },
             title = { Text("Zmienić klasę na ${target.fullName}?") },
-            text = { Text("Aplikacja pobierze plan i zastępstwa tej klasy i poprosi o wybór grup. Grupy obecnej klasy zostaną zapamiętane.") },
+            text = { DialogText("Aplikacja pobierze plan i zastępstwa tej klasy i poprosi o wybór grup. Grupy obecnej klasy zostaną zapamiętane.") },
             confirmButton = { ElektronTextButton(onClick = { pendingId = null; onSelect(target.id) }) { Text("Zmień klasę") } },
             dismissButton = { ElektronTextButton(onClick = { pendingId = null }) { Text("Anuluj") } }
         )

@@ -20,10 +20,12 @@ object PossibleSubstitutions {
         }
     }
 
+    fun matches(sub: Substitution, group: LessonGroup): Boolean = sameTeacher(sub.originalTeacher, group.teacherFullName)
+
     /** Nauczyciel z zastępstwa ("Izabela Kowalska") to nauczyciel grupy ("I. Kowalska"): to samo nazwisko i inicjał imienia. */
-    fun matches(sub: Substitution, group: LessonGroup): Boolean {
-        val a = parts(sub.originalTeacher) ?: return false
-        val b = group.teacherFullName?.let(::parts) ?: return false
+    fun sameTeacher(name: String, planned: String?): Boolean {
+        val a = parts(name) ?: return false
+        val b = planned?.let(::parts) ?: return false
         return a.surname == b.surname && (a.initial == null || b.initial == null || a.initial == b.initial)
     }
 

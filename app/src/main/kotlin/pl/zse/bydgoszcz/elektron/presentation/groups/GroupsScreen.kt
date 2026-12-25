@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
+import pl.zse.bydgoszcz.elektron.presentation.common.DialogText
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -107,7 +108,7 @@ fun GroupsScreen(
         ElektronDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Odrzucić zmiany?") },
-            text = { Text("Wybrane grupy nie zostały zapisane.") },
+            text = { DialogText("Wybrane grupy nie zostały zapisane.") },
             confirmButton = {
                 ElektronTextButton(onClick = { confirmDiscard = false; viewModel.cancel(onClose) }, destructive = true) { Text("Odrzuć") }
             },

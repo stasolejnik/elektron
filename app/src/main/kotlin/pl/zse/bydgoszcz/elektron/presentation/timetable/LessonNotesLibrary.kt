@@ -1,6 +1,8 @@
 package pl.zse.bydgoszcz.elektron.presentation.timetable
 
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSheet
 import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import androidx.compose.ui.semantics.heading
@@ -71,7 +73,7 @@ internal fun LessonNotesLibrary(notes: List<LessonNote>, viewModel: LessonNotesV
             onDismissRequest = close,
             title = { Text("Usunąć notatkę?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${LessonNote.subjectLabel(note.subject, LocalPersonalization.current.styles)} · ${note.date.format(DateTexts.FULL)}")
                     val problem = error ?: if (changed && !saving) "Notatka się zmieniła. Sprawdź ją ponownie." else null
                     problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }

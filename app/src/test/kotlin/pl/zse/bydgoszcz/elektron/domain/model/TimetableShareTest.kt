@@ -66,4 +66,20 @@ class TimetableShareTest {
         assertTrue(personal.contains("Dzień wolny"))
         assertFalse(personal.contains("08:00"))
     }
+
+    /** Godziny dnia skróconego bez słowa wyjaśnienia wyglądały w wysłanym planie na zwykłe godziny lekcji. */
+    @Test fun shortenedDaySaysSoInTheSharedDayAndWeek() {
+        fun plan(notice: String) = ShortenedLessons.apply(listOf(lesson(1), lesson(2)), mapOf(day to notice))
+        val shortened = plan("Lekcje skrócone do 30 minut.")
+        for (text in listOf(TimetableShare.text(day, shortened), TimetableShare.weekText(day, shortened))) {
+            assertTrue(text, text.contains("Skrócone lekcje\nGodziny według rozkładu zajęć skróconych z informacji szkoły.\n\n1. 07:40-08:10"))
+            assertEquals("raz na dzień", 1, Regex("Skrócone lekcje").findAll(text).count())
+        }
+        // Nieznane godziny: zwykłe z planu i ostrzeżenie, jak na ekranie Plan.
+        val unknown = TimetableShare.text(day, plan("Lekcje skrócone do 20 minut."))
+        assertTrue(unknown, unknown.contains("poniżej zwykłe godziny") && unknown.contains("1. 08:00-08:45"))
+        assertFalse(TimetableShare.text(day, listOf(lesson(1))).contains("krócon"))
+        assertFalse("same zawieszone lekcje mają opis przy sobie",
+            TimetableShare.text(day, plan("Zajęcia odwołane od 2. lekcji.")).contains("Zajęcia zawieszone\nOd"))
+    }
 }

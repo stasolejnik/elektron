@@ -15,6 +15,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.BorderStroke
 import pl.zse.bydgoszcz.elektron.domain.model.JointGroups
 import pl.zse.bydgoszcz.elektron.presentation.common.LocalPersonalization
+import pl.zse.bydgoszcz.elektron.presentation.common.narrowRows
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,7 +44,6 @@ import pl.zse.bydgoszcz.elektron.domain.model.Lesson
 import pl.zse.bydgoszcz.elektron.domain.model.ShortenedLessons
 import pl.zse.bydgoszcz.elektron.domain.model.TeacherNames
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.ui.platform.LocalDensity
 import pl.zse.bydgoszcz.elektron.presentation.common.theme.glassBorder
 import androidx.compose.foundation.shape.CircleShape
 import pl.zse.bydgoszcz.elektron.presentation.common.theme.LocalGlass
@@ -86,11 +86,11 @@ internal fun LessonRow(lesson: Lesson, badge: String?, now: LocalTime?, modifier
     val emphasis = if (sub != null) fg else accent
     // Trwającą lekcję widać po obramowaniu, pasku i "zostało X min" - bez powtórzonego "Trwa teraz".
     val shownBadge = badge?.takeUnless { ongoing }
-    // Duża czcionka systemowa (od 130%): godziny pod przedmiotem zamiast w kolumnie po prawej, a przedmiot oraz sala
+    // Duże litery albo wąski telefon: godziny pod przedmiotem zamiast w kolumnie po prawej, a przedmiot oraz sala
     // i nauczyciel do 2 linii na całą szerokość karty. Kolumna godzin zabierała wtedy ok. 40% szerokości i z nauczyciela
-    // zostawało "M. K…".
-    val large = LocalDensity.current.fontScale >= 1.3f
-    val lines = if (large) 2 else 1
+    // zostawało "M. K…", a "informatyka" łamała się w środku.
+    val narrow = narrowRows()
+    val lines = if (narrow) 2 else 1
     val timeColor = if (sub != null) fg.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
     @Composable fun Times(alignment: Alignment.Horizontal, modifier: Modifier = Modifier) = Column(modifier, horizontalAlignment = alignment) {
         // Obie godziny w jednej linii, np. "08:00-08:45".
@@ -113,7 +113,7 @@ internal fun LessonRow(lesson: Lesson, badge: String?, now: LocalTime?, modifier
         colors = CardDefaults.cardColors(containerColor = bg),
         border = when {
             ongoing -> BorderStroke(1.5.dp, emphasis)
-            sub == null && lesson.possibleSubstitutions.isNotEmpty() -> BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f))
+            sub == null && (lesson.possibleSubstitutions.isNotEmpty() || lesson.moved != null) -> BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f))
             else -> glassBorder()
         }) {
       Column {
@@ -207,11 +207,11 @@ internal fun LessonRow(lesson: Lesson, badge: String?, now: LocalTime?, modifier
                         color = emphasis,
                         modifier = Modifier.padding(top = 2.dp))
                 }
-                if (large) Times(Alignment.Start, Modifier.padding(top = 2.dp))
+                if (narrow) Times(Alignment.Start, Modifier.padding(top = 2.dp))
             }
             // Szerokość według treści (min. 52 dp). Dawniej sztywne 52 dp: przy większej czcionce
             // systemowej godziny były ucinane ("09:5…").
-            if (!large) Times(Alignment.End, Modifier.align(Alignment.Top).widthIn(min = 52.dp).padding(start = 8.dp, top = 2.dp))
+            if (!narrow) Times(Alignment.End, Modifier.align(Alignment.Top).widthIn(min = 52.dp).padding(start = 8.dp, top = 2.dp))
         }
         if (sub != null) SubstitutionNote(sub, fg, fg)
         if (ongoing) {

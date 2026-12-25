@@ -227,6 +227,8 @@ class TransitViewModel @Inject constructor(private val preferencesRepository: Tr
         if (requestKey(settings.value.preferences) == automaticRetryKey && SystemClock.elapsedRealtime() < automaticRetryAt) return
         loadJourneys(minimumCount = minimumCount)
     }
+    /** Karta z błędem obiecuje ponowienie: otwierana po dotknięciu lista pyta od razu, bez czekania na próbę co minutę. */
+    fun retryWhenOpened() { automaticRetryKey = null; catalog.retryNow() }
     private var savedStopsChecked = false
     /**
      * Raz na sesję, po pierwszym wyszukiwaniu - udanym albo nie (katalog jest już wczytany, zwykle bez

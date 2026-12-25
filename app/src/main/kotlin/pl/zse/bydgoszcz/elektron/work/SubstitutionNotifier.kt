@@ -89,14 +89,12 @@ class SubstitutionNotifier @Inject constructor(
         // Bez powiadomień o zastępstwach, których lekcja już minęła (np. poranne odczytane po południu).
         val now = LocalDateTime.now(AppClock.schoolZone)
         val ends = SubstitutionRelevance.lessonEnds(lessons, now.toLocalDate())
-        val visibleLessons = LessonGroups.filter(lessons, groups)
         return forClass
             .filter { LessonGroups.substitutionRelevant(it, lessons, groups) }
             .filterNot { SubstitutionRelevance.isOver(it, now, ends) }
             .map { sub ->
                 // Przedmiot grupy, której dotyczy zastępstwo.
-                val subject = visibleLessons
-                    .firstOrNull { it.date == sub.date && it.number == sub.lessonNumber }
+                val subject = LessonGroups.lessonOf(sub, lessons)?.let { LessonGroups.filter(listOf(it), groups).firstOrNull() }
                     ?.let { LessonGroups.subjectFor(sub, it.groups) }
                 Change(sub, subject, lessonEnd(lessons, sub, ends))
             }

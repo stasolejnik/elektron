@@ -45,6 +45,7 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -535,12 +536,15 @@ private fun DockSlots(
 fun BoxScope.MorePanel(currentRoute: String?, dock: DockState, onNavigate: (String) -> Unit,
     onCommit: (List<String>, List<String>, (Boolean) -> Unit) -> Unit,
     /** Motyw "Szkło": treść widoczna przez panel i miejsce pływającego paska pod panelem. */
-    backdrop: GlassBackdrop? = null, bottomInset: Dp = 0.dp) {
+    backdrop: GlassBackdrop? = null, bottomInset: Dp = 0.dp,
+    /** Pasek stanu nad treścią - przyciemniony razem z nią (dawniej zostawał nad nią jasny pasek). */
+    topInset: Dp = 0.dp) {
     val glass = LocalGlass.current
     val visible = dock.open && MoreMenu.ROUTE in dock.bar
     val scrimAlpha by animateFloatAsState(if (visible) { if (glass != null) MORE_SCRIM_GLASS else 0.32f } else 0f, tween(280), label = "moreScrim")
-    if (scrimAlpha > 0f) Box(Modifier.matchParentSize().graphicsLayer { alpha = scrimAlpha }
-        .background(MaterialTheme.colorScheme.scrim)
+    val scrim = MaterialTheme.colorScheme.scrim
+    if (scrimAlpha > 0f) Box(Modifier.matchParentSize()
+        .drawBehind { drawRect(scrim, Offset(0f, -topInset.toPx()), Size(size.width, size.height + topInset.toPx()), scrimAlpha) }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
             onClickLabel = "Zwiń Więcej") { if (!dock.dragging) dock.open = false }
         // Nazwa dla TalkBack - dawniej przycisk bez nazwy (sam opis akcji).
@@ -776,7 +780,7 @@ fun ElektronNavigationRail(destinations: List<BottomDestination>, currentRoute: 
                         unselectedIconColor = MaterialTheme.colorScheme.onSurface, unselectedTextColor = MaterialTheme.colorScheme.onSurface),
                     icon = { Icon(if (selected || glass != null) dest.selectedIcon else dest.icon, contentDescription = null,
                         modifier = Modifier.tourTarget("nav:${dest.route}")) },
-                    label = { Text(caption(dest.route, dest.label), modifier = Modifier.clearAndSetSemantics { }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(caption(dest.route, dest.label), modifier = Modifier.padding(horizontal = 6.dp).clearAndSetSemantics { }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.semantics { contentDescription = dest.label }
                 )
             }

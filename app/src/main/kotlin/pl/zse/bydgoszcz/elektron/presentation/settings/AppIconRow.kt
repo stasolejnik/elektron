@@ -23,11 +23,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pl.zse.bydgoszcz.elektron.R
 import pl.zse.bydgoszcz.elektron.launcher.AppIcon
 import pl.zse.bydgoszcz.elektron.launcher.AppIcons
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronTextButton
+import pl.zse.bydgoszcz.elektron.presentation.common.rememberTitleSize
 
 /** Wiersz "Ikona aplikacji" w sekcji Wygląd i okno wyboru z podglądem. */
 @Composable
@@ -63,6 +65,7 @@ private fun AppIconDialog(selected: AppIcon, onSelect: (AppIcon) -> Unit, onDism
                             IconPreview(icon, isSelected)
                             Spacer(Modifier.height(8.dp))
                             Text(icon.label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = rememberTitleSize(MaterialTheme.typography.labelLarge),
                                 color = if (isSelected) colors.primary else colors.onSurface)
                         }
                     }

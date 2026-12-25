@@ -14,7 +14,16 @@ class BreakableNameTest {
 
     @Test fun joinedAbbreviationsMayContinueInTheNextLine() {
         assertEquals(listOf("Zaj.", "Prakt_", "ElUP"), parts("Zaj.Prakt_ElUP"))
-        assertEquals(listOf("SystOper_", "Sieci · s. 105"), parts("SystOper_Sieci · s. 105"))
+        assertEquals(listOf("Syst", "Oper_", "Sieci · s. 105"), parts("SystOper_Sieci · s. 105"))
+        assertEquals(listOf("Prac", "Tech", "Komp"), parts("PracTechKomp"))
+    }
+
+    @Test fun shortBeginningGoesAloneOnlyWhenTheWholeNameDoesNotFit() {
+        assertEquals("r_\nmatematyka", breakableName("r_matematyka", afterShort = true))
+        assertEquals("j.\nangielski", breakableName("j.angielski", afterShort = true))
+        listOf("matematyka", "J. Kowalski · s. 105", "ukł.c i a.", "zaj.z wych.", "10.05").forEach {
+            assertEquals(it, breakableName(it, afterShort = true))
+        }
     }
 
     @Test fun shortBeginningsAndOrdinaryNamesStayTogether() {

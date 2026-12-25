@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.TimeUnit
@@ -20,7 +21,14 @@ import androidx.work.workDataOf
 class SyncScheduler @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+    /**
+     * Zastępstwa po pushu, gdy od razu się nie udało. Praca, która dopiero czeka, i tak pobierze aktualną stronę. Trwająca mogła
+     * ją pobrać przed zmianą, więc nowa ustawia się za nią (dawniej sygnał był wtedy pomijany). Wołane poza wątkiem ekranu.
+     */
     fun syncSubstitutionsNow() {
+        val manager = WorkManager.getInstance(context)
+        val states = manager.getWorkInfosForUniqueWork(WORK_PUSH_SUBS).get().map { it.state }
+        if (states.any { it == WorkInfo.State.ENQUEUED || it == WorkInfo.State.BLOCKED }) return
         val req = OneTimeWorkRequestBuilder<SyncWorker>()
             .setInputData(workDataOf("source" to SyncOutcome.SUBSTITUTIONS))
             .setConstraints(networkConstraints())
@@ -29,7 +37,7 @@ class SyncScheduler @Inject constructor(
                 if (android.os.Build.VERSION.SDK_INT >= 31) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             }
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(WORK_PUSH_SUBS, ExistingWorkPolicy.KEEP, req)
+        manager.enqueueUniqueWork(WORK_PUSH_SUBS, ExistingWorkPolicy.APPEND_OR_REPLACE, req)
     }
 
     fun ensurePeriodic() {

@@ -8,8 +8,10 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 
 - Plan i przypomnienia uwzględniają godzinę zawieszenia zajęć. Skrócone godziny widać też w planach nauczycieli, sal i w „Wolnych salach”.
 - Informacja szkoły o części uczniów, jednych zajęciach, innym dniu albo samym początku dnia nie zawiesza już pozostałych lekcji. Aplikacja rozumie też odwołanie skróconych lekcji i zapis „w czwartek i piątek”.
-- Zwolnienie jednej grupy nie odwołuje już lekcji pozostałym uczniom. Przypomnienia, widżety i Start pokazują ich zajęcia z dopiskiem „Grupa 1 nie ma zajęć”. Start pokazuje też pełną liczbę zastępstw i odróżnia brak danych od braku zastępstw.
+- Zwolnienie jednej grupy nie odwołuje już lekcji pozostałym uczniom. Przypomnienia, widżety, kafelek i Start pokazują ich zajęcia z dopiskiem „Grupa 1 nie ma zajęć”. Start pokazuje też pełną liczbę zastępstw i odróżnia brak danych od braku zastępstw.
 - Zastępstwo jednej grupy ma podany jej numer w planie, przypomnieniach, widżetach i na Starcie. Gdy każda grupa ma własne zastępstwo, widać oba.
+- Lekcja przeniesiona przez szkołę na inny termin pojawia się w nowym miejscu planu, przypomnień, widżetów i Startu, z dopiskiem „Przeniesiona z 8. lekcji”. Dawniej tylko znikała ze starego.
+- Gdy nauczyciel prowadzi swoją lekcję wcześniej, np. „za ostatnią lekcję”, aplikacja nie zapowiada jej drugi raz o zwykłej godzinie, a dzień kończy się o właściwej porze.
 - Wpis dla kilku klas naraz, np. „1A-j2,1B-j2 - Uczniowie przychodzą później”, trafia do każdej wymienionej klasy i grupy. Dawniej druga klasa go nie widziała, a pierwsza miała odwołaną całą lekcję.
 - Lekcja zostaje w planie i przypomnieniach, gdy szkoła wpisze „Okienko dla uczniów”, a w uwagach poda zajęcia, np. złączenie grup. Zwolnienie części uczniów, np. niechodzących na religię, nie odwołuje lekcji pozostałym.
 - Gdy strona z planem nie działa, nadal widzisz zastępstwa swojej klasy i dostajesz o nich powiadomienia. Bez zapisanego planu Start, widżety i kafelek piszą o tym wprost, zamiast „Brak lekcji”.
@@ -19,8 +21,9 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - Po lekcjach plan otwiera kolejny dzień nauki, a w wakacje zostaje na bieżącym dniu. Widżety i kafelek pokazują następną lekcję także przed feriami.
 - Lekcja otwarta ze strony głównej następnego dnia lub wieczorem pokazuje właściwy dzień planu.
 - W planach nauczycieli i sal kolejny plan otwiera się na oglądanym dniu, a „Wstecz” do niego wraca. „Wolne sale” uwzględniają zastępstwa pobrane przy otwartej liście. Oglądany dzień nie przeskakuje po zmianie godzin lekcji. Opiekunów widać też przy salach 302, 303, 306, pc5 i W-5.
-- Gdy nie uda się odświeżyć planu, na dole ekranu znów widać powód. Ta sama przyczyna błędu planu i zastępstw to teraz jeden komunikat.
-- Przejazdy odnajdują pomijane kursy z wybranego przystanku i do niego. Po nieudanym wyszukiwaniu „Spróbuj ponownie” od razu sprawdza jeszcze raz.
+- Gdy nie uda się odświeżyć danych, od razu widać powód: w planie na dole ekranu, a na Starcie i w Zastępstwach nad listą. Dawniej komunikat bywał poza ekranem. Ta sama przyczyna błędu planu i zastępstw to teraz jeden komunikat.
+- Zakładki reagują na każde dotknięcie. Dawniej przy szybkim przełączaniu drugie dotknięcie przepadało, a dwa szybkie dotknięcia tej samej zakładki jej nie otwierały. Po otwarciu „Więcej” przyciemnia się cały ekran, także pasek stanu.
+- Przejazdy odnajdują pomijane kursy z wybranego przystanku i do niego. Po nieudanym wyszukiwaniu „Spróbuj ponownie” i dotknięcie karty na Starcie od razu sprawdzają jeszcze raz.
 - Powiadomienia o zastępstwach i notatkach pokazują datę i znikają po lekcji. Przypomnienie otwiera szczegóły lekcji.
 - „Pokaż w planie” zamyka powiadomienie o zastępstwie, a otwarcie aplikacji z listy ostatnich nie wraca do starej lekcji. Zmiana samej interpunkcji w informacji szkoły nie wysyła powiadomienia.
 - Powiadomienie o informacji szkoły przychodzi także wtedy, gdy zamkniesz aplikację w trakcie odświeżania. Nie powtarza się, gdy informacja na chwilę zniknie ze strony, i nie zawiera samego nagłówka „UWAGA:”.
@@ -28,15 +31,15 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - **Dotknięcie lekcji w widżecie** otwiera plan na dzień tej lekcji bez okna szczegółów. W Ustawieniach → Widżety → Po dotknięciu lekcji możesz przywrócić otwieranie szczegółów.
 - **Automatyczne usuwanie notatek.** W Ustawieniach → Powiadomienia → Notatki do lekcji wybierzesz, z ilu poprzednich dni zachować notatki (0, 1, 3, 7, 14 lub 30). Domyślnie wszystkie zostają.
 - **Ukrywanie podpowiedzi.** Ustawienia → Wygląd → Pokazuj podpowiedzi. Po wyłączeniu znikają krótkie wyjaśnienia w całej aplikacji, a stany, błędy, ostrzeżenia i skutki usuwania zostają. Panel „Więcej” jest wtedy tak szeroki, jak wymaga liczba ikon.
-- Udostępniany plan pomija ukryte lekcje i oznacza dni wolne oraz zawieszone zajęcia. Udostępnianie wszystkich widocznych zastępstw obejmuje też wpisy bez przypisanej klasy.
+- Udostępniany plan pomija ukryte lekcje i oznacza dni wolne, skrócone lekcje oraz zawieszone zajęcia. Udostępnianie wszystkich widocznych zastępstw obejmuje też wpisy bez przypisanej klasy.
 - Na Androidzie 17 widżet Plan dnia od razu pokazuje zmianę przezroczystości i motywu oraz aktualny nagłówek. Dawniej były spóźnione o jedno odświeżenie.
 - Widżet Przejazdy sprawdza kursy automatycznie tylko w dni z lekcjami. W pozostałe dni możesz go odświeżyć ręcznie. Działa też przy odległym przystanku wybranym przy szkole i nie liczy zapasu do lekcji z następnego dnia.
 - Widżet Przejazdy skuteczniej odświeża się w tle na nowszych wersjach Androida.
 - Okno pojazdu samo pokaże pozycję, gdy BUSearch zacznie śledzić kurs. Przy braku nowych danych podaje godzinę ostatniej pozycji.
-- Na Androidzie 8-11 aplikacja poprawnie ponawia pobieranie zastępstw po powiadomieniu ze szkoły.
+- Zastępstwo dodane w chwili, gdy aplikacja odświeżała dane, nie czeka już na kolejne odświeżenie. Na Androidzie 8-11 pobieranie zastępstw po powiadomieniu ze szkoły poprawnie się ponawia.
 - „Pokaż więcej” w Ogłoszeniach lepiej radzi sobie z zapisanymi wpisami, a przerwa techniczna strony szkoły nie wygląda już jak koniec archiwum. Zdjęcia z subdomen szkoły są widoczne w artykułach.
 - Starsze ogłoszenia z „Pokaż więcej” nie znikają po odświeżeniu i mają właściwe daty, także po chwilowym braku sieci.
-- Ogłoszenie poprawione przez szkołę pobiera się od nowa po otwarciu. Kolumny tabel mają szerokość dopasowaną do treści.
+- Ogłoszenie poprawione przez szkołę pobiera się od nowa po otwarciu. Kolumny tabel mają szerokość dopasowaną do treści, a gdy całe słowa się nie mieszczą, tabelę można przesunąć w bok.
 - Z treści ogłoszeń nie znikają już odnośniki i obrazki podobne do nawigacji strony, np. „Następny termin”.
 - Otwierają się także ogłoszenia bez daty publikacji. Pusta lista podaje przyczynę, np. brak internetu, a karta informacji szkoły sygnalizuje brak obrazka.
 - Otwarte ogłoszenie nie zasłania już ekranu wybranego z widżetu. Widżety lepiej reagują na zmianę wielkości czcionki.
@@ -44,13 +47,14 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 - Klawiatura nie zasłania już wyników wyszukiwania. W poziomie i przy największych literach jest na nie więcej miejsca.
 - W widoku tygodnia przy dużej czcionce jest więcej miejsca na nazwy lekcji. Poprawiliśmy kontrast w jasnym motywie, także kolorowych napisów, i odstępy w poziomie.
 - Przy dużych literach mieszczą się tytuły ekranów, podpisy dolnego paska i przełączników, opisy w Ustawieniach i sala w karcie „Potem”. W tygodniu długie nazwy łamią się po kropce lub podkreśleniu. W poziomie widać cały kod QR i oba suwaki wyboru koloru.
+- Na małym ekranie i przy dużych literach nazwy lekcji, sal i przystanków na listach są widoczne w całości, bez łamania słów w środku. W tygodniu przy zwykłej wielkości liter mieszczą się też długie nazwy, np. „matematyka”, a przy skróconej lekcji widać także zastępcę. Długie okno z pytaniem, np. o usunięcie danych, można przewinąć do końca.
 - Lżejsze przyciski „Pokaż wcześniejsze” i „Pokaż więcej”. Uwagi szkoły w szczegółach lekcji są oddzielone kreską, a przyciski usuwania mają kolor czerwony.
-- Czytnik ekranu podaje w tygodniu dni wolne i zawieszone zajęcia oraz pozwala przechodzić między nagłówkami.
+- Czytnik ekranu podaje w tygodniu dni wolne i zawieszone zajęcia oraz pozwala przechodzić między nagłówkami. Szczegóły lekcji, notatki i ogłoszenie przewijane czytnikiem albo klawiaturą zostają na ekranie. Dawniej okno mogło zniknąć i blokować aplikację, także przycisk Wstecz.
 - Przy wklejaniu długiej notatki aplikacja wstawia tyle tekstu, ile się mieści, i informuje o limicie.
 - Przyciski „Dalej” i „Pomiń” w przewodniku po aplikacji reagują na każde dotknięcie. W poziomie i przy dużych literach widać je w całości, a przewodnik wskazuje właściwe miejsce. Wybór klasy i grup ma krótsze opisy. Przejazdy od razu wyjaśniają, które przystanki wybrać.
 - Okno „Google ogranicza otwartość Androida” pojawia się tylko do 15 stycznia 2027.
 - Okno „Zgłoś problem” podaje, co jest w raporcie.
-- Po przekroczeniu limitu zapytań do GitHuba sprawdzanie aktualizacji podaje właściwy powód zamiast „HTTP 403”.
+- Po przekroczeniu limitu zapytań do GitHuba sprawdzanie aktualizacji podaje właściwy powód zamiast „HTTP 403”. Kartę z nową wersją widać na Starcie od razu, bez przewijania w górę.
 
 ## [1.2.0-beta3] - 2026-12-21 (51)
 

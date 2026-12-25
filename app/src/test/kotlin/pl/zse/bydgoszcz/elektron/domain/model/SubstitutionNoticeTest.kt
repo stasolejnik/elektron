@@ -76,6 +76,18 @@ class SubstitutionNoticeTest {
         assertNotEquals(SubstitutionNotice.fingerprint(seen), SubstitutionNotice.fingerprint(changed))
     }
 
+    /** Wzór ID z 1.1.0 różnił się tylko dla wpisów bez klasy (skrót bez przedmiotu). */
+    @Test fun onlyEntriesWithoutClassAreRecognisedByTheirOldId() {
+        val entry = Substitution("20742|Nowak|3||0|abc", today, 3, "", null, "Zajęcia Świetlicowe", null, null, "Nowak", "Wychowanie fizyczne")
+        val old = "20742|Nowak|3||0|30a79f25"
+        assertTrue(SubstitutionNotice.isSeen(entry, setOf(entry.id)))
+        assertTrue(SubstitutionNotice.isSeen(entry, setOf(old)))
+        assertFalse("inna lekcja", SubstitutionNotice.isSeen(entry.copy(id = "20742|Nowak|4||0|abc", lessonNumber = 4), setOf(old)))
+        assertFalse("inny zastępca", SubstitutionNotice.isSeen(entry.copy(substituteTeacher = "J. Kowalski"), setOf(old)))
+        val withClass = entry.copy(id = "20742|Nowak|3|2D|0|abc", classShortName = "2D")
+        assertFalse("wpis z klasą ma ten sam wzór co dawniej", SubstitutionNotice.isSeen(withClass, setOf("20742|Nowak|3|2D|0|30a79f25")))
+    }
+
     @Test fun changedNotesTriggerSyncEvenForSeenId() {
         val push = mapOf("id" to "a")
         assertTrue(SubstitutionNotice.shouldSync(push, emptySet()))

@@ -81,7 +81,8 @@ internal fun LessonSheet(
         containerColor = colors.surface, contentColor = colors.onSurface,
         dragHandle = {
             Box(Modifier.padding(top = 12.dp, bottom = 2.dp).size(36.dp, 4.dp)
-                .background(colors.outline, MaterialTheme.shapes.extraSmall))
+                .background(colors.outline, MaterialTheme.shapes.extraSmall)
+                .semantics { contentDescription = "Uchwyt do przeciągania" })
         }
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()

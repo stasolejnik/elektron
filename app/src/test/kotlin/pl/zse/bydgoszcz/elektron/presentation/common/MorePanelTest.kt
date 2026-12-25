@@ -11,10 +11,12 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,11 +26,13 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
@@ -47,6 +51,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import pl.zse.bydgoszcz.elektron.domain.model.MoreMenu
+import pl.zse.bydgoszcz.elektron.testutil.ComposeHost
 import java.time.Duration
 
 /** Panel "Więcej" bez podpowiedzi: szerokość według liczby ikon, a przeciąganie działa także w wąskim panelu. */
@@ -138,6 +143,23 @@ class MorePanelTest {
         touch(Offset(panel.left - 40f, panel.center.y))
         assertFalse(dock.open)
         assertEquals(null, opened)
+    }
+
+    /** Przyciemnienie pod panelem obejmuje też pasek stanu - bez jasnego paska u góry. */
+    @Test fun screenIsDimmedUpToTheTopEdge() {
+        val other = DockState(listOf("dashboard", MoreMenu.ROUTE), listOf("settings"))
+        ComposeHost { MaterialTheme {
+            Box(Modifier.fillMaxSize().background(Color.White)) {
+                Box(Modifier.fillMaxSize().padding(top = 24.dp)) { MorePanel("dashboard", other, {}, { _, _, _ -> }, topInset = 24.dp) }
+            }
+        } }.use { host ->
+            host.frames()
+            assertEquals(android.graphics.Color.WHITE, host.picture().getPixel(20, 4))
+            other.open = true; host.frames()
+            val picture = host.picture()
+            assertEquals(picture.getPixel(20, 60), picture.getPixel(20, 4))
+            assertEquals(173f, android.graphics.Color.red(picture.getPixel(20, 4)).toFloat(), 2f)
+        }
     }
 
     @Test fun iconFromTheNarrowPanelGoesToTheBar() {

@@ -63,6 +63,20 @@ class TourPlaceTest {
         }
     }
 
+    /** Duże litery w pionie: przy wierszu w środku ekranu dymek nie mieścił się ani nad nim, ani pod nim, więc go zasłaniał. */
+    @Test fun settingsRowIsNotCoveredAtLargeLetters() = listOf("w320dp-h560dp-mdpi" to 1.3f, "w360dp-h700dp-mdpi" to 2f).forEach { (screen, letters) ->
+        RuntimeEnvironment.setQualifiers(screen)
+        RuntimeEnvironment.setFontScale(letters)
+        eachSettingsStep(glass = letters == 2f) { tour ->
+            val step = tour.step!!
+            val row = tour.placeOf(step.target!!)!!
+            val seen = row.boundsInWindow()
+            val card = node(step.text).boundsInRoot
+            assertEquals("$screen, ${step.title}: $seen", row.size.height.toFloat(), seen.height, 0.5f)
+            if (step.target != "settings:class") assertTrue("$screen, ${step.title}: dymek $card, wiersz $seen", !card.overlaps(seen))
+        }
+    }
+
     @Test fun buttonsStayWholeAndOnTheScreenAtTheLargestLetters() = listOf("w320dp-h640dp-mdpi", "w640dp-h320dp-land-mdpi").forEach { screen ->
         RuntimeEnvironment.setQualifiers(screen)
         RuntimeEnvironment.setFontScale(2f)

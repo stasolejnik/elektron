@@ -76,10 +76,12 @@ import pl.zse.bydgoszcz.elektron.presentation.common.ElektronScaffold
 import pl.zse.bydgoszcz.elektron.presentation.common.screenPadding
 import pl.zse.bydgoszcz.elektron.presentation.common.glass.glassRim
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 
 
 // Lista kategorii Ustawień (karta klasy i grup na górze) i szkielet strony kategorii.
@@ -146,7 +148,13 @@ internal fun SettingsHome(
         val end = info.viewportSize.height - info.afterContentPadding
         // Tylko tyle, ile brakuje: wiersz staje przy krawędzi, więc obok zostaje najwięcej miejsca na dymek.
         val move = if (top < start) top - start else (top + row.size.height - end).coerceAtLeast(0f)
-        if (move != 0f) listState.animateScrollBy(move)
+        if (move != 0f) { listState.animateScrollBy(move); return@LaunchedEffect }
+        // Duże litery: gdy dymek nie mieści się ani nad wierszem, ani pod nim, wiersz staje na początku listy.
+        // Od razu, bez animacji - zanim przewodnik wybierze miejsce na dymek. Dawniej zasłaniał cały wiersz.
+        val from = row.positionInWindow().y
+        val up = top - start
+        fun fits(at: Float) = tour.fitsBy(at, at + row.size.height)
+        if (!fits(from) && fits(from - up)) listState.scrollBy(up)
     }
     ElektronScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),

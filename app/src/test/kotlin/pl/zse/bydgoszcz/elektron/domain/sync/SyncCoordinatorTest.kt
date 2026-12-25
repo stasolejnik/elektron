@@ -147,9 +147,15 @@ class SyncCoordinatorTest {
         /** Dni, z których "parser" nie odczytał wszystkich wierszy. */
         @Volatile var incomplete: Set<String> = emptySet()
         @Volatile var notices: Map<String, SchoolNotice> = emptyMap()
+        /** Serwer odczytał już stronę, ale odpowiedź dochodzi dopiero po otwarciu bramki (raz). */
+        @Volatile var gate: CompletableDeferred<Unit>? = null
+        val read = CompletableDeferred<Unit>()
+        val calls = AtomicInteger()
         override suspend fun fetchSubstitutions(): List<SubstitutionDto> { error?.let { throw it }; return items }
         override suspend fun fetchPage(): SubstitutionsPage {
+            calls.incrementAndGet()
             val list = fetchSubstitutions()
+            gate?.let { gate = null; read.complete(Unit); it.await() }
             return SubstitutionsPage(list.map { it.dateRaw }.toSet() + incomplete + notices.keys,
                 list, incomplete, notices = notices)
         }
@@ -257,6 +263,47 @@ class SyncCoordinatorTest {
         subs.notices = mapOf(nextMonday.format(fmt) to SchoolNotice("Klasa 1E na wycieczce od 9:00"))
         coordinator.sync(SyncRequest.full())
         assertEquals(1, sink.notices.size)
+    }
+
+    // --- Push w trakcie synchronizacji ---
+
+    /**
+     * Push o nowym zastępstwie, gdy aplikacja akurat pobiera stronę: tamto pobieranie mogło odczytać ją przed zmianą.
+     * Dawniej push dołączał do niego i zastępstwo pojawiało się dopiero przy następnym cyklicznym sprawdzeniu.
+     */
+    @Test
+    fun pushDuringASyncThatHasAlreadyReadThePageDownloadsItAgain() = runBlocking<Unit> {
+        coordinator.sync(SyncRequest.full())
+        val before = subs.calls.get()
+        val gate = CompletableDeferred<Unit>()
+        subs.gate = gate
+        val refresh = async { coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS)) }
+        subs.read.await()
+        subs.items = listOf(sub("1D", "J.Kowalski"))   // szkoła zmienia stronę, watcher wysyła push o każdym wpisie
+        val pushes = List(3) { async { coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS), pushSignal = true) } }
+        delay(200)
+        assertEquals("trwa jeszcze poprzednie pobieranie", before + 1, subs.calls.get())
+        gate.complete(Unit)
+        refresh.await()
+        pushes.forEach { assertTrue(SyncOutcome.SUBSTITUTIONS in it.await().succeeded) }
+        assertEquals(1, sink.substitutions.size)
+        assertEquals("kilka pushy to jedno dodatkowe pobranie", before + 2, subs.calls.get())
+    }
+
+    /** Zwykłe odświeżenie nadal dołącza do trwającego pobierania zamiast pobierać stronę drugi raz. */
+    @Test
+    fun ordinaryRefreshStillJoinsTheRunningSync() = runBlocking<Unit> {
+        coordinator.sync(SyncRequest.full())
+        val before = subs.calls.get()
+        val gate = CompletableDeferred<Unit>()
+        subs.gate = gate
+        val first = async { coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS)) }
+        subs.read.await()
+        val second = async { coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS)) }
+        delay(200)
+        gate.complete(Unit)
+        assertSame(first.await(), second.await())
+        assertEquals(before + 1, subs.calls.get())
     }
 
     // --- Nowy rok szkolny ---
@@ -572,6 +619,24 @@ class SyncCoordinatorTest {
         eventually({ t.notificationsRepo.observeLoadedResources().first() }) { SyncOutcome.TIMETABLE in it }
         eventually<Boolean>({ coordinator.isSyncing.first() }) { !it }
         assertEquals("pierwsza po resecie", 2, sink.substitutions.size)
+    }
+
+    /** Aktualizacja z 1.1.0: tamta wersja zapisała znany wpis bez klasy z ID bez przedmiotu. */
+    @Test
+    fun entryWithoutClassKnownToVersion110IsNotNotifiedAgainAfterTheUpdate() = runBlocking<Unit> {
+        settings.notifyUnassigned.value = true
+        val known = SubstitutionDto(nextMonday.format(fmt), "Anna Nowak", 2, "", null, "Zajęcia Świetlicowe", null, null, "Wychowanie fizyczne")
+        subs.items = listOf(known)
+        coordinator.sync(SyncRequest.full())
+        t.notificationsRepo.setSeenSubstitutionIds(setOf("${nextMonday.toEpochDay()}|Anna Nowak|2||0|30a79f25"))
+
+        coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS))
+        assertEquals("wpis znany starej wersji", emptyList<String>(), sink.substitutions.toList())
+
+        subs.items = listOf(known, known.copy(lessonNumber = 3))
+        coordinator.sync(SyncRequest.of(SyncOutcome.SUBSTITUTIONS))
+        assertEquals("nowy wpis bez klasy", 1, sink.substitutions.size)
+        assertTrue(sink.substitutions.single().contains("|Anna Nowak|3||0|"))
     }
 
     // --- Flaga "pierwsza synchronizacja po zmianie klasy" ---

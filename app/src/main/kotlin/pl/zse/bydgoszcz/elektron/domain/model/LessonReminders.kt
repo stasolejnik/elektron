@@ -99,7 +99,8 @@ object LessonReminders {
                     .joinToString(" · ")
         }
         val rooms = lesson.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }
-        return what to listOfNotNull(hours, rooms?.let { Rooms.label(it) }, JointGroups.teachers(lesson)).joinToString(" · ")
+        return what to listOfNotNull(hours, rooms?.let { Rooms.label(it) }, JointGroups.teachers(lesson), lesson.note.takeIf { lesson.moved != null })
+            .joinToString(" · ")
     }
 
     /** Tytuł powiadomienia liczony w chwili wyświetlenia (alarm bywa opóźniony). */

@@ -90,6 +90,7 @@ object LiveLesson {
                 }
                 val lines = buildList {
                     add("Teraz: ${describe(l, styles)}, do ${l.timeTo}")
+                    movedLine(l)?.let(::add)
                     substitutionLine(l, styles)?.let(::add)
                     SubstitutionDisplay.groupRelease(l)?.let { add(it.label) }
                     note?.let { add("Notatka: ${preview(it)}") }
@@ -137,6 +138,7 @@ object LiveLesson {
         val later = after(next)
         val lines = buildList {
             add("$what: ${describe(next, styles)}, od ${next.timeFrom}")
+            movedLine(next)?.let(::add)
             substitutionLine(next, styles)?.let(::add)
             SubstitutionDisplay.groupRelease(next)?.let { add(it.label) }
             note?.let { add("Notatka: ${preview(it)}") }
@@ -241,6 +243,9 @@ object LiveLesson {
     /** Gdzie są zajęcia: przy zastępstwie nowa sala albo informacja szkoły ("Zajęcia Świetlicowe"), nie sala z planu - jak na Starcie i w widżecie. */
     private fun place(l: Lesson): String? = l.substitution?.let(SubstitutionDisplay::where)
         ?: l.groups.mapNotNull { it.room }.distinct().joinToString(", ").ifBlank { null }?.let(Rooms::label)
+
+    /** "Przeniesiona z 8. lekcji" ([MovedLessons]). */
+    private fun movedLine(l: Lesson): String? = l.note.takeIf { l.moved != null }
 
     /** "Zastępstwo: J. Nowak · s. 211 · za ostatnią lekcję" - nauczyciel pierwszy, potem sala albo informacja. */
     private fun substitutionLine(lesson: Lesson, styles: Map<String, SubjectStyle>, prefix: String = "Zastępstwo"): String? {

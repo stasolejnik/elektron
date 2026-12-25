@@ -19,6 +19,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import pl.zse.bydgoszcz.elektron.data.local.AppDatabase
+import pl.zse.bydgoszcz.elektron.data.local.LessonEntity
+import pl.zse.bydgoszcz.elektron.data.local.LessonGroupEntity
+import pl.zse.bydgoszcz.elektron.data.local.SubstitutionEntity
 import pl.zse.bydgoszcz.elektron.data.remote.dto.ClassListItemDto
 import pl.zse.bydgoszcz.elektron.data.remote.dto.LessonCellDto
 import pl.zse.bydgoszcz.elektron.data.remote.dto.LessonGroupDto
@@ -31,6 +34,7 @@ import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import pl.zse.bydgoszcz.elektron.testutil.FakeSettings
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /** Powiadomienia o zastępstwach po synchronizacji (także wywołanej pushem FCM). */
 @RunWith(RobolectricTestRunner::class)
@@ -142,5 +146,23 @@ class SubstitutionNotifierTest {
         settings.notifySubs.value = false
         notifier.notifyWithdrawn(listOf(sub("disabled")))
         assertEquals(listOf("own"), sink.removed)
+    }
+
+    /** Dwie lekcje zamienione miejscami: powiadomienie nazywa przedmiot, którego dotyczy wpis, a nie ten, który jest tam teraz. */
+    @Test fun swappedLessonsKeepTheSubjectOfTheirEntry() = runBlocking {
+        val id = "o3|${nextMonday.toEpochDay()}|5"
+        db.lessonDao().upsertAll(listOf(LessonEntity(id, "o3", "1D", nextMonday.toEpochDay(), 1, 5, "11:40", "12:25", null)))
+        db.lessonGroupDao().upsertAll(listOf(LessonGroupEntity(id, 0, "fizyka", "Ko", null, null, "210", null, null, null)))
+        val date = nextMonday.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+        fun moved(id: String, number: Int, group: Int?, to: Int) = sub(id, group = group).copy(lessonNumber = number, roomOrInfo = "przeniesiona na $date ($to)", substituteTeacher = null)
+        val entries = listOf(moved("a", 3, 1, 5), moved("b", 3, 2, 5), moved("c", 5, null, 3))
+        db.substitutionDao().upsertAll(entries.map { SubstitutionEntity(it.id, it.date.toEpochDay(), it.lessonNumber, it.classShortName, it.groupNumber, it.roomOrInfo, null, null, it.originalTeacher) })
+        notifier.notifyFresh(entries)
+        assertEquals(listOf("a" to "ang-1/2", "b" to "niem-2/2", "c" to "fizyka"), sink.posted.map { it.first.id to it.second })
+        // Uczeń z grupy 1: wpis grupy 2 go nie dotyczy.
+        sink.posted.clear()
+        settings.groupSelectionsFlow.value = mapOf("ang" to "1/2", "niem" to "-")
+        notifier.notifyFresh(entries)
+        assertEquals(listOf("a" to "ang-1/2", "c" to "fizyka"), sink.posted.map { it.first.id to it.second })
     }
 }

@@ -53,7 +53,7 @@ internal fun LessonDetailsSheet(
             }
         }
         lesson.note?.takeIf { sub == null && lesson.groups.isNotEmpty() }?.let {
-            LessonNotice(Icons.Outlined.Info, "Uwaga szkoły") { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            LessonNotice(Icons.Outlined.Info, if (lesson.moved == null) "Uwaga szkoły" else "Zmiana terminu") { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
 
         lesson.groups.forEachIndexed { index, group ->

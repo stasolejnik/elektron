@@ -38,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -167,6 +168,9 @@ class TourState {
         onFinished()
     }
 
+    /** Czy bieżący dymek mieści się nad albo pod elementem o tej górnej i dolnej krawędzi w oknie. Liczy to nakładka. */
+    internal var fitsBy: (top: Float, bottom: Float) -> Boolean = { _, _ -> true }
+
     /** Element [key] w układzie ekranu, także ten poza jego widoczną częścią (null - jeszcze go nie ma). */
     internal fun placeOf(key: String): LayoutCoordinates? = targets.entries.firstOrNull { it.key.first == key && it.value.isAttached }?.value
 
@@ -292,6 +296,12 @@ fun TourOverlay(tour: TourState) {
         }
         return y.coerceIn(top, (bottom - cardHeight).coerceAtLeast(top))
     }
+    SideEffect {
+        tour.fitsBy = { top, bottom ->
+            top - geo.origin.y - pad - gap - cardHeight >= safe.getTop(density) + gap ||
+                bottom - geo.origin.y + pad + gap + cardHeight <= geo.height - safe.getBottom(density) - gap
+        }
+    }
     /** Wycięcie i położenie dymku w tej klatce (z zapamiętaniem na początek następnego kroku). */
     fun frame(): Pair<Hole?, Offset> {
         // Do startu animacji nowego kroku - punkt startowy (bez przeskoku w pierwszej klatce).
@@ -326,12 +336,16 @@ fun TourOverlay(tour: TourState) {
         missing = false
         progress.snapTo(0f)
         geo.animIndex = tour.index
+        // Lista Ustawień zdąży ustawić wiersz tak, żeby dymek się przy nim zmieścił - dopiero wtedy wybór strony.
+        repeat(2) { withFrameNanos { } }
         // Zakładka może dopiero wjeżdżać - czekamy, aż element pojawi się na ekranie (najwyżej 1 s).
         var waited = 0
         while (step.target != null && targetHole() == null && waited < 1000) { delay(16); waited += 16 }
         val found = targetHole()
         missing = found == null
-        below = found != null && found.rect.center.y <= geo.height / 2
+        // Po stronie, gdzie jest więcej miejsca - jeśli dymek gdzieś się mieści, to właśnie tam.
+        below = found != null &&
+            geo.height - safe.getBottom(density) - found.rect.bottom >= found.rect.top - safe.getTop(density)
         beside = found != null && fitsBeside(found)
         if (reveal.value < 1f) launch { reveal.animateTo(1f, tween(300, easing = FastOutSlowInEasing)) }
         progress.animateTo(1f, tween(320, easing = FastOutSlowInEasing))

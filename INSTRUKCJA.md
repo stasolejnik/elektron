@@ -100,6 +100,12 @@ Na pierwszym planie jest lekcja na zastępstwie, gdy szkoła ją podała, a pod 
 Jeśli nie wybierzesz swoich grup, przy zmianie dotyczącej jednej z nich zobaczysz jej numer, np.
 „Grupa 2: J. Kowalski · s. 12” albo „Grupa 1 nie ma zajęć”. Pozostałe grupy mają wtedy zwykłą lekcję.
 
+**Lekcja w innym terminie.** Gdy szkoła przeniesie lekcję, np. „przeniesiona na 23.10.2026 (7)”, zobaczysz ją
+w nowym miejscu planu z dopiskiem „Przeniesiona z 8. lekcji”. Gdy nauczyciel prowadzi swoją lekcję wcześniej,
+np. „za ostatnią lekcję”, przy ostatniej lekcji jest informacja „Przeniesiona na 3. lekcję”, a Start, widżety,
+przypomnienia i dojazdy ją pomijają. Jeśli z wpisu szkoły nie wynika jasno, o którą lekcję chodzi,
+zostaje sama informacja. Notatka do lekcji zostaje przy pierwotnej godzinie.
+
 **Możliwe zastępstwo.** Szkoła czasem nie podaje klasy przy zastępstwie, np. przy zajęciach łączonych.
 Gdy nauczyciel i numer lekcji takiego wpisu pasują do lekcji w Twoim planie, w widoku dnia lekcja ma obramowanie
 i dopisek „Możliwe zastępstwo”, a w szczegółach - wyjaśnienie. To wskazówka, a nie pewne zastępstwo:
@@ -169,6 +175,7 @@ Strona główna zbiera to, co ważne teraz:
 - zastępstwa, informację szkoły i najnowsze ogłoszenia.
 
 W dzień wolny widać „Dziś wolne”, a dzień wcześniej „Jutro wolne”. Przeciągnięcie ekranu w dół odświeża dane.
+Gdy się nie uda, na górze zobaczysz przyczynę i przycisk **Spróbuj ponownie**.
 Karty i ekran startowy wybierzesz w **Ustawieniach → Strona główna** (np. „automatycznie”: w czasie lekcji
 plan, poza nimi strona główna).
 

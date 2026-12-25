@@ -4,6 +4,7 @@ import pl.zse.bydgoszcz.elektron.presentation.common.hint
 import pl.zse.bydgoszcz.elektron.domain.model.NoteRetention
 import android.app.NotificationManager
 import pl.zse.bydgoszcz.elektron.domain.model.NoteReminderSettings
+import pl.zse.bydgoszcz.elektron.presentation.common.DialogText
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,8 +15,6 @@ import pl.zse.bydgoszcz.elektron.presentation.common.*
 import pl.zse.bydgoszcz.elektron.work.LocalNotificationSink
 import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
@@ -83,8 +82,7 @@ internal fun NoteRemindersSection(
         ElektronDialog(
             onDismissRequest = { pendingRetention = null },
             title = { Text("Włączyć usuwanie?") },
-            text = { Text("Notatki $scope znikną od razu ze wszystkich klas. Liczy się data lekcji. Tej operacji nie można cofnąć.",
-                modifier = Modifier.verticalScroll(rememberScrollState())) },
+            text = { DialogText("Notatki $scope znikną od razu ze wszystkich klas. Liczy się data lekcji. Tej operacji nie można cofnąć.") },
             confirmButton = { ElektronTextButton(onClick = {
                 pendingRetention = null
                 onRetention(selected)

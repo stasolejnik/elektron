@@ -320,7 +320,7 @@ private fun RoutePoint(label: String, stop: RouteStop, enabled: Boolean) {
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-            Text(stop.name ?: stop.placeholder, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+            Text(stop.name ?: stop.placeholder, style = MaterialTheme.typography.titleMedium, maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 color = if (placeholder) colors.onSurfaceVariant else colors.onSurface)
         }
@@ -344,18 +344,21 @@ internal fun JourneyCard(trip: TransitJourney, nowMs: Long, onClick: (() -> Unit
     val departure = live?.expectedMs ?: trip.departureMs
     val shift = departure - trip.departureMs
     ElektronCard(onClick = onClick, onClickLabel = onClickLabel) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        @Composable fun Until(modifier: Modifier = Modifier) = Text(TransitTimes.until(departure, nowMs), style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold, color = colors.primary, maxLines = 1, modifier = modifier)
+        @Composable fun Until() = Text(TransitTimes.until(departure, nowMs), style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold, color = colors.primary, maxLines = 1)
         // "Odjazd: Rycerska" zamiast "z Rycerska" (nazw przystanków się nie odmienia).
         val departureText = "Odjazd: ${first.fromName}"
-        if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
-            // Duża czcionka: cel na całą szerokość, "za X min" z godziną pod nim, przystanek odjazdu w osobnym wierszu.
-            // Dawniej w jednym wierszu z godziną zostawało z niego "Odja…", a cel łamał się w środku słowa.
+        if (narrowRows()) {
+            // Mało miejsca: cel na całą szerokość, "za X min" z godziną pod nim, przystanek odjazdu w osobnym wierszu.
+            // Dawniej w jednym wierszu z godziną zostawało z niego "Odja…", a z celu "Rondo Wielko…".
             RideTo(first.line, first.toName)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Until(Modifier.weight(1f))
-                live?.let { LiveChip(it); Spacer(Modifier.width(6.dp)) }
-                Text(formatTransitTime(departure, nowMs), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
+            // Gdy "za 13 min" i godzina nie mieszczą się obok siebie, godzina schodzi niżej - dawniej z "za 13 min" zostawało "za 13".
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                Until()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    live?.let { LiveChip(it); Spacer(Modifier.width(6.dp)) }
+                    Text(formatTransitTime(departure, nowMs), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
+                }
             }
             if (showDeparture) Text(departureText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -367,7 +370,7 @@ internal fun JourneyCard(trip: TransitJourney, nowMs: Long, onClick: (() -> Unit
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (showDeparture) Text(departureText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                    modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 else Spacer(Modifier.weight(1f))
                 live?.let { LiveChip(it); Spacer(Modifier.width(6.dp)) }
                 Text(formatTransitTime(departure, nowMs), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
@@ -423,9 +426,6 @@ private fun LiveChip(status: LiveStatus) {
         }
     }
 }
-
-/** Od tej skali czcionki (Ustawienia systemu) karta kursu układa się w kolumnie. */
-private const val LARGE_FONT_SCALE = 1.5f
 
 private val WORD_HYPHEN = Regex("(?<=\\p{L})-(?=\\p{L})")
 
