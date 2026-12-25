@@ -21,6 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 import pl.zse.bydgoszcz.elektron.domain.model.DayOfWeek
 import pl.zse.bydgoszcz.elektron.domain.model.Lesson
 import pl.zse.bydgoszcz.elektron.domain.model.LessonGroup
+import pl.zse.bydgoszcz.elektron.domain.model.LiveStatus
 import pl.zse.bydgoszcz.elektron.domain.model.Substitution
 import pl.zse.bydgoszcz.elektron.domain.model.TransitJourney
 import pl.zse.bydgoszcz.elektron.domain.model.TransitRide
@@ -129,6 +130,19 @@ class NarrowRowsTest {
         show(screen, { JourneyCard(trip, now) }) { host ->
             host.assertWhole(screen, "Rondo Wielkopolskie", "Odjazd: Dworzec Autobusowy", "za 13 min")
             host.assertPlace(screen, "Rondo Wielkopolskie", "za 13 min")
+        }
+    }
+
+    /** Między przystankiem a opóźnieniem na żywo zawsze jest odstęp - dawniej "Dworzec Autobusowy" stykał się ze znaczkiem. */
+    @Test fun journeyLeavesSpaceBeforeLiveStatus() = (380..430 step 2).forEach { width ->
+        val now = 1_800_000_000_000L
+        val stop = "Odjazd: Dworzec Autobusowy"
+        val trip = TransitJourney(listOf(TransitRide("5", "", "1", "Dworzec Autobusowy", "2", "Dworzec Główny", now + 16 * 60_000L, now + 25 * 60_000L)), 5, 400.0)
+        show(width to 1f, { JourneyCard(trip, now, live = LiveStatus(-1, now + 15 * 60_000L)) }) { host ->
+            val layout = host.written(stop)
+            val end = host.place(stop).left + (0 until layout.lineCount).maxOf { layout.getLineRight(it) }
+            val chip = host.place("1 min wcześniej").left - 16   // kropka, odstęp i margines znaczka
+            assertTrue("$width: napis do $end, znaczek od $chip", chip - end >= 7)
         }
     }
 }

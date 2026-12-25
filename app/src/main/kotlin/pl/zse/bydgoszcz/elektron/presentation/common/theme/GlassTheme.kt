@@ -22,7 +22,7 @@ import kotlin.math.sqrt
 class Pane internal constructor(val tint: Color, val limit: Float)
 
 /**
- * Motyw "Szkło" (Ustawienia -> Wygląd, eksperymentalny): szkło zamiast pełnych powierzchni. Nie ma własnej
+ * Motyw "Szkło" (Ustawienia -> Wygląd): szkło zamiast pełnych powierzchni. Nie ma własnej
  * palety - tło, akcent i kolor zastępstw są te same co w zwykłym wyglądzie (także z tapety), a stąd wyliczane są
  * karty, szyba i jej krawędzie. null w [LocalGlass] - zwykły wygląd.
  */

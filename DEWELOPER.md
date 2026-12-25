@@ -80,7 +80,7 @@ Najważniejsze miejsca w `presentation`:
 
 ### Motyw „Szkło”
 
-Eksperymentalny motyw z Ustawienia → Wygląd (`GlassSetting`). Nie ma własnej palety: `GlassTheme` wylicza karty, szyby
+Motyw z Ustawienia → Wygląd (`GlassSetting`). Nie ma własnej palety: `GlassTheme` wylicza karty, szyby
 i krawędzie z bieżącego tła, akcentu i koloru zastępstw, także z tapety. Wynik jest w `LocalGlass`; `null` oznacza
 zwykły wygląd.
 
@@ -466,11 +466,16 @@ Kopię klucza i haseł trzymaj poza komputerem (np. w menedżerze haseł).
 
 ### Zrzuty ekranu
 
-- **README (GitHub):** `docs/screenshots/*.png` w ramce telefonu, zawsze tyle samo zrzutów co dotąd (8).
-  Ramka: `python3 docs/screenshots/ramka.py surowy.png wynik.png` (Pillow).
-- **F-Droid:** `fastlane/metadata/android/en-US/images/phoneScreenshots/<n>.png` - sam ekran 1080x2400, bez
-  ramki; tu mogą być dodatkowe ekrany (tydzień, szczegóły lekcji, plan sali, wolne sale, wygląd).
-- **Emulator:** Android 16, 1080x2400, ciemny motyw, ta sama data i godzina na wszystkich zrzutach:
+- **README (GitHub):** `docs/screenshots/*.png` w ramce telefonu na przezroczystym tle, zawsze tyle samo zrzutów co
+  dotąd (8) i te same nazwy. Ramka: `python3 docs/screenshots/ramka.py surowy.png wynik.png` (Pillow).
+- **F-Droid:** `fastlane/metadata/android/en-US/images/phoneScreenshots/<n>.png` - sam ekran 1080x2400, bez ramki.
+  Są tu te same ekrany i kilka dodatkowych (skrócone lekcje, tydzień, szczegóły lekcji, wygląd, plan sali, wolne sale).
+  Podmieniaj wszystkie pliki pod tymi samymi nazwami: F-Droid nie kasuje u siebie zrzutów usuniętych z repozytorium,
+  więc stary obraz zostałby w sklepie obok nowych. Kolejność jest alfabetyczna: `1`, `10`-`14`, `2`-`9`.
+- **Treść:** publiczne dane ze strony szkoły i ogólnodostępny przystanek. Większość zrzutów w domyślnym wyglądzie,
+  ciemnym i jasnym, pojedyncze z innym akcentem i tłem albo z motywem „Szkło”. Ekran ma być wypełniony, a ostatni
+  element nieucięty - w razie potrzeby zmień dzień albo „Rozmiar wyświetlania” w ustawieniach Androida.
+- **Emulator:** Android 16, 1080x2400, data i godzina pasujące do pokazanych danych:
   `adb root`, `adb shell settings put global auto_time 0`, przed każdym zrzutem `adb shell date MMDDhhmmYYYY.ss`.
   Pasek stanu w trybie demo: `adb shell settings put global sysui_demo_allowed 1`, potem
   `adb shell am broadcast -a com.android.systemui.demo -e command <enter|clock -e hhmm 1400|notifications -e visible false>`.

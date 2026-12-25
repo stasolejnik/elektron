@@ -369,8 +369,9 @@ internal fun JourneyCard(trip: TransitJourney, nowMs: Long, onClick: (() -> Unit
                 Until()
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // Odstęp przed opóźnieniem na żywo: dawniej "Odjazd: Dworzec Autobusowy" stykał się z "1 min wcześniej".
                 if (showDeparture) Text(departureText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                    modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    modifier = Modifier.weight(1f).padding(end = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 else Spacer(Modifier.weight(1f))
                 live?.let { LiveChip(it); Spacer(Modifier.width(6.dp)) }
                 Text(formatTransitTime(departure, nowMs), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)

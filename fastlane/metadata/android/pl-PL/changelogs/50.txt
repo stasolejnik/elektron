@@ -1,5 +1,0 @@
-Podejrzyj zwykły plan w swoim dniu wolnym bez włączania przypomnień. W tygodniu lekcje są przyciemnione jak w święta.
-Plany szkoły pamiętają wyszukiwanie i miejsce na liście.
-Przejazdy zmieniają kolejność kursów dopiero po przewinięciu.
-Plan nie miga przy przełączaniu dnia i tygodnia. Ikona oka nie przygasa.
-Poprawki przypomnień, odczytu planów szkoły, ogłoszeń i wyświetlania dat przy dużej czcionce.

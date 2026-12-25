@@ -1,5 +1,0 @@
-Ukryj pojedynczą lekcję w jej szczegółach. Dotknij ukrytej pozycji, żeby ją przywrócić.
-Nadaj własne nazwy nauczycielom lub wyszukaj ich w całej szkole.
-Uwagi dla grup widać w osobnych wierszach. Godziny publikacji nie tworzą zbędnych informacji szkoły.
-Poprawki doładowywania kursów, eksportu do kalendarza, odświeżania planu i ogłoszeń offline.
-Czytelniejsze notatki i wygodniejsze dodawanie widżetów.

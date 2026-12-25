@@ -12,7 +12,9 @@ import kotlinx.coroutines.test.*
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,6 +30,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import pl.zse.bydgoszcz.elektron.data.repository.BusearchProtoEncoder
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.Protocol
 import okhttp3.Response
@@ -38,8 +41,16 @@ import okio.Buffer
 @Config(sdk = [34])
 @OptIn(ExperimentalCoroutinesApi::class)
 class TransitDirectionTest {
+    /**
+     * Jeden wątek główny, jak w aplikacji. Z UnconfinedTestDispatcher obserwator ustawień działał na wątku, który podał
+     * nową wartość, i na wolnym CI przerywał wyszukiwanie zaczęte w tej samej chwili przez test ("zapytań: 0").
+     */
+    private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+
+    @Before fun setUp() { Dispatchers.setMain(main) }
+    @After fun tearDown() { Dispatchers.resetMain(); main.close() }
+
     @Test fun morningSearchesToSchoolAndManualSwitchGoesBack() = runTest {
-        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val app = ApplicationProvider.getApplicationContext<Context>()
         val directory = File(app.cacheDir, "transit-direction-${System.nanoTime()}").apply { mkdirs() }
         val context = object : ContextWrapper(app) { override fun getCacheDir() = directory }
@@ -86,7 +97,7 @@ class TransitDirectionTest {
         AppClock.simulate(day.atTime(7, 0))
         // Ustawienia przed utworzeniem ViewModelu: na wolnym CI zapis po utworzeniu bywał długo niewidoczny w jego stanie.
         prefs.select(home); prefs.setEnabled(true)
-        val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), TransitSchoolDay(settings, timetable), TransitLiveRepository(client))
+        val vm = withContext(main) { TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), TransitSchoolDay(settings, timetable), TransitLiveRepository(client)) }
         val owner = ViewModelStore().apply { put("transit", vm) }
         try {
             withContext(Dispatchers.IO) { withTimeout(20_000) { vm.settings.first { it.ready && it.preferences.destination?.key == home.key } } }
@@ -94,7 +105,7 @@ class TransitDirectionTest {
             assertEquals(TransitDirection.TO_SCHOOL, commute.direction)
             assertEquals(1, commute.target!!.lesson.number)
             val consumer = Any()
-            vm.startJourneySession(consumer, 3)
+            withContext(main) { vm.startJourneySession(consumer, 3) }
             val result = vm.journeys.first { it != null && it.direction == TransitDirection.TO_SCHOOL }!!
             val sent = bodies.single()
             assertEquals("41", sent.getJSONObject("from").getString("stopId"))
@@ -106,26 +117,28 @@ class TransitDirectionTest {
             assertTrue(vm.live.value.isEmpty())
 
             // Ręcznie "Ze szkoły": zapytanie ze stanowiska przy szkole do Twojego przystanku.
-            vm.setDirection(TransitDirection.FROM_SCHOOL)
-            assertEquals(TransitDirection.FROM_SCHOOL, vm.commute.value.direction)
-            val before = bodies.size
-            vm.refreshJourneys(3)
+            val before = withContext(main) {
+                vm.setDirection(TransitDirection.FROM_SCHOOL)
+                assertEquals(TransitDirection.FROM_SCHOOL, vm.commute.value.direction)
+                bodies.size.also { vm.refreshJourneys(3) }
+            }
             vm.journeys.first { it != null && it.direction == TransitDirection.FROM_SCHOOL && it.complete }
             // Ze szkoły - każde stanowisko do 1 km od szkoły osobno (zapytania równoległe, dowolna kolejność).
             assertEquals(setOf(11, 24), bodies.drop(before).map { it.getJSONObject("from").getInt("stopId") }.toSet())
-            vm.setDirection(TransitDirection.TO_SCHOOL)
-            assertNull("powrót do automatycznego", vm.commute.value.let { if (it.direction == it.auto) null else it })
-            vm.stopJourneySession(consumer)
+            withContext(main) {
+                vm.setDirection(TransitDirection.TO_SCHOOL)
+                assertNull("powrót do automatycznego", vm.commute.value.let { if (it.direction == it.auto) null else it })
+                vm.stopJourneySession(consumer)
+            }
         } finally {
             AppClock.reset()
-            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            withContext(main) { owner.clearAndAwait(vm) }; ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
-            db.close(); Dispatchers.resetMain(); directory.deleteRecursively()
+            db.close(); directory.deleteRecursively()
         }
     }
 
     @Test fun simulatedTimeChangeUpdatesDirectionWithoutOpeningTheTab() = runTest {
-        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val app = ApplicationProvider.getApplicationContext<Context>()
         val directory = File(app.cacheDir, "transit-sim-${System.nanoTime()}").apply { mkdirs() }
         val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -143,7 +156,7 @@ class TransitDirectionTest {
         val client = OkHttpClient.Builder().addInterceptor(BusearchProtoEncoder.FromJson).addInterceptor { error("bez sieci") }.build()
         val catalog = TransitStopCatalog(object : ContextWrapper(app) { override fun getCacheDir() = directory }, client)
         // Aplikacja działa w prawdziwym czasie (inny dzień), dopiero potem tryb dewelopera zmienia czas.
-        val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), TransitSchoolDay(settings, timetable), null)
+        val vm = withContext(main) { TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), TransitSchoolDay(settings, timetable), null) }
         val owner = ViewModelStore().apply { put("transit", vm) }
         try {
             AppClock.simulate(day.atTime(7, 30))
@@ -157,13 +170,12 @@ class TransitDirectionTest {
             assertEquals(TransitDirection.FROM_SCHOOL, noon.direction)
         } finally {
             AppClock.reset()
-            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
-            db.close(); Dispatchers.resetMain(); directory.deleteRecursively()
+            withContext(main) { owner.clearAndAwait(vm) }; ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            db.close(); directory.deleteRecursively()
         }
     }
 
     @Test fun pagesWithoutMatchingRidesStopShortlyAfterTheLesson() = runTest {
-        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val app = ApplicationProvider.getApplicationContext<Context>()
         val directory = File(app.cacheDir, "transit-pages-${System.nanoTime()}").apply { mkdirs() }
         val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -195,13 +207,12 @@ class TransitDirectionTest {
         AppClock.simulate(day.minusDays(2).atTime(20, 0))   // sobota wieczorem, lekcja w poniedziałek o 8:00
         // Ustawienia przed utworzeniem ViewModelu: na wolnym CI zapis po utworzeniu bywał długo niewidoczny w jego stanie.
         prefs.select(home); prefs.setEnabled(true)
-        val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), TransitSchoolDay(settings, timetable), null)
+        val vm = withContext(main) { TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), TransitSchoolDay(settings, timetable), null) }
         val owner = ViewModelStore().apply { put("transit", vm) }
         try {
             withContext(Dispatchers.IO) { withTimeout(20_000) { vm.settings.first { it.ready && it.preferences.destination?.key == home.key } } }
             withContext(Dispatchers.IO) { withTimeout(10_000) { vm.commute.first { it.target != null } } }
-            vm.setDirection(TransitDirection.TO_SCHOOL)
-            vm.startJourneySession(Any(), 3)
+            withContext(main) { vm.setDirection(TransitDirection.TO_SCHOOL); vm.startJourneySession(Any(), 3) }
             withContext(Dispatchers.IO) { withTimeout(20_000) { vm.journeyLoading.first { !it } } }
             // Od 6:30 co 20 min do 8:30 (pół godziny po lekcji) - a nie 12 stron, godzinami do przodu.
             assertTrue("zapytań: ${plans.get()}", plans.get() in 1..7)
@@ -209,14 +220,13 @@ class TransitDirectionTest {
             assertTrue(vm.journeys.value!!.journeys.isEmpty())
         } finally {
             AppClock.reset()
-            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            withContext(main) { owner.clearAndAwait(vm) }; ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown()
-            db.close(); Dispatchers.resetMain(); directory.deleteRecursively()
+            db.close(); directory.deleteRecursively()
         }
     }
 
     @Test fun liveDelaysComeFromTheStopBoardForSoonDepartures() = runTest {
-        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val app = ApplicationProvider.getApplicationContext<Context>()
         val directory = File(app.cacheDir, "transit-live-${System.nanoTime()}").apply { mkdirs() }
         val context = object : ContextWrapper(app) { override fun getCacheDir() = directory }
@@ -240,20 +250,20 @@ class TransitDirectionTest {
         val catalog = TransitStopCatalog(context, client)
         // Ustawienia przed utworzeniem ViewModelu: na wolnym CI zapis po utworzeniu bywał długo niewidoczny w jego stanie.
         prefs.select(goal); prefs.setEnabled(true)
-        val vm = TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), null, TransitLiveRepository(client))
+        val vm = withContext(main) { TransitViewModel(prefs, catalog, TransitJourneyRepository(client, catalog), null, TransitLiveRepository(client)) }
         val owner = ViewModelStore().apply { put("transit", vm) }
         try {
             withContext(Dispatchers.IO) { withTimeout(20_000) { vm.settings.first { it.ready && it.preferences.destination?.key == goal.key } } }
             val consumer = Any()
-            vm.startJourneySession(consumer, 1)
+            withContext(main) { vm.startJourneySession(consumer, 1) }
             val trip = withContext(Dispatchers.IO) { withTimeout(20_000) { vm.journeys.first { it?.journeys?.isNotEmpty() == true } } }!!.journeys.single()
             val live = withContext(Dispatchers.IO) { withTimeout(10_000) { vm.live.first { it.isNotEmpty() } } }
             assertEquals(LiveStatus(2, departure + 2 * 60_000L), live[trip.key])
-            vm.stopJourneySession(consumer)
+            withContext(main) { vm.stopJourneySession(consumer) }
         } finally {
-            owner.clearAndAwait(vm); ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
+            withContext(main) { owner.clearAndAwait(vm) }; ioScope.cancel(); ioScope.coroutineContext[Job]!!.join()
             client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll()
-            Dispatchers.resetMain(); directory.deleteRecursively()
+            directory.deleteRecursively()
         }
     }
 }

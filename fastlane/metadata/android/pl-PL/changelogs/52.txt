@@ -1,0 +1,11 @@
+Powiadomienie, gdy szkoła wycofa zastępstwo.
+Ukrywanie lekcji i własny dzień wolny.
+Oznaczenia „Nowe” i „Zmienione” przy zastępstwach.
+Własne nazwy nauczycieli.
+Nowy motyw „Szkło”.
+Dotknięcie lekcji w widżecie otwiera plan na jej dzień.
+Automatyczne usuwanie starych notatek.
+Dokładniejsze zastępstwa dla grup i godziny zawieszenia zajęć.
+Przejazdy znajdują kursy, które wcześniej pomijały.
+Starsze ogłoszenia nie znikają po odświeżeniu.
+Poprawki przy dużych literach i czytniku ekranu.

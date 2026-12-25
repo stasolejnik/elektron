@@ -4,115 +4,66 @@ Wszystkie istotne zmiany w eLektronie. Format oparty na
 [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), numeracja wersji zgodna z
 [SemVer](https://semver.org/lang/pl/). W nawiasie `versionCode` z Androida.
 
-## [Niewydane]
+## [1.2.0] - 2026-12-25 (52)
 
-- Plan i przypomnienia uwzględniają godzinę zawieszenia zajęć. Skrócone godziny widać też w planach nauczycieli, sal i w „Wolnych salach”.
-- Informacja szkoły o części uczniów, jednych zajęciach, innym dniu albo samym początku dnia nie zawiesza już pozostałych lekcji. Aplikacja rozumie też odwołanie skróconych lekcji i zapis „w czwartek i piątek”.
-- Zwolnienie jednej grupy nie odwołuje już lekcji pozostałym uczniom. Przypomnienia, widżety, kafelek i Start pokazują ich zajęcia z dopiskiem „Grupa 1 nie ma zajęć”. Start pokazuje też pełną liczbę zastępstw i odróżnia brak danych od braku zastępstw.
-- Zastępstwo jednej grupy ma podany jej numer w planie, przypomnieniach, widżetach i na Starcie. Gdy każda grupa ma własne zastępstwo, widać oba.
+Powiadomienie o wycofanym zastępstwie, ukrywanie lekcji i własny dzień wolny, znaczniki nowych zmian, własne nazwy nauczycieli, nowy motyw „Szkło” oraz dokładniejsze zastępstwa dla grup i zawieszenia zajęć. Zmiany od najważniejszych.
+
+- **Powiadomienie o wycofaniu zastępstwa.** Gdy szkoła usunie wpis Twojej klasy i grupy przed końcem lekcji, dostaniesz powiadomienie, które zastąpi poprzednie. Poprawka sali albo brak daty na stronie nie oznaczają wycofania.
+- **Ukrywanie pojedynczej lekcji.** W szczegółach lekcji wybierz „Ukryj lekcję”. Start, widżety, dojazdy, przypomnienia, udostępniany plan i eksport do kalendarza pominą tylko ten termin. Dotknij ukrytej lekcji w planie, żeby ją przywrócić.
+- **Własny dzień wolny.** W planie dnia dotknij oka przy dacie, np. przed wycieczką. Tego dnia nie ma przypomnień, odliczania ani dojazdów, a w tygodniu lekcje są przyciemnione. „Pokaż zwykły plan” pozwala je podejrzeć, a ponowne dotknięcie oka przywraca lekcje.
+- **„Nowe” i „Zmienione” przy zastępstwach.** Od razu widać, co doszło od poprzedniego otwarcia zakładki.
+- **Własne nazwy nauczycieli.** Ustawienia → Plan lekcji → Przedmioty i nauczyciele. Na liście są osoby z Twoich grup, a wyszukiwanie obejmuje całą szkołę.
+- **Motyw „Szkło”.** Paski, karty, przyciski i okna wyglądają jak szkło, a treść pod paskiem i oknami jest rozmyta. Kolor tła, akcentu i zastępstw zostaje taki, jaki wybierzesz. Włączysz go w Ustawieniach → Wygląd, a suwakiem ustawisz przezroczystość. Rozmycie działa od Androida 13, na starszych telefonach szkło jest pełne.
+- **Czytelniejsze zastępstwa w szczegółach lekcji.** Najpierw widać zmianę, a pod nią pierwotny plan. Obok godzin jest czas trwania lekcji. Uwagi szkoły są oddzielone kreską i zajmują całą szerokość karty.
+- **Dotknięcie lekcji w widżecie** otwiera plan na jej dzień. W Ustawieniach → Widżety → Po dotknięciu lekcji możesz wybrać szczegóły lekcji.
+- **Automatyczne usuwanie notatek.** Ustawienia → Powiadomienia → Notatki do lekcji. Wybierasz, z ilu poprzednich dni zachować notatki (0, 1, 3, 7, 14 lub 30). Domyślnie wszystkie zostają.
+- **Ukrywanie podpowiedzi.** Ustawienia → Wygląd → Pokazuj podpowiedzi. Po wyłączeniu znikają krótkie wyjaśnienia w całej aplikacji, a stany, błędy, ostrzeżenia i skutki usuwania zostają.
+- Zwolnienie jednej grupy albo części uczniów nie odwołuje już lekcji pozostałym. Zastępstwo ma podany numer grupy w planie, przypomnieniach, widżetach, kafelku i na Starcie, a gdy każda grupa ma własne, widać oba.
+- Wpis dla kilku klas naraz, np. „1A-j2,1B-j2 - Uczniowie przychodzą później”, trafia do każdej wymienionej klasy i grupy. Dawniej druga klasa go nie widziała, a pierwsza miała odwołaną całą lekcję.
 - Lekcja przeniesiona przez szkołę na inny termin pojawia się w nowym miejscu planu, przypomnień, widżetów i Startu, z dopiskiem „Przeniesiona z 8. lekcji”. Dawniej tylko znikała ze starego.
 - Gdy nauczyciel prowadzi swoją lekcję wcześniej, np. „za ostatnią lekcję”, aplikacja nie zapowiada jej drugi raz o zwykłej godzinie, a dzień kończy się o właściwej porze.
-- Wpis dla kilku klas naraz, np. „1A-j2,1B-j2 - Uczniowie przychodzą później”, trafia do każdej wymienionej klasy i grupy. Dawniej druga klasa go nie widziała, a pierwsza miała odwołaną całą lekcję.
-- Lekcja zostaje w planie i przypomnieniach, gdy szkoła wpisze „Okienko dla uczniów”, a w uwagach poda zajęcia, np. złączenie grup. Zwolnienie części uczniów, np. niechodzących na religię, nie odwołuje lekcji pozostałym.
-- Gdy strona z planem nie działa, nadal widzisz zastępstwa swojej klasy i dostajesz o nich powiadomienia. Bez zapisanego planu Start, widżety i kafelek piszą o tym wprost, zamiast „Brak lekcji”.
-- Powiadomienie na żywo podaje nową salę albo informację szkoły, np. „Zajęcia Świetlicowe”, zamiast sali z planu.
-- Zastępstwo wycofane przez szkołę znika też wtedy, gdy klasa nie ma w tym dniu lekcji.
+- Zastępstwo wycofane przez szkołę znika z listy także wtedy, gdy klasa nie ma w tym dniu lekcji.
+- Przy zajęciach łączonych aplikacja sprawdza też plan nieobecnego nauczyciela. Informacje szkoły wymieniające klasy widać tylko w tych klasach.
+- Plan i przypomnienia uwzględniają godzinę zawieszenia zajęć. Skrócone godziny widać też w planach nauczycieli, sal i w „Wolnych salach”.
+- Informacja szkoły o części uczniów, wybranych klasach, jednych zajęciach, innym dniu albo samym początku dnia nie zmienia już pozostałych lekcji. Aplikacja rozumie też odwołanie skróconych lekcji i zapis „w czwartek i piątek”.
+- Lekcja zostaje w planie i przypomnieniach, gdy szkoła wpisze „Okienko dla uczniów”, a w uwagach poda zajęcia, np. złączenie grup.
+- Gdy strona z planem nie działa, nadal widzisz zastępstwa swojej klasy i dostajesz o nich powiadomienia. Bez zapisanego planu Start, widżety i kafelek piszą o tym wprost.
+- Powiadomienie na żywo podaje nową salę albo informację szkoły zamiast sali z planu.
 - 14 października, w Dzień Edukacji Narodowej, plan pokazuje dzień wolny. Nie ma wtedy przypomnień ani odliczania do dzwonka.
-- Po lekcjach plan otwiera kolejny dzień nauki, a w wakacje zostaje na bieżącym dniu. Widżety i kafelek pokazują następną lekcję także przed feriami.
-- Lekcja otwarta ze strony głównej następnego dnia lub wieczorem pokazuje właściwy dzień planu.
-- W planach nauczycieli i sal kolejny plan otwiera się na oglądanym dniu, a „Wstecz” do niego wraca. „Wolne sale” uwzględniają zastępstwa pobrane przy otwartej liście. Oglądany dzień nie przeskakuje po zmianie godzin lekcji. Opiekunów widać też przy salach 302, 303, 306, pc5 i W-5.
-- Gdy nie uda się odświeżyć danych, od razu widać powód: w planie na dole ekranu, a na Starcie i w Zastępstwach nad listą. Dawniej komunikat bywał poza ekranem. Ta sama przyczyna błędu planu i zastępstw to teraz jeden komunikat.
-- Zakładki reagują na każde dotknięcie. Dawniej przy szybkim przełączaniu drugie dotknięcie przepadało, a dwa szybkie dotknięcia tej samej zakładki jej nie otwierały. Po otwarciu „Więcej” przyciemnia się cały ekran, także pasek stanu.
-- Przejazdy odnajdują pomijane kursy z wybranego przystanku i do niego. Po nieudanym wyszukiwaniu „Spróbuj ponownie” i dotknięcie karty na Starcie od razu sprawdzają jeszcze raz.
-- Powiadomienia o zastępstwach i notatkach pokazują datę i znikają po lekcji. Przypomnienie otwiera szczegóły lekcji.
-- „Pokaż w planie” zamyka powiadomienie o zastępstwie, a otwarcie aplikacji z listy ostatnich nie wraca do starej lekcji. Zmiana samej interpunkcji w informacji szkoły nie wysyła powiadomienia.
-- Powiadomienie o informacji szkoły przychodzi także wtedy, gdy zamkniesz aplikację w trakcie odświeżania. Nie powtarza się, gdy informacja na chwilę zniknie ze strony, i nie zawiera samego nagłówka „UWAGA:”.
-- **Motyw „Szkło” (eksperymentalny).** Paski, karty, przyciski i okna wyglądają jak szkło, a treść pod paskiem i oknami jest rozmyta. Kolor tła, akcentu i zastępstw zostaje taki, jaki wybierzesz. Włączysz go w Ustawieniach → Wygląd, a suwakiem ustawisz przezroczystość. Rozmycie działa od Androida 13, na starszych telefonach szkło jest pełne.
-- **Dotknięcie lekcji w widżecie** otwiera plan na dzień tej lekcji bez okna szczegółów. W Ustawieniach → Widżety → Po dotknięciu lekcji możesz przywrócić otwieranie szczegółów.
-- **Automatyczne usuwanie notatek.** W Ustawieniach → Powiadomienia → Notatki do lekcji wybierzesz, z ilu poprzednich dni zachować notatki (0, 1, 3, 7, 14 lub 30). Domyślnie wszystkie zostają.
-- **Ukrywanie podpowiedzi.** Ustawienia → Wygląd → Pokazuj podpowiedzi. Po wyłączeniu znikają krótkie wyjaśnienia w całej aplikacji, a stany, błędy, ostrzeżenia i skutki usuwania zostają. Panel „Więcej” jest wtedy tak szeroki, jak wymaga liczba ikon.
-- Udostępniany plan pomija ukryte lekcje i oznacza dni wolne, skrócone lekcje oraz zawieszone zajęcia. Udostępnianie wszystkich widocznych zastępstw obejmuje też wpisy bez przypisanej klasy.
-- Na Androidzie 17 widżet Plan dnia od razu pokazuje zmianę przezroczystości i motywu oraz aktualny nagłówek. Dawniej były spóźnione o jedno odświeżenie.
-- Widżet Przejazdy sprawdza kursy automatycznie tylko w dni z lekcjami. W pozostałe dni możesz go odświeżyć ręcznie. Działa też przy odległym przystanku wybranym przy szkole i nie liczy zapasu do lekcji z następnego dnia.
-- Widżet Przejazdy skuteczniej odświeża się w tle na nowszych wersjach Androida.
+- Po lekcjach plan otwiera kolejny dzień nauki, także przed świętami i feriami. Lekcja wybrana na Starcie wieczorem lub następnego dnia otwiera właściwy dzień. Widżety i kafelek pokazują następną lekcję również przed dłuższą przerwą.
+- Powiadomienia o zastępstwach i notatkach podają datę i znikają po lekcji. Przypomnienie otwiera szczegóły lekcji, a „Pokaż w planie” zamyka powiadomienie. Otwarcie aplikacji z listy ostatnich nie wraca do starej lekcji.
+- Powiadomienie przychodzi także po zmianie samych uwag zastępstwa. Ten sam wpis bez klasy, przypomnienie o lekcji ani informacja szkoły po poprawce interpunkcji lub chwilowym zniknięciu ze strony nie powtarzają się. Godzina publikacji z podpisem autora nie jest już traktowana jak informacja szkoły. Powiadomienie o informacji szkoły nie ginie, gdy zamkniesz aplikację w trakcie odświeżania.
+- Przejazdy odnajdują pomijane kursy z wybranego przystanku i do niego. Zapisane kursy zostają na ekranie podczas odświeżania, a kolejność zmienia się dopiero po zakończeniu przewijania. Koniec odświeżania nie przerywa wczytywania kolejnych kursów.
+- Przejazdy od pierwszego otwarcia wyjaśniają, które przystanki wybrać. Po nieudanym wyszukiwaniu „Spróbuj ponownie” i dotknięcie karty na Starcie od razu sprawdzają jeszcze raz.
 - Okno pojazdu samo pokaże pozycję, gdy BUSearch zacznie śledzić kurs. Przy braku nowych danych podaje godzinę ostatniej pozycji.
+- Na Androidzie 17 widżet Plan dnia od razu pokazuje zmianę przezroczystości i motywu oraz aktualny nagłówek. Dawniej były spóźnione o jedno odświeżenie.
+- Widżet Przejazdy sprawdza kursy automatycznie tylko w dni z lekcjami, a w pozostałe możesz odświeżyć go ręcznie. Działa też przy odległym przystanku wybranym przy szkole, nie liczy zapasu do lekcji z następnego dnia i skuteczniej odświeża się w tle na nowszych wersjach Androida.
+- Start pokazuje pełną liczbę zastępstw i odróżnia brak danych od braku zastępstw. Przy zajęciach w dwóch grupach widać obu nauczycieli i obie sale.
+- Gdy nie uda się odświeżyć danych, od razu widać powód: w planie na dole ekranu, a na Starcie i w Zastępstwach nad listą. Dawniej komunikat bywał poza ekranem. Ta sama przyczyna błędu planu i zastępstw to jeden komunikat.
+- Zakładki reagują na każde dotknięcie. Dawniej przy szybkim przełączaniu drugie dotknięcie przepadało, a dwa szybkie dotknięcia tej samej zakładki jej nie otwierały. Po otwarciu „Więcej” przyciemnia się cały ekran, także pasek stanu.
+- Jeśli w tabeli szkoły brakuje numeru lekcji, numer się powtarza albo godzina jest błędna, zostaje poprzedni plan.
+- Starsze ogłoszenia z „Pokaż więcej” nie znikają po odświeżeniu i mają właściwe daty. Przerwa techniczna strony szkoły nie wygląda już jak koniec archiwum. Bez internetu przycisk korzysta z zapisanej listy.
+- Ogłoszenie poprawione przez szkołę pobiera się od nowa po otwarciu. Otwierają się także wpisy bez daty publikacji, a po błędzie odczytu można spróbować ponownie. Pusta lista podaje przyczynę, np. brak internetu.
+- Z treści ogłoszeń nie znikają odnośniki, zdjęcia z subdomen szkoły ani tabele wstawione w inne tabele. Kolumny tabel dopasowują szerokość do treści, a szeroką tabelę można przesunąć w bok. Poprawione polskie znaki na niektórych stronach.
+- Ulubione ogłoszenia zachowują treść offline po odtworzeniu z kopii i po zmianie adresu artykułu. Jeśli nie uda się pobrać treści do czytania offline, aplikacja o tym poinformuje.
+- Starszy szkic nie nadpisze nowszej notatki. Przed usunięciem w Moich notatkach widać przedmiot i datę. Przy wklejaniu długiego tekstu aplikacja wstawia tyle, ile się mieści, i informuje o limicie.
+- Eksport do kalendarza zachowuje wybrany plan po obrocie telefonu w oknie zapisu, a brakujący tydzień korzysta z wcześniejszego planu. Kolejny eksport nie nadpisuje udostępnionego pliku.
+- Udostępniany plan oznacza dni wolne, skrócone lekcje i zawieszone zajęcia. Udostępnianie wszystkich widocznych zastępstw obejmuje też wpisy bez przypisanej klasy.
+- Plany szkoły po powrocie pamiętają wyszukiwany tekst i miejsce na liście. Kolejny plan otwiera się na oglądanym dniu, a „Wstecz” do niego wraca. Wolne sale odświeżają się po północy, po zmianie lekcji i po pobraniu zastępstw. Opiekunów widać też przy salach 302, 303, 306, pc5 i W-5.
+- Plan, przypomnienia, odliczanie i dojazdy działają według czasu w Polsce także na telefonie w innej strefie.
+- Przyciski „Dalej” i „Pomiń” w przewodniku po aplikacji reagują na każde dotknięcie. W poziomie i przy dużych literach widać je w całości, a przewodnik wskazuje właściwe miejsce. Wybór klasy i grup ma krótsze opisy.
+- Po restarcie telefonu widżety planują odświeżanie bez czekania na przypomnienia. Otwarte ogłoszenie nie zasłania ekranu wybranego z widżetu.
 - Zastępstwo dodane w chwili, gdy aplikacja odświeżała dane, nie czeka już na kolejne odświeżenie. Na Androidzie 8-11 pobieranie zastępstw po powiadomieniu ze szkoły poprawnie się ponawia.
-- „Pokaż więcej” w Ogłoszeniach lepiej radzi sobie z zapisanymi wpisami, a przerwa techniczna strony szkoły nie wygląda już jak koniec archiwum. Zdjęcia z subdomen szkoły są widoczne w artykułach.
-- Starsze ogłoszenia z „Pokaż więcej” nie znikają po odświeżeniu i mają właściwe daty, także po chwilowym braku sieci.
-- Ogłoszenie poprawione przez szkołę pobiera się od nowa po otwarciu. Kolumny tabel mają szerokość dopasowaną do treści, a gdy całe słowa się nie mieszczą, tabelę można przesunąć w bok.
-- Z treści ogłoszeń nie znikają już odnośniki i obrazki podobne do nawigacji strony, np. „Następny termin”.
-- Otwierają się także ogłoszenia bez daty publikacji. Pusta lista podaje przyczynę, np. brak internetu, a karta informacji szkoły sygnalizuje brak obrazka.
-- Otwarte ogłoszenie nie zasłania już ekranu wybranego z widżetu. Widżety lepiej reagują na zmianę wielkości czcionki.
-- Przy zajęciach w dwóch grupach widać obu nauczycieli, tak jak obie sale.
-- Klawiatura nie zasłania już wyników wyszukiwania. W poziomie i przy największych literach jest na nie więcej miejsca.
-- W widoku tygodnia przy dużej czcionce jest więcej miejsca na nazwy lekcji. Poprawiliśmy kontrast w jasnym motywie, także kolorowych napisów, i odstępy w poziomie.
-- Przy dużych literach mieszczą się tytuły ekranów, podpisy dolnego paska i przełączników, opisy w Ustawieniach i sala w karcie „Potem”. W tygodniu długie nazwy łamią się po kropce lub podkreśleniu. W poziomie widać cały kod QR i oba suwaki wyboru koloru.
+- Klawiatura nie zasłania wyników wyszukiwania. W poziomie i przy największych literach jest na nie więcej miejsca.
+- Przy dużych literach mieszczą się tytuły ekranów, podpisy dolnego paska i przełączników, opisy w Ustawieniach, daty i nazwy lekcji w tygodniu, sala w karcie „Potem” oraz przyciski w notatkach i eksporcie. Wybór klasy, grup i koloru można przewijać także w poziomie. W poziomie widać cały kod QR i oba suwaki koloru.
 - Na małym ekranie i przy dużych literach nazwy lekcji, sal i przystanków na listach są widoczne w całości, bez łamania słów w środku. W tygodniu przy zwykłej wielkości liter mieszczą się też długie nazwy, np. „matematyka”, a przy skróconej lekcji widać także zastępcę. Długie okno z pytaniem, np. o usunięcie danych, można przewinąć do końca.
-- Lżejsze przyciski „Pokaż wcześniejsze” i „Pokaż więcej”. Uwagi szkoły w szczegółach lekcji są oddzielone kreską, a przyciski usuwania mają kolor czerwony.
-- Czytnik ekranu podaje w tygodniu dni wolne i zawieszone zajęcia oraz pozwala przechodzić między nagłówkami. Szczegóły lekcji, notatki i ogłoszenie przewijane czytnikiem albo klawiaturą zostają na ekranie. Dawniej okno mogło zniknąć i blokować aplikację, także przycisk Wstecz.
-- Przy wklejaniu długiej notatki aplikacja wstawia tyle tekstu, ile się mieści, i informuje o limicie.
-- Przyciski „Dalej” i „Pomiń” w przewodniku po aplikacji reagują na każde dotknięcie. W poziomie i przy dużych literach widać je w całości, a przewodnik wskazuje właściwe miejsce. Wybór klasy i grup ma krótsze opisy. Przejazdy od razu wyjaśniają, które przystanki wybrać.
+- Czytnik ekranu podaje w tygodniu dni wolne i zawieszone zajęcia oraz pozwala przechodzić między nagłówkami. Szczegóły lekcji, notatki i ogłoszenie przewijane czytnikiem albo klawiaturą zostają na ekranie. Dawniej okno mogło zniknąć i blokować aplikację, także przycisk Wstecz. Kafelek najbliższej lekcji nie odczytuje nieaktualnych informacji ani nie powtarza czasu.
+- Lżejsze przyciski „Pokaż więcej” i „Pokaż wcześniejsze”, wyraźniejsza trwająca lekcja, lepszy kontrast i czerwony kolor przycisków usuwania. Nazwa przystanku nie styka się z opóźnieniem na żywo. Przy przełączaniu dnia i tygodnia wczytane lekcje zostają na ekranie.
+- Aktualizacje z GitHuba po zmianie kanału pokazują wynik dla wybranego kanału, a po przekroczeniu limitu zapytań podają właściwy powód zamiast „HTTP 403”. Kartę z nową wersją widać na Starcie od razu, bez przewijania w górę.
+- Raport „Zgłoś problem” i logi nie zawierają treści notatek, ulubionych, danych Przejazdów ani fragmentów strony szkoły. Okno zgłoszenia podaje, co jest w raporcie.
+- Blokada przeglądarki lub poczty przez system nie zamyka aplikacji. Skróty po przytrzymaniu ikony mieszczą się w limicie telefonu, a przerwana zmiana ikony nie zostawia dwóch ikon.
 - Okno „Google ogranicza otwartość Androida” pojawia się tylko do 15 stycznia 2027.
-- Okno „Zgłoś problem” podaje, co jest w raporcie.
-- Po przekroczeniu limitu zapytań do GitHuba sprawdzanie aktualizacji podaje właściwy powód zamiast „HTTP 403”. Kartę z nową wersją widać na Starcie od razu, bez przewijania w górę.
-
-## [1.2.0-beta3] - 2026-12-21 (51)
-
-- **Ukrywanie pojedynczej lekcji.** W szczegółach wybierz „Ukryj lekcję”. Start, widżety, dojazdy, przypomnienia i eksport do kalendarza pominą tylko ten termin. Dotknij ukrytego wiersza lub przyciemnionego kafelka, żeby przywrócić lekcję.
-- **Własne nazwy nauczycieli.** W Ustawieniach wybierz Plan lekcji → Przedmioty i nauczyciele. Widzisz osoby ze swoich grup, a po wpisaniu nazwiska, skrótu lub własnej nazwy przeszukasz całą szkołę.
-- Uwagi pod zastępstwem mają całą szerokość karty. Dopiski dla poszczególnych grup widać w osobnych wierszach.
-- Godzina publikacji lub aktualizacji z podpisem autora nie pojawia się już jako informacja szkoły w Zastępstwach, Ogłoszeniach ani powiadomieniach.
-- W Przejazdach koniec odświeżania nie przerywa już doładowywania kolejnych kursów.
-- Eksport do kalendarza zachowuje wybrany plan po obrocie telefonu w oknie zapisu. Brakujący tydzień korzysta z wcześniejszego planu. Kolejny eksport nie nadpisuje udostępnionego pliku.
-- Przy zmianach zastępstw aplikacja ponownie wykorzystuje wczytany plan. Poprawione nazwiska nauczycieli widać bez ponownego pobierania lekcji.
-- Po błędzie odczytu ogłoszenie można otworzyć ponownie. Jeśli udało się dodać zakładkę, a pobranie treści się nie powiodło, aplikacja o tym poinformuje.
-- W Moich notatkach łatwiej otworzysz lekcję. Przed usunięciem zobaczysz przedmiot i datę. Jeśli notatka w międzyczasie się zmieniła, aplikacja poprosi o ponowne sprawdzenie.
-- Przy dużej czcionce przyciski w notatkach i eksporcie planu układają się w kolejnych wierszach.
-- Widżet dodasz przyciskiem z plusem. Jeśli telefon na to nie pozwala, zobaczysz krótką instrukcję. W ustawieniach są krótsze podpowiedzi.
-- Mniejsze przyciski podglądu planu, zastępstw innych grup i odświeżania planów sal. Przy dużej czcionce data ogłoszenia i informacja o dostępności offline mogą zająć osobne wiersze.
-- W Przejazdach i Ogłoszeniach przyciski zachowują rozmiar podczas wczytywania kolejnych wyników.
-- Podczas wyszukiwania przystanków prośba o dokładniejszą nazwę pojawia się tylko wtedy, gdy są jeszcze inne wyniki.
-
-## [1.2.0-beta2] - 2026-12-19 (50)
-
-- **Podgląd własnego dnia wolnego.** „Pokaż zwykły plan” odsłania lekcje bez włączania przypomnień. W tygodniu widać przyciemnione lekcje tak jak w święta. Ikona oka zachowuje kolor przy zmianie dnia.
-- Plany nauczycieli i sal mają taki sam przełącznik dnia i tygodnia jak plan klasy. Na listach łatwiej znaleźć skrót nauczyciela i numer sali.
-- W Planach szkoły po powrocie z planu sali lub nauczyciela zostają wyszukiwany tekst i miejsce na liście. Wolne sale zmieniają dzień także wtedy, gdy ekran pozostaje otwarty przez północ.
-- Przejazdy aktualizują kolejność kursów po zakończeniu przewijania. Stopka przewija się razem z listą. Po zmianie trasy lub wpisaniu nowej nazwy przystanku wyniki zaczynają się od góry.
-- Przy przełączaniu między dniem a tygodniem plan od razu pokazuje wczytane lekcje. Siatka tygodnia otwiera się na właściwej godzinie bez przeskoku.
-- Przypomnienie o lekcji pojawia się raz, nawet jeśli w tej samej chwili aplikacja ponownie ustawia alarm. Po zmianie klasy liczy się plan nowej klasy.
-- Jeśli w tabeli szkoły brakuje numeru lekcji, numer się powtarza albo godzina jest błędna, aplikacja zachowuje poprzedni plan.
-- Przejazdy przeliczają dzień o północy również po zmianie czasu. Spóźniona odpowiedź nie zmienia już trasy pojazdu na poprzednią. Po zamknięciu ostatniego widoku kursów aplikacja przerywa pobieranie tablic odjazdów.
-- Ogłoszenia po wyjściu z Ulubionych od razu pokazują pierwszą stronę wyników.
-- Po korekcie zegara telefonu aplikacja ponownie sprawdza plany sal i nauczycieli z datą pobrania w przyszłości.
-- Przy dużej liczbie zastępstw aplikacja sprawdza dla lekcji tylko wpisy z tego samego dnia i numeru lekcji.
-- Przy dużej czcionce w planie tygodnia widać obie cyfry daty, a skróty miesięcy nie łamią się w połowie.
-- Mniej danych w logach diagnostycznych. Błędy odczytu dat i godzin nie zawierają już fragmentów strony szkoły.
-
-## [1.2.0-beta1] - 2026-12-19 (49)
-
-- **Własny dzień wolny** (Plan → Dzień). Dotknięcie oka przy dacie ukrywa lekcje na ten jeden dzień. W planie dnia jest karta „Dzień wolny”, w tygodniu „Wolne”. Przekreślone oko przywraca lekcje razem z notatkami. Ukryty dzień jest pomijany przy przypomnieniach, powiadomieniu na żywo, szukaniu następnej lekcji, dojazdu na nią i eksporcie do kalendarza. Plan klasy w bazie zostaje bez zmian.
-- **Powiadomienie o wycofaniu zastępstwa** Twojej klasy i grupy. Jeśli szkoła usunie wpis, powiadomienie zastępuje poprzednie w panelu. Tylko dla lekcji, które jeszcze się nie skończyły, po odczytaniu całego dnia. Brak daty na stronie i poprawka sali nie oznaczają wycofania. Jeśli Android zamknie aplikację po zapisaniu zmian, przy następnej synchronizacji aplikacja sprawdzi, czy wycofanie nadal jest aktualne.
-- Zastępstwa od poprzedniego wejścia do zakładki mają plakietki „Nowe” i „Zmienione”. Przy zajęciach łączonych aplikacja sprawdza też plan nieobecnego nauczyciela. Wpis przypisany w uwagach nie pojawia się u pozostałych klas jako nieprzypisany, chyba że pasuje do ich lekcji. Linie informacji szkoły wymieniające klasy widać tylko u tych klas.
-- **Czytelniejsze szczegóły lekcji** w planie klasy, sali i nauczyciela. Przy zastępstwie najpierw widać zmianę, a pod nią pierwotny plan. Obok godzin jest czas trwania lekcji. W planie dnia łatwiej znaleźć trwającą lekcję i wpisy z notatką.
-- Starszy szkic nie nadpisze nowszej notatki. Gdy w zapisie są dwie wersje tej samej notatki, biblioteka pokazuje najnowszą. Zmiana innych notatek nie usuwa nieczytelnego wpisu.
-- Ulubione ogłoszenia zachowują treść do czytania offline przy odtwarzaniu z kopii i po zmianie adresu artykułu w archiwum. Duże listy ulubionych odtwarzają się partiami także na starszym Androidzie.
-- Skrócone lekcje dla części klas nie zmieniają godzin całej szkoły. Poprawione rozpoznawanie zaprzeczeń, małych liter w nazwach klas i zawieszenia zajęć od lekcji 0. Zastępstwo znika po dzisiejszym dzwonku, także w dzień skrócony.
-- Zmiana samych uwag zastępstwa także uruchamia sprawdzenie przez push. Bez drugiego powiadomienia o tym samym wpisie bez klasy. Gdy nie da się pobrać planu nauczyciela, dotychczasowe przypisanie klasy i grupy pozostaje przy wpisie.
-- Plan, przypomnienia, odliczanie i dojazdy według czasu w Polsce także na telefonie w innej strefie.
-- Przy dużej czcionce i w poziomie możesz przewinąć nagłówek wyboru klasy oraz komunikat z przyciskiem „Spróbuj ponownie” na ekranie grup. Przewijana jest też paleta kolorów przedmiotu. Po zmianie klasy nie pojawiają się wybory ze szkicu poprzedniej klasy.
-- Po restarcie telefonu widżety planują odświeżanie bez czekania na przypomnienia. Jeśli Android zablokuje usunięcie danych, aplikacja ponownie włącza zadania w tle i przelicza przypomnienia.
-- Wolne sale po północy przeliczają się także wtedy, gdy poprzednie sprawdzenie jeszcze się kończy. Po zmianie lekcji nie widać wyniku z poprzedniej.
-- Przejazdy pokazują zapisane kursy podczas odświeżania bez mignięcia pustej listy.
-- Ogłoszenia zachowują treść tabel wstawionych w inne tabele. Poprawione wyświetlanie opisów RSS z zakodowanymi znacznikami HTML i polskich znaków na stronach z odstępami w zapisie kodowania.
-- Po zmianie sieci lista ogłoszeń ponownie sprawdza połączenie. Bez internetu „Pokaż więcej” korzysta z lokalnej listy. Gdy Android nie pozwala śledzić zmian sieci, nadal można ręcznie pobrać starsze wpisy. Zmiana stanu sieci i postępu odświeżania nie powtarza wyszukiwania w całym archiwum.
-- Aktualizacje z GitHuba po zmianie kanału pokazują wynik bieżącego sprawdzenia. Cofnięcie zegara nie wydłuża odłożenia banera aktualizacji.
-- „Zgłoś problem” pomija także ostrzeżenia i błędy Przejazdów. Błąd odczytu uszkodzonego pliku nie dodaje treści notatek ani ulubionych do logów. Raport ogranicza długość logów i poprawnie liczy alarmy widżetów po północy oraz po cofnięciu zegara. Blokada przeglądarki lub poczty przez system nie zamyka aplikacji.
-- Skróty po przytrzymaniu ikony mieszczą się w limicie telefonu. Jeśli Android przerwie zmianę ikony, po ponownym uruchomieniu aplikacja przywróci jedną ikonę na liście aplikacji. Przy dużej czcionce można przewinąć okno wyboru ikony.
-- Czytnik ekranu na kafelku najbliższej lekcji po zmianie klasy lub braku lekcji nie odczytuje poprzedniej lekcji. Na Androidzie 8 i 9 nie powtarza czasu.
-- Długie ogłoszenia wymagają mniej kopiowania tekstu. Głęboko zagnieżdżone fragmenty otwierają się jako tekst. Podgląd i zdjęcie pochodzą z jednego odczytu opisu RSS.
-- Przy odświeżaniu aplikacja pomija ponowny zapis tych samych znaczników powiadomień. Mniej ponowień po błędach połączenia i gdy serwer prosi o odczekanie. Wynik sprawdzenia aktualizacji i jego data zapisują się razem.
-- Trasa pojazdu z osobnego zapytania BUSearch, odświeżanie z ETag. Pamięć podręczna obrazków według nagłówków serwera, aktualizacja bibliotek i targetSdk 36.
+- Mniej pracy w tle i mniejsze zużycie pamięci: krótsze przetwarzanie długich ogłoszeń, mniej ponowień po błędach połączenia i mniej powtórnych zapisów. Zmiana zastępstw ponownie wykorzystuje wczytany plan. Aktualizacja bibliotek i targetSdk 36.
 
 ## [1.1.0] - 2026-12-10 (48)
 
@@ -777,10 +728,7 @@ Pierwsza wersja beta: zestaw funkcji zamrożony do wydania 1.0, dalsze wersje 0.
 
 Starsze wersje (0.1.0 - 0.3.1-alpha) nie są opisane w tym pliku.
 
-[Niewydane]: https://github.com/stasolejnik/elektron/compare/v1.2.0-beta3...HEAD
-[1.2.0-beta3]: https://github.com/stasolejnik/elektron/releases/tag/v1.2.0-beta3
-[1.2.0-beta2]: https://github.com/stasolejnik/elektron/releases/tag/v1.2.0-beta2
-[1.2.0-beta1]: https://github.com/stasolejnik/elektron/releases/tag/v1.2.0-beta1
+[1.2.0]: https://github.com/stasolejnik/elektron/releases/tag/v1.2.0
 [1.1.0]: https://github.com/stasolejnik/elektron/releases/tag/v1.1.0
 [1.0.5]: https://github.com/stasolejnik/elektron/releases/tag/v1.0.5
 [1.0.4]: https://github.com/stasolejnik/elektron/releases/tag/v1.0.4

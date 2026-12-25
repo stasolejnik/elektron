@@ -1,0 +1,11 @@
+Notification when the school withdraws a substitution.
+Hide single lessons or take your own day off.
+"New" and "Changed" labels on substitutions.
+Custom teacher names.
+New glass theme.
+Tapping a lesson in a widget opens the timetable for that day.
+Automatic removal of old notes.
+More accurate substitutions for groups and suspended classes.
+Commute finds departures it used to miss.
+Older announcements stay after a refresh.
+Fixes for large text and screen readers.

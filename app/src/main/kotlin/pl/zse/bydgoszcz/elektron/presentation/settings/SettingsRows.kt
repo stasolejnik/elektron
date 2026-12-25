@@ -51,8 +51,6 @@ import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import pl.zse.bydgoszcz.elektron.presentation.common.ElektronSlider
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.ui.unit.sp
 
 
 // Wspólne wiersze Ustawień: przełącznik, akcja, linia, stan zgody na powiadomienia.
@@ -64,17 +62,9 @@ internal fun RowDivider() {
 
 /** Etykieta wiersza z opcjonalnym opisem pod spodem (zamiast długich stopek pod sekcją). */
 @Composable
-internal fun RowLabel(label: String, supporting: String?, color: Color, modifier: Modifier, badge: String? = null) {
+internal fun RowLabel(label: String, supporting: String?, color: Color, modifier: Modifier) {
     Column(modifier) {
-        if (badge == null) Text(label, style = MaterialTheme.typography.bodyLarge, color = color)
-        else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
-            itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = color)
-            // Przy największych literach plakietka maleje, zamiast dzielić słowo na dwie linie.
-            Text(badge, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1,
-                autoSize = remember { TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = 0.5.sp) },
-                modifier = Modifier.background(MaterialTheme.colorScheme.secondaryContainer, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp))
-        }
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = color)
         supporting?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp))
@@ -83,8 +73,7 @@ internal fun RowLabel(label: String, supporting: String?, color: Color, modifier
 }
 
 @Composable
-internal fun SwitchRow(label: String, checked: Boolean, enabled: Boolean = true, supporting: String? = null, badge: String? = null,
-    onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, enabled: Boolean = true, supporting: String? = null, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().then(Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange))
             // Obszar dotyku co najmniej 52 dp (dawniej ok. 44 dp: 32 dp przełącznika + marginesy).
@@ -94,7 +83,7 @@ internal fun SwitchRow(label: String, checked: Boolean, enabled: Boolean = true,
     ) {
         RowLabel(label, supporting,
             if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            Modifier.weight(1f).padding(end = 12.dp), badge)
+            Modifier.weight(1f).padding(end = 12.dp))
         ElektronSwitch(
             checked = checked, onCheckedChange = null, enabled = enabled,
             colors = SwitchDefaults.colors(

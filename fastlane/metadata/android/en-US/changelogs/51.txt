@@ -1,5 +1,0 @@
-Hide one lesson from its details. Tap the hidden entry to restore it.
-Set custom teacher names or search the whole school.
-Substitution notes for groups appear on separate lines. Publication times no longer trigger school notices.
-Fixes for loading more departures, calendar export, timetable refresh and offline announcements.
-Clearer lesson notes and easier widget setup.

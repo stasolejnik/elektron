@@ -12,7 +12,7 @@ dla uczniów Zespołu Szkół Elektronicznych w Bydgoszczy.**
 [![Licencja: GPL v3+](https://img.shields.io/badge/licencja-GPL--3.0--or--later-blue)](LICENSE)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 
-### [Pobierz eLektron 1.1.0 (.apk)](https://github.com/stasolejnik/elektron/releases/download/v1.1.0/eLektron-1.1.0.apk)
+### [Pobierz eLektron 1.2.0 (.apk)](https://github.com/stasolejnik/elektron/releases/download/v1.2.0/eLektron-1.2.0.apk)
 
 Wersja zalecana: powiadomienia push i aktualizacje w aplikacji.
 
@@ -80,9 +80,8 @@ konta, nie zbiera danych osobowych, nie ma reklam i działa także bez internetu
 ### Ogłoszenia i wygląd
 
 - Ogłoszenia szkoły czytane w aplikacji, z wyszukiwaniem, ulubionymi i listą dostępną bez internetu.
-- Jasny i ciemny motyw, kolor akcentu, tła i zastępstw, kolory z tapety, eksperymentalny motyw „Szkło”, własne nazwy
-  i kolory przedmiotów, własne nazwy nauczycieli, dwie ikony aplikacji oraz układ dopasowany do tabletów i ekranu
-  w poziomie.
+- Jasny i ciemny motyw, kolor akcentu, tła i zastępstw, kolory z tapety, motyw „Szkło”, własne nazwy i kolory
+  przedmiotów, własne nazwy nauczycieli, dwie ikony aplikacji oraz układ dopasowany do tabletów i ekranu w poziomie.
 
 Pełny opis funkcji i ustawień: **[instrukcja](INSTRUKCJA.md)**.
 
@@ -114,7 +113,7 @@ Funkcje aplikacji są w obu takie same.
 | Usługi Google | Firebase Cloud Messaging, wyłącznie do pushy | brak |
 | Podpis | autor projektu | F-Droid |
 
-**Z GitHuba:** pobierz [eLektron-1.1.0.apk](https://github.com/stasolejnik/elektron/releases/download/v1.1.0/eLektron-1.1.0.apk)
+**Z GitHuba:** pobierz [eLektron-1.2.0.apk](https://github.com/stasolejnik/elektron/releases/download/v1.2.0/eLektron-1.2.0.apk)
 (lista [wszystkich wydań](https://github.com/stasolejnik/elektron/releases)), otwórz plik na telefonie i zezwól
 na instalację z tego źródła, gdy system o to zapyta. Kolejne wersje zainstalujesz z poziomu aplikacji.
 
@@ -137,7 +136,7 @@ d36ca418313c57adb99cf55e1f1d803a29cda4b3d01785c26a535d9a6e80480e
 ```
 
 Na telefonie sprawdzisz go np. aplikacją [AppVerifier](https://github.com/soupslurpr/AppVerifier),
-a na komputerze poleceniem `apksigner verify --print-certs eLektron-1.1.0.apk`. Wersję z F-Droid
+a na komputerze poleceniem `apksigner verify --print-certs eLektron-1.2.0.apk`. Wersję z F-Droid
 podpisuje F-Droid, więc ma inny certyfikat.
 
 ### Weryfikacja twórców przez Google

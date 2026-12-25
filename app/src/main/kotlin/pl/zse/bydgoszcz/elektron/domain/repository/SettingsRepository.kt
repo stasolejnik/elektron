@@ -122,7 +122,7 @@ interface SettingsRepository {
     val showHints: Flow<Boolean> get() = flowOf(true)
     suspend fun setShowHints(enabled: Boolean) {}
 
-    /** Motyw "Szkło" (Ustawienia -> Wygląd, eksperymentalny): szklany pasek, karty i okna; kolory z pozostałych ustawień. */
+    /** Motyw "Szkło" (Ustawienia -> Wygląd): szklany pasek, karty i okna; kolory z pozostałych ustawień. */
     val glass: Flow<GlassSetting> get() = flowOf(GlassSetting())
     suspend fun setGlassEnabled(enabled: Boolean) {}
     suspend fun setGlassTransparency(percent: Int) {}

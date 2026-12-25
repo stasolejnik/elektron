@@ -96,8 +96,8 @@ private fun LookSample(accent: AccentSetting, look: LookSetting) {
 internal fun GlassSection(current: GlassSetting, onEnabled: (Boolean) -> Unit, onTransparency: (Int) -> Unit) {
     val blur = rememberGlassBlur()
     GroupedSection(null) {
-        SwitchRow("Szkło", current.enabled, badge = "Eksperymentalny",
-            supporting = hint("Szklane paski, karty, przyciski i okna w wybranych kolorach"), onChange = onEnabled)
+        SwitchRow("Szkło", current.enabled, supporting = hint("Szklane paski, karty, przyciski i okna w wybranych kolorach"),
+            onChange = onEnabled)
         AnimatedVisibility(current.enabled && blur != GlassBlur.UNSUPPORTED) {
             Column {
                 RowDivider()

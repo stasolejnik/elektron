@@ -55,7 +55,7 @@ class ElektronAppViewModel @Inject constructor(
         val dynamicColor: Boolean = false,
         val accent: AccentSetting = AccentSetting(),
         val look: LookSetting = LookSetting(),
-        /** Motyw "Szkło" (eksperymentalny). */
+        /** Motyw "Szkło". */
         val glass: GlassSetting = GlassSetting(),
         val selectedClassId: String? = null,
         /** Klasa, dla której przeszedł krok wyboru grup — różna od selectedClassId => pokaż krok. */
